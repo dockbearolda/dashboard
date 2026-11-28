@@ -1408,37 +1408,40 @@
     const d = el('span', 'todo-note todo-demande'); d.textContent = String(n.texte).trim();
     return d;
   }
-  // LA PRODUCTION EN ATTENTE (28/11/2026, Charlie : « dans cette bulle je veux les différentes références
-  // à lancer de la commande ; ce que je coche part en production ») : une référence aujourd'hui, une autre
-  // demain, et chacune se relance à tout moment (« si j'ai un problème »). La notification reste là jusqu'à
-  // ce que la bulle du planning parte en pressage (BAT Studio, server/notifs.mjs). Pour Charlie seul.
+  // LA PRODUCTION EN ATTENTE (28/11/2026, Charlie : « ce que je coche part en production ») : la commande
+  // en lots — par taille du vêtement quand il a une référence (« NS300 · Noir · M »), par logo sinon et
+  // pour la boutique (BAT Studio les découpe). Un lot aujourd'hui, un autre demain ; chacun se relance à
+  // tout moment (« si j'ai un problème »). La ligne reste jusqu'à ce que la bulle du planning parte en
+  // pressage (server/notifs.mjs). Pour Charlie seul.
   const estProduction = n => n.type === 'prt-imprimer' && !!n.carte && Array.isArray(n.refs) && n.refs.length > 0;
   const refsAttente = n => (n.refs || []).filter(r => !n.envois?.[r.ref]);
-  const cochesP = new Map();   // id de la notification → références cochées (gardées d'une relève à l'autre)
+  const cochesP = new Map();   // id de la notification → lots cochés (gardés d'une relève à l'autre)
   const cochees = n => { if (!cochesP.has(n.id)) cochesP.set(n.id, new Set()); return cochesP.get(n.id); };
-  function refsProduction(n, maj){
-    const box = el('ul', 'todo-refs'), coche = cochees(n);
+  // → { detail, boutons } : les cases, puis « Envoyer en production (n) » (et « Tout cocher » au-delà de 3).
+  function production(n, apres){
+    const coche = cochees(n), cases = [];
+    const box = el('ul', 'todo-refs');
+    const b = el('button', 'todo-act oui'); b.type = 'button';
+    const tout = el('button', 'todo-act'); tout.type = 'button';
+    const maj = () => {
+      const k = n.refs.filter(r => coche.has(r.ref)).length;
+      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${n.refs.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
+      tout.textContent = tout.title = k === n.refs.length ? 'Tout décocher' : 'Tout cocher';
+      cases.forEach(([cb, ref]) => { cb.checked = coche.has(ref); });
+    };
     for (const r of n.refs) {
       const at = n.envois?.[r.ref];
       const li = el('li'), lab = el('label', 'todo-ref' + (at ? ' parti' : '')), cb = el('input');
-      cb.type = 'checkbox'; cb.checked = coche.has(r.ref);
+      cb.type = 'checkbox';
       cb.onchange = () => { if (cb.checked) coche.add(r.ref); else coche.delete(r.ref); maj(); };
+      cases.push([cb, r.ref]);
       const t = el('span', 'todo-ref-t'), nm = el('span', 'todo-ref-n'), e = el('span', 'todo-ref-e');
       nm.textContent = r.ref;
-      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', at ? `Envoyée ${jour(at).toLocaleLowerCase('fr')} à ${heure(at)}` : 'À lancer'].filter(Boolean).join(' · ');
-      if (at) lab.title = 'Déjà envoyée : la cocher la relance';
+      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', at ? `Parti ${jour(at).toLocaleLowerCase('fr')} à ${heure(at)}` : 'À lancer'].filter(Boolean).join(' · ');
+      if (at) lab.title = 'Déjà parti : le cocher le relance';
       t.append(nm, e); lab.append(cb, t); li.append(lab); box.append(li);
     }
-    return box;
-  }
-  // Le bouton : il envoie ce qui est coché (« Renvoyer » refait le dernier envoi d'un PRT pas arrivé).
-  function boutonsProduction(n, apres){
-    const coche = cochees(n);
-    const b = el('button', 'todo-act oui'); b.type = 'button';
-    const maj = () => {
-      const k = [...coche].filter(ref => n.refs.some(r => r.ref === ref)).length;
-      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${n.refs.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
-    };
+    tout.onclick = () => { const tous = n.refs.every(r => coche.has(r.ref)); n.refs.forEach(r => (tous ? coche.delete(r.ref) : coche.add(r.ref))); maj(); };
     b.onclick = async () => {
       const refs = n.refs.map(r => r.ref).filter(ref => coche.has(ref));
       if (!refs.length) return;
@@ -1447,13 +1450,14 @@
       catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); maj(); }
     };
     maj();
-    const out = [b];
+    const boutons = n.refs.length > 3 ? [tout, b] : [b];
+    // Un PRT pas arrivé : « Renvoyer » refait le dernier envoi.
     if (n.rate && n.dernier?.length) {
       const r = el('button', 'todo-act go'); r.type = 'button'; r.textContent = r.title = 'Renvoyer';
       r.onclick = async () => { r.disabled = true; try { await envoyerPrtT(n, n.dernier); toast('Renvoyé à la Planche : le PRT se recrée.'); apres?.(); } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); r.disabled = false; } };
-      out.unshift(r);
+      boutons.unshift(r);
     }
-    return { boutons: out, maj };
+    return { detail: box, boutons };
   }
   function vignettesReimpression(n){
     const box = el('div', 'todo-logos');
@@ -1551,8 +1555,8 @@
   function lignesNotifs(){
     const out = notifsVisibles().map(n => {
       const cocher = !n.lu ? () => cocherNotif(n) : revenues.has(n.id) ? () => rayerNotif(n) : null;
-      const prod = !n.lu && estProduction(n) ? boutonsProduction(n, renderMis) : null;
-      const li = ligneT({ texte: ligneNotif(n), projet: projetNotif(n), detail: prod ? refsProduction(n, prod.maj) : !n.lu && estReimpression(n) && n.carte && n.logos?.length ? vignettesReimpression(n) : demandeClient(n), quand: n.at, fait: !!n.lu, cocher, actions: prod ? prod.boutons : boutonsNotif(n), note: !n.lu && n.note?.texte });
+      const prod = !n.lu && estProduction(n) ? production(n, renderMis) : null;
+      const li = ligneT({ texte: ligneNotif(n), projet: projetNotif(n), detail: prod ? prod.detail : !n.lu && estReimpression(n) && n.carte && n.logos?.length ? vignettesReimpression(n) : demandeClient(n), quand: n.at, fait: !!n.lu, cocher, actions: prod ? prod.boutons : boutonsNotif(n), note: !n.lu && n.note?.texte });
       li.dataset.id = n.id;
       if (partantes.has(n.id)) li.classList.add('part');
       const entier = ligneNotif(n, false);
@@ -1664,7 +1668,7 @@
   const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
   const ouvrirGabaritsT = () => ouvrirLien(GABARITS);
   // direct : « Envoyer en production » — la Planche crée le PRT d'elle-même (rien d'autre sur la planche).
-  // `refs` : les références cochées — la Planche ne pose que leurs logos (Fast White, 28/11/2026).
+  // `refs` : les lots cochés — la Planche ne pose que leurs logos (Fast White, 28/11/2026).
   const ouvrirPlancheT = (c, direct, refs = []) => ouvrirLien(`${PLANCHE}?id=${encodeURIComponent(c.id)}&zone=${encodeURIComponent(c.zone)}${direct ? '&auto=1' : ''}${refs.map(r => '&ref=' + encodeURIComponent(r)).join('')}`);
   // ENVOYER UN PRT (22/11/2026) : la Planche s'ouvre, BAT Studio note l'heure. Si 20 min plus tard
   // aucun PRT n'est arrivé sur la bulle du planning (Planche fermée, connexion impossible, RIP raté),
@@ -1837,8 +1841,8 @@
     $('#relance-refs').replaceChildren();
     if (estProduction(n)) {
       // Les références dans la relance aussi : ce qui est coché part, le reste attend demain.
-      const prod = boutonsProduction(n, () => { relCourant = null; renderMis(); relancer(); });
-      $('#relance-refs').append(refsProduction(n, prod.maj));
+      const prod = production(n, () => { relCourant = null; renderMis(); relancer(); });
+      $('#relance-refs').append(prod.detail);
       $('#relance-acts').replaceChildren(...prod.boutons);
     } else {
     const liste = reponsesNotif(n);
