@@ -415,6 +415,8 @@
   .todo-ref-n{ font-size:14.5px; font-weight:600; line-height:1.3; color:var(--encre); overflow-wrap:anywhere; }
   .todo-ref-e{ font-size:12.5px; line-height:1.3; color:var(--muted); }
   .todo-ref.parti .todo-ref-e{ color:#137333; font-weight:600; }
+  /* Parti : rayé, mais la case reste pour le relancer (28/11/2026). */
+  .todo-ref.parti .todo-ref-n{ text-decoration:line-through; text-decoration-thickness:1.5px; color:var(--muted); }
   .todo-ref:has(input:checked){ border-color:var(--duck); background:rgba(var(--duck-rgb),.07); }
   .todo-ref:has(input:focus-visible){ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
   .todo-acts{ display:flex; flex-wrap:wrap; gap:6px; width:100%; margin-top:6px; }
