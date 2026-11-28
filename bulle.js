@@ -407,6 +407,16 @@
   .todo-logo figcaption{ font-size:11.5px; line-height:1.25; color:var(--encre); opacity:.75; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .todo-note{ max-width:100%; margin-top:2px; padding:6px 9px; border-radius:9px; background:rgba(var(--duck-rgb),.08); font-size:13px; line-height:1.35; color:var(--encre); overflow-wrap:anywhere; }
   .todo-demande{ white-space:pre-line; background:var(--danger-bg,#fce8e6); }
+  /* LA PRODUCTION EN ATTENTE (28/11/2026, Charlie) : les références de la commande, à cocher ; ce qui est coché part. */
+  .todo-refs{ list-style:none; margin:4px 0 0; padding:0; width:100%; display:flex; flex-direction:column; gap:4px; }
+  .todo-ref{ min-height:44px; padding:6px 10px; border:1px solid var(--ligne); border-radius:12px; background:#fff; display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .todo-ref input{ width:22px; height:22px; margin:0; flex-shrink:0; accent-color:var(--duck); cursor:pointer; }
+  .todo-ref-t{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .todo-ref-n{ font-size:14.5px; font-weight:600; line-height:1.3; color:var(--encre); overflow-wrap:anywhere; }
+  .todo-ref-e{ font-size:12.5px; line-height:1.3; color:var(--muted); }
+  .todo-ref.parti .todo-ref-e{ color:#137333; font-weight:600; }
+  .todo-ref:has(input:checked){ border-color:var(--duck); background:rgba(var(--duck-rgb),.07); }
+  .todo-ref:has(input:focus-visible){ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
   .todo-acts{ display:flex; flex-wrap:wrap; gap:6px; width:100%; margin-top:6px; }
   .todo-act{ flex:1 1 0; height:44px; padding:0 12px; border:1px solid var(--ligne); border-radius:12px; background:#fff; color:var(--encre);
     font-family:var(--main); font-size:14px; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer;
@@ -570,6 +580,7 @@
       <p class="relance-projet" id="relance-projet" hidden></p>
       <time class="relance-quand" id="relance-quand"></time>
       <p class="relance-avant" id="relance-avant" hidden></p>
+      <div id="relance-refs"></div>
       <div class="todo-acts" id="relance-acts"></div>
     </div>
     <div class="relance-ou">ou</div>
@@ -1397,6 +1408,57 @@
     const d = el('span', 'todo-note todo-demande'); d.textContent = String(n.texte).trim();
     return d;
   }
+  // LA PRODUCTION EN ATTENTE (28/11/2026, Charlie : « ce que je coche part en production ») : la commande
+  // en lots — par taille du vêtement quand il a une référence (« NS300 · Noir · M »), par logo sinon et
+  // pour la boutique (BAT Studio les découpe). Un lot aujourd'hui, un autre demain ; chacun se relance à
+  // tout moment (« si j'ai un problème »). La ligne reste jusqu'à ce que la bulle du planning parte en
+  // pressage (server/notifs.mjs). Pour Charlie seul.
+  const estProduction = n => n.type === 'prt-imprimer' && !!n.carte && Array.isArray(n.refs) && n.refs.length > 0;
+  const refsAttente = n => (n.refs || []).filter(r => !n.envois?.[r.ref]);
+  const cochesP = new Map();   // id de la notification → lots cochés (gardés d'une relève à l'autre)
+  const cochees = n => { if (!cochesP.has(n.id)) cochesP.set(n.id, new Set()); return cochesP.get(n.id); };
+  // → { detail, boutons } : les cases, puis « Envoyer en production (n) » (et « Tout cocher » au-delà de 3).
+  function production(n, apres){
+    const coche = cochees(n), cases = [];
+    const box = el('ul', 'todo-refs');
+    const b = el('button', 'todo-act oui'); b.type = 'button';
+    const tout = el('button', 'todo-act'); tout.type = 'button';
+    const maj = () => {
+      const k = n.refs.filter(r => coche.has(r.ref)).length;
+      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${n.refs.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
+      tout.textContent = tout.title = k === n.refs.length ? 'Tout décocher' : 'Tout cocher';
+      cases.forEach(([cb, ref]) => { cb.checked = coche.has(ref); });
+    };
+    for (const r of n.refs) {
+      const at = n.envois?.[r.ref];
+      const li = el('li'), lab = el('label', 'todo-ref' + (at ? ' parti' : '')), cb = el('input');
+      cb.type = 'checkbox';
+      cb.onchange = () => { if (cb.checked) coche.add(r.ref); else coche.delete(r.ref); maj(); };
+      cases.push([cb, r.ref]);
+      const t = el('span', 'todo-ref-t'), nm = el('span', 'todo-ref-n'), e = el('span', 'todo-ref-e');
+      nm.textContent = r.ref;
+      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', at ? `Parti ${jour(at).toLocaleLowerCase('fr')} à ${heure(at)}` : 'À lancer'].filter(Boolean).join(' · ');
+      if (at) lab.title = 'Déjà parti : le cocher le relance';
+      t.append(nm, e); lab.append(cb, t); li.append(lab); box.append(li);
+    }
+    tout.onclick = () => { const tous = n.refs.every(r => coche.has(r.ref)); n.refs.forEach(r => (tous ? coche.delete(r.ref) : coche.add(r.ref))); maj(); };
+    b.onclick = async () => {
+      const refs = n.refs.map(r => r.ref).filter(ref => coche.has(ref));
+      if (!refs.length) return;
+      b.disabled = true;
+      try { await envoyerPrtT(n, refs); coche.clear(); toast(`En production : ${refs.join(', ')}.`); apres?.(); }
+      catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); maj(); }
+    };
+    maj();
+    const boutons = n.refs.length > 3 ? [tout, b] : [b];
+    // Un PRT pas arrivé : « Renvoyer » refait le dernier envoi.
+    if (n.rate && n.dernier?.length) {
+      const r = el('button', 'todo-act go'); r.type = 'button'; r.textContent = r.title = 'Renvoyer';
+      r.onclick = async () => { r.disabled = true; try { await envoyerPrtT(n, n.dernier); toast('Renvoyé à la Planche : le PRT se recrée.'); apres?.(); } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); r.disabled = false; } };
+      boutons.unshift(r);
+    }
+    return { detail: box, boutons };
+  }
   function vignettesReimpression(n){
     const box = el('div', 'todo-logos');
     for (const l of n.logos) {
@@ -1435,7 +1497,7 @@
       // Le PRT n'est pas arrivé dans le planning 20 min après l'envoi (server/notifs.mjs verifierPrts).
       // Une commande mix ou boutique envoyée en production (27/11/2026) : « à imprimer », comme les cotes prises.
       // Une réimpression demandée depuis la Presse (planning, 27/11/2026) : avant, elle se lisait « Julien a validé les cotes ».
-      case 'prt-imprimer': return n.rate ? `PRT de ${client} pas arrivé : à renvoyer` : estReimpression(n) ? `${nomme || 'L’atelier'} relance un logo de ${client} : à réimprimer` : /envoyées en production/.test(x) ? `${client} : PRT à imprimer` : nomme ? `${nomme} a validé les cotes de ${client}` : `Cotes prises pour ${client}`;
+      case 'prt-imprimer': return n.rate ? `PRT de ${client} pas arrivé : à renvoyer` : estProduction(n) ? (refsAttente(n).length ? `Production en attente : ${client}` : `${client} en production`) : estReimpression(n) ? `${nomme || 'L’atelier'} relance un logo de ${client} : à réimprimer` : /envoyées en production/.test(x) ? `${client} : PRT à imprimer` : nomme ? `${nomme} a validé les cotes de ${client}` : `Cotes prises pour ${client}`;
       case 'presse-fini': return `La commande ${client} est terminée`;
       default: return t;
     }
@@ -1493,7 +1555,8 @@
   function lignesNotifs(){
     const out = notifsVisibles().map(n => {
       const cocher = !n.lu ? () => cocherNotif(n) : revenues.has(n.id) ? () => rayerNotif(n) : null;
-      const li = ligneT({ texte: ligneNotif(n), projet: projetNotif(n), detail: !n.lu && estReimpression(n) && n.carte && n.logos?.length ? vignettesReimpression(n) : demandeClient(n), quand: n.at, fait: !!n.lu, cocher, actions: boutonsNotif(n), note: !n.lu && n.note?.texte });
+      const prod = !n.lu && estProduction(n) ? production(n, renderMis) : null;
+      const li = ligneT({ texte: ligneNotif(n), projet: projetNotif(n), detail: prod ? prod.detail : !n.lu && estReimpression(n) && n.carte && n.logos?.length ? vignettesReimpression(n) : demandeClient(n), quand: n.at, fait: !!n.lu, cocher, actions: prod ? prod.boutons : boutonsNotif(n), note: !n.lu && n.note?.texte });
       li.dataset.id = n.id;
       if (partantes.has(n.id)) li.classList.add('part');
       const entier = ligneNotif(n, false);
@@ -1605,14 +1668,19 @@
   const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
   const ouvrirGabaritsT = () => ouvrirLien(GABARITS);
   // direct : « Envoyer en production » — la Planche crée le PRT d'elle-même (rien d'autre sur la planche).
-  const ouvrirPlancheT = (c, direct) => ouvrirLien(`${PLANCHE}?id=${encodeURIComponent(c.id)}&zone=${encodeURIComponent(c.zone)}${direct ? '&auto=1' : ''}`);
+  // `refs` : les lots cochés — la Planche ne pose que leurs logos (Fast White, 28/11/2026).
+  const ouvrirPlancheT = (c, direct, refs = []) => ouvrirLien(`${PLANCHE}?id=${encodeURIComponent(c.id)}&zone=${encodeURIComponent(c.zone)}${direct ? '&auto=1' : ''}${refs.map(r => '&ref=' + encodeURIComponent(r)).join('')}`);
   // ENVOYER UN PRT (22/11/2026) : la Planche s'ouvre, BAT Studio note l'heure. Si 20 min plus tard
   // aucun PRT n'est arrivé sur la bulle du planning (Planche fermée, connexion impossible, RIP raté),
   // la notification revient : aucun PRT oublié. Pas noté (réseau) : la ligne reste à faire chez BAT Studio.
-  async function envoyerPrtT(n){
-    ouvrirPlancheT(n.carte, true);   // tout de suite, dans le clic : sinon le navigateur bloque la fenêtre
-    const r = await fetch(`${BAT_API}/api/notifs/${encodeURIComponent(n.id)}/envoi`, { method: 'POST' }).catch(() => null);
-    if (r?.ok) { n.envoi = new Date().toISOString(); delete n.rate; }
+  async function envoyerPrtT(n, refs){
+    ouvrirPlancheT(n.carte, true, refs || []);   // tout de suite, dans le clic : sinon le navigateur bloque la fenêtre
+    const r = await fetch(`${BAT_API}/api/notifs/${encodeURIComponent(n.id)}/envoi`, refs
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refs }) } : { method: 'POST' }).catch(() => null);
+    if (!r?.ok) { if (refs) throw new Error('La Planche est ouverte, mais BAT Studio n’a pas noté l’envoi : réessaie.'); return; }
+    const j = await r.json().catch(() => ({}));
+    if (j.notif) { for (const k of Object.keys(n)) if (!(k in j.notif)) delete n[k]; Object.assign(n, j.notif); }
+    else { n.envoi = new Date().toISOString(); delete n.rate; }
   }
   // « Le client a-t-il payé ? » (Mélina / Loïc, un BAT de Charlie) ou « part en production ? » (celui qui a
   // fait le BAT, 26/11/2026) — Oui : la bulle part dans PRT avec la règle, Julien est prévenu ; Non : la question
@@ -1732,7 +1800,9 @@
   function aRelancer(){
     const p = me(); if (!p || enPause(p.id)) return [];
     const auj = debutJour();
-    return notifsT.filter(n => !n.lu && Date.parse(n.at) < auj && !noteDuJour(n))
+    // Une production : seulement si une référence attend encore et que rien n'est parti aujourd'hui.
+    const prodVue = n => estProduction(n) && !n.rate && (!refsAttente(n).length || Date.parse(n.envoi) >= auj);
+    return notifsT.filter(n => !n.lu && Date.parse(n.at) < auj && !noteDuJour(n) && !prodVue(n))
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   }
   // Après une relève : la note locale reste visible, et celle que le réseau n'a pas prise repart.
@@ -1768,6 +1838,13 @@
     q.textContent = `Reçue ${j === 1 ? 'hier' : jour(n.at)} à ${heure(n.at)}`;
     const av = $('#relance-avant'); av.hidden = !n.note?.texte;
     if (n.note?.texte) av.textContent = `Ta note ${jour(n.note.at) === 'Hier' ? 'd’hier' : `du ${jour(n.note.at)}`} : ${n.note.texte}`;
+    $('#relance-refs').replaceChildren();
+    if (estProduction(n)) {
+      // Les références dans la relance aussi : ce qui est coché part, le reste attend demain.
+      const prod = production(n, () => { relCourant = null; renderMis(); relancer(); });
+      $('#relance-refs').append(prod.detail);
+      $('#relance-acts').replaceChildren(...prod.boutons);
+    } else {
     const liste = reponsesNotif(n);
     $('#relance-acts').replaceChildren(...(liste.length ? liste : [{ label: 'C’est fait', cls: 'oui', fn: () => {} }]).map(a => {
       const b = el('button', 'todo-act ' + (a.cls || '')); b.type = 'button'; b.textContent = b.title = a.label;
@@ -1778,6 +1855,7 @@
       };
       return b;
     }));
+    }
     relTxt.value = ''; relOk.disabled = true;
     if (!relDlg.open) { relDlg.showModal(); sonner(); }
     relDlg.scrollTop = 0;
