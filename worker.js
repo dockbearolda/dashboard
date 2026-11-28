@@ -1,10 +1,11 @@
-// Le Dashboard sur olda.myolda.com (25/11/2026), derrière Cloudflare Access avec les applis OLDA.
-// Ce Worker ne garde aucune copie : il relaie GitHub Pages (dockbearolda.github.io), donc un « push » sur
-// main suffit toujours à mettre le Dashboard à jour, aux deux adresses.
+// Le Dashboard, servi par Cloudflare (28/11/2026) : le compte GitHub dockbearolda a disparu d'un coup
+// (404 partout), GitHub Pages avec lui. Les fichiers de ce dossier sont maintenant les « assets » de ce
+// Worker : `npx wrangler deploy` publie le Dashboard, la bulle, la barre et leurs polices.
+// - olda.myolda.com : le Dashboard, derrière Cloudflare Access avec les applis OLDA ;
+// - olda-dashboard.dockbear.workers.dev : public, comme l'était dockbearolda.github.io — c'est de là que
+//   chaque appli charge bulle.js, barre.js, messages.js, fiches.js et olda.css.
 // /olda-bat/api/… → BAT Studio par la liaison de service : la bulle (bulle.js) parle à BAT Studio depuis la
 // même adresse que la page, le cookie Cloudflare Access suit.
-const PAGES = 'https://dockbearolda.github.io';
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -14,9 +15,12 @@ export default {
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
-    const r = await fetch(PAGES + url.pathname + url.search, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' } });
+    const r = await env.ASSETS.fetch(request);
     const h = new Headers(r.headers);
-    for (const k of ['x-github-request-id', 'x-fastly-request-id', 'x-served-by', 'x-cache', 'x-cache-hits', 'x-timer', 'via', 'x-proxy-cache']) h.delete(k);
+    // Les applis OLDA chargent scripts, feuille de style et polices d'ici (comme GitHub Pages le permettait).
+    h.set('Access-Control-Allow-Origin', '*');
+    // Toujours la dernière version (la bulle change souvent), revalidée à chaque chargement.
+    if (!/\.woff2$/.test(url.pathname)) h.set('Cache-Control', 'no-cache');
     // Rien d'ici ne se met dans le cadre d'un autre site.
     if ((h.get('Content-Type') || '').includes('text/html')) h.set('Content-Security-Policy', "frame-ancestors 'self'");
     return new Response(r.body, { status: r.status, headers: h });
