@@ -211,6 +211,7 @@
   }
   .hub-max{ overflow:hidden; }
   .hub-max .side, .hub-max .dock{ opacity:0; pointer-events:none; }
+  .hub-max .recherche-clients{ visibility:hidden; }   /* le planning agrandi passe devant la recherche (iPhone) */
   /* grand écran : le planning agrandi laisse le rail d'icônes à gauche */
   @media (min-width:900px){
     .hub-max .side{ opacity:1; pointer-events:auto; }
@@ -903,7 +904,9 @@
   $('#hub-id').onclick = () => { if (editing) openSheet(hubIndex()); else if (!maxed && !large.matches) setMax(true); };
   const LS_SIDE = 'olda_side_rangee';
   function rangerApps(on){ document.body.classList.toggle('side-rangee', on); store.set(LS_SIDE, on ? '1' : '0'); }
-  if (store.raw(LS_SIDE) === '1') document.body.classList.add('side-rangee');
+  // Tablette au doigt (Galaxy Tab paysage) : les apps en rail d'icônes d'office, le planning prend la largeur.
+  const sideMem = store.raw(LS_SIDE);
+  if (sideMem === '1' || (sideMem == null && matchMedia('(pointer:coarse) and (max-width:1399px)').matches)) document.body.classList.add('side-rangee');
   $('.hub-head').addEventListener('dblclick', e => {
     if (!large.matches || maxed || editing || e.target.closest('a,button:not(.hub-id)')) return;
     window.getSelection()?.removeAllRanges();
