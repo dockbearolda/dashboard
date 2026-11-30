@@ -4,8 +4,23 @@
     {
       "name": "static",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8123"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8123"
+      ],
       "port": 8123
+    },
+    {
+      "name": "gabarits-laser",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/charlie/Developer/active/gabarits-laser",
+        "run",
+        "dev"
+      ],
+      "port": 8790
     }
   ]
 }
