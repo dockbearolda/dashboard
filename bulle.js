@@ -281,6 +281,17 @@
   .chat.drag .chat-orb{ transform:scale(1.08); }
   .chat.drag{ will-change:transform; }
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .chat{ --chat-glass:rgba(250,251,252,.96); } }
+  /* Téléphone (30/11/2026) : la colonne des gens mangeait la moitié du panneau et le champ n'avait plus la place d'écrire. */
+  @media (max-width:559.98px){
+    .chat-panel{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; }
+    .chat-pour{ grid-column:1; grid-row:2; flex-direction:row; gap:6px; padding:2px 10px 8px; overflow-x:auto; overflow-y:hidden; border-right:0; border-bottom:1px solid rgba(255,255,255,.55); background:none; }
+    .chat-pour button{ width:auto; }
+    .chat-pour button > span:not(.fil-n){ padding-right:14px; }
+    .chat-pour button:has(.fil-n) > span:not(.fil-n){ padding-right:32px; }
+    .chat-list{ grid-column:1; grid-row:3; }
+    .chat-form{ grid-column:1; grid-row:4; }
+    .chat.sans-nom .chat-list{ grid-row:2 / 5; }
+  }
 
   /* ---------- Message privé à lire : il s'impose, on ne peut que confirmer ---------- */
   #lire{ width:min(460px, calc(100% - 32px)); margin:auto; border-radius:28px; background:rgba(255,255,255,.82);
@@ -650,9 +661,27 @@
   // La place du premier jour se prend bulle visible (vraie taille) et se garde tout de suite : bouger l'une ne déplace pas les autres.
   // PLACE_V : une place gardée d'avant cette règle est oubliée une fois (taille et ouverture restent).
   const PLACE_V = 2, ECART = 16;
-  const lirePos = (cle, base) => { const s = store.get(cle) || {}; if (s.v !== PLACE_V) { delete s.x; delete s.y; } return Object.assign(base, s, { v: PLACE_V }); };
+  // AU DOIGT (30/11/2026, iPhone et tablette) : rien ne s'ouvre d'office, et une place gardée d'avant est oubliée une fois (réduite, en bas à droite).
+  const TACTILE = matchMedia('(pointer:coarse)').matches, OUVRIR_SEUL = DASHBOARD && !TACTILE;
+  const lirePos = (cle, base) => {
+    const s = store.get(cle) || {};
+    if (s.v !== PLACE_V || (TACTILE && !s.t)) { delete s.x; delete s.y; }
+    if (TACTILE && !s.t) delete s.ouvert;
+    return Object.assign(base, s, { v: PLACE_V }, TACTILE ? { t: 1 } : {});
+  };
   // La première laisse 54 px sous sa pastille (les avatars en ligne sous la discussion), 24 px sous un panneau ;
   // les suivantes s'alignent sur le bas de leur voisine.
+  // CLAVIER OUVERT (iPhone, tablette) : la fenêtre ne change pas de taille, seule la partie visible rétrécit.
+  // Le panneau où l'on écrit se pose dans cette partie (et s'y réduit s'il le faut) ; sa place gardée ne bouge pas.
+  function horsClavier(boite, panel, y){
+    const vv = window.visualViewport, champ = root.activeElement;
+    const ecrit = vv && champ && boite.contains(champ) && /^(INPUT|TEXTAREA)$/.test(champ.tagName) && innerHeight - vv.height > 80;
+    if (!ecrit) { if (panel.style.maxHeight) panel.style.maxHeight = ''; return y; }
+    const haut = vv.offsetTop + 8, bas = vv.offsetTop + vv.height - 8;
+    panel.style.maxHeight = Math.round(bas - haut) + 'px';
+    const h = Math.min(panel.offsetHeight, bas - haut);
+    return Math.max(haut, Math.min(y, bas - h));
+  }
   function enBasADroite(voisin, w, h){
     if (!voisin) return { x: innerWidth - w - 24, y: innerHeight - h - (h <= ORB ? 54 : 24) };
     const x = voisin.x - ECART - w;
@@ -674,7 +703,7 @@
   { const c = store.get(LS_CHAT); if (c && c.qui === me()?.id && Array.isArray(c.msgs)) msgs = c.msgs; }
 
   // --- Place à l'écran : une position (coin haut-gauche), bornée à la fenêtre ---
-  const chatPos = lirePos(LS_CHAT_POS, { x: null, y: null, ouvert: DASHBOARD });
+  const chatPos = lirePos(LS_CHAT_POS, { x: null, y: null, ouvert: OUVRIR_SEUL });
   const taille = () => chatPos.ouvert ? { w: chatPanel.offsetWidth || 372, h: chatPanel.offsetHeight || 520 } : { w: ORB, h: ORB };
   function borner(){
     const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
@@ -682,7 +711,7 @@
     chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, vw - w - MARGE));
     chatPos.y = Math.min(Math.max(MARGE, chatPos.y), Math.max(MARGE, vh - h - MARGE));
   }
-  function placer(){ borner(); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(chatPos.y)}px,0)`; }
+  function placer(){ borner(); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(horsClavier(chat, chatPanel, chatPos.y))}px,0)`; }
   const garderPos = () => store.set(LS_CHAT_POS, chatPos);
   const rectChat = () => !chat.hidden && chatPos.x != null ? { x: chatPos.x, y: chatPos.y, ...taille() } : null;
   // Ouvrir / réduire : le panneau pousse vers le milieu de l'écran depuis la pastille, et inversement.
@@ -750,6 +779,13 @@
   $('#chat-x').onclick = () => basculer(false);
   chatPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculer(false); chatOrb.focus(); } });
   addEventListener('resize', () => { if (!chat.hidden) { appliquerTaille(); placer(); } if (!todo.hidden) placerT(); if (!mis.hidden) misF.placer(); });
+  // Le clavier monte ou descend, un champ prend ou perd la main : chaque panneau ouvert se repose.
+  let replacer = 0;
+  const toutReplacer = () => { cancelAnimationFrame(replacer); replacer = requestAnimationFrame(() => { if (!chat.hidden) placer(); if (!todo.hidden) placerT(); if (!mis.hidden) misF.placer(); }); };
+  window.visualViewport?.addEventListener('resize', toutReplacer);
+  window.visualViewport?.addEventListener('scroll', toutReplacer);
+  root.addEventListener('focusin', toutReplacer);
+  root.addEventListener('focusout', () => setTimeout(toutReplacer, 50));
 
   // --- Taille : on tire un bord ou un coin du panneau ouvert ; elle est gardée sur l'appareil ---
   const BORD = 8, COIN = 20, MIN_W = 380, MIN_H = 360;
@@ -1319,7 +1355,7 @@
     todoPos.x = Math.min(Math.max(MARGE, todoPos.x), Math.max(MARGE, vw - w - MARGE));
     todoPos.y = Math.min(Math.max(MARGE, todoPos.y), Math.max(MARGE, vh - h - MARGE));
   }
-  function placerT(){ bornerT(); todo.style.transform = `translate3d(${Math.round(todoPos.x)}px,${Math.round(todoPos.y)}px,0)`; }
+  function placerT(){ bornerT(); todo.style.transform = `translate3d(${Math.round(todoPos.x)}px,${Math.round(horsClavier(todo, todoPanel, todoPos.y))}px,0)`; }
   const garderPosT = () => store.set(LS_TODO_POS, todoPos);
   const rectTodo = () => !todo.hidden && todoPos.x != null ? { x: todoPos.x, y: todoPos.y, ...tailleT() } : null;
   function basculerT(ouvrir){
@@ -1947,7 +1983,7 @@
       pos.x = Math.min(Math.max(MARGE, pos.x), Math.max(MARGE, vw - w - MARGE));
       pos.y = Math.min(Math.max(MARGE, pos.y), Math.max(MARGE, vh - h - MARGE));
     }
-    f.placer = () => { borner(); boite.style.transform = `translate3d(${Math.round(pos.x)}px,${Math.round(pos.y)}px,0)`; };
+    f.placer = () => { borner(); boite.style.transform = `translate3d(${Math.round(pos.x)}px,${Math.round(horsClavier(boite, panel, pos.y))}px,0)`; };
     const garder = () => store.set(cle, pos);
     f.basculer = ouvrir => {
       if (ouvrir === pos.ouvert) return;
@@ -2027,7 +2063,7 @@
   const misNom = id => profilDe(id)?.name || '?';
   const misF = flottante({
     // Ouverte d'office sur le Dashboard quand elle tient à côté de la discussion ouverte.
-    boite: mis, orb: misOrb, panel: $('#mis-panel'), tete: $('#mis-head'), cle: LS_MIS_POS, ouvert: DASHBOARD && innerWidth >= 960,
+    boite: mis, orb: misOrb, panel: $('#mis-panel'), tete: $('#mis-head'), cle: LS_MIS_POS, ouvert: OUVRIR_SEUL && innerWidth >= 960,
     // La première fois : à gauche de la To Do List (ou de la discussion si elle est cachée).
     defaut: ({ w, h }) => enBasADroite(rectTodo() || rectChat(), w, h),
     auOuvrir: () => { devant(mis); misOrb.classList.remove('has-new'); voirMis(); relireM(); relireT(); },
