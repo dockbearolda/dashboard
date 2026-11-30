@@ -945,6 +945,9 @@
     if (!ongletsActifs() || !app || !cadreOk(url)) return false;
     // une page du planning : le planning lui-même, pas un second onglet
     if (app === state.shortcuts[hubIndex()]?.url) {
+      // « Prendre les cotes » (bulle.js) : le planning déjà là ouvre sa bulle des cotes, sans se recharger.
+      const cotes = new URL(url).searchParams.get('cotes');
+      if (cotes && hubReady) { frame.contentWindow?.postMessage({ olda: 'cotes', projet: cotes }, hubOrigin()); montrer(null); return true; }
       if (url !== app) { frame.classList.remove('on'); hubReady = false; tellHub(); frame.src = url; }
       montrer(null); return true;
     }
