@@ -1667,6 +1667,16 @@
     u.searchParams.set('poste', me()?.id || '');
     ouvrirLien(u.toString());
   }
+  // « PRENDRE LES COTES » (30/11/2026, Charlie : « tout doit se passer depuis les bulles, je ne veux pas qu'il aille
+  // dans BAT Studio ») : la bulle des cotes du planning — dans le planning ouvert ici, sinon le planning ?cotes=.
+  const PLANNING = myolda ? 'https://planning.myolda.com/' : 'https://planning-olda.dockbear.workers.dev/';
+  function ouvrirCotesT(n){
+    let projet = n.projetId || '';
+    if (!projet) try { projet = new URL(n.lien || '/', BAT + '/').searchParams.get('atelier') || ''; } catch (_) {}
+    if (!/^[\w-]{1,60}$/.test(projet)) return ouvrirBatT(n.lien);
+    if (typeof window.oldaCotes === 'function') return window.oldaCotes(projet);
+    ouvrirLien(`${PLANNING}?cotes=${encodeURIComponent(projet)}`);
+  }
   const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
   const ouvrirGabaritsT = () => ouvrirLien(GABARITS);
   // direct : « Envoyer en production » — la Planche crée le PRT d'elle-même (rien d'autre sur la planche).
@@ -1725,7 +1735,7 @@
       case 'bat-relance': return n.copie ? [{ label: 'Copier le lien', cls: 'go', fn: () => copierT(n) }] : [];
       case 'laser-valide': return [{ label: 'Ouvrir Gabarits laser', cls: 'go', fn: ouvrirGabaritsT }, { label: 'Vu', cls: 'oui', fn: () => {} }];
       case 'laser-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: ouvrirGabaritsT }];
-      case 'bat-valide': return [{ label: 'Prendre les cotes', cls: 'go', fn: () => ouvrirBatT(n.lien) }];
+      case 'bat-valide': return [{ label: 'Prendre les cotes', cls: 'go', fn: () => ouvrirCotesT(n) }];
       case 'bat-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: () => ouvrirBatT(n.projetId ? `/?projet=${encodeURIComponent(n.projetId)}` : n.lien) }];
       case 'prt-imprimer': return n.carte
         ? [{ label: n.rate ? 'Renvoyer' : 'En production', cls: 'oui', fn: () => envoyerPrtT(n) }]
