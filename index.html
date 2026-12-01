@@ -788,7 +788,8 @@
     const o = ordres(); o[store.raw('olda_poste')] = urls; store.set(LS_ORDRE, o);
   }
   // UNE APPLI POUR UNE SEULE PERSONNE (21/11/2026) : « pour » liste les profils qui la
-  // voient (Fast White : Charlie seul) ; sans « pour », tout le monde. En édition, tout paraît.
+  // voient (Fast White, Catalogue : Charlie seul) ; sans « pour », tout le monde. En édition, on retrouve ses apps
+  // masquées, jamais celles réservées à quelqu'un d'autre.
   const pourMoi = s => !Array.isArray(s.pour) || s.pour.includes(store.raw('olda_poste'));
   // MES APPS (25/11/2026, Charlie) : chacun retire les apps dont il n'a pas besoin, et les remet,
   // d'un clic ; retenu sur ce poste, par profil (comme l'ordre), sans rien publier.
@@ -806,7 +807,7 @@
     hubTile.hidden = h < 0;
     if (h >= 0) syncHub(state.shortcuts[h]); else if (maxed) setMax(false);
     const frag = document.createDocumentFragment();
-    let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing || visible(x.s)));
+    let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing ? pourMoi(x.s) : visible(x.s)));
     if (!editing) apps = ordonner(apps);
     apps.forEach(({ s, i }, k) => {
       const tile = el('div', 'tile'); tile.dataset.i = i;
