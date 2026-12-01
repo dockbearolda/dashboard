@@ -5,13 +5,15 @@
    OLDA : Dashboard, BAT Studio (et Stock textile), Planning, Cotes DTF,
    Gabarits laser. Chaque appli charge ce fichier EN PREMIER :
 
-     <link rel="stylesheet" href="https://dockbearolda.github.io/olda.css">
+     <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda.css">
 
    Une appli ne redéclare jamais une de ces valeurs chez elle : elle prend le
    jeton, ou l'ajoute ici avec son rôle écrit. Seuls les jetons propres à une
    appli (la palette d'un logo, la grille d'un calendrier…) restent chez elle.
 
    Rien ici que des variables : aucune règle, aucun sélecteur d'élément.
+   Les composants (bouton, bouton rond, pastille, champ, icônes) sont dans
+   olda-composants.css, chargé juste après. Les voir en vrai : charte.html.
    Changer une valeur ici la change dans les 5 applis au prochain chargement.
    =========================================================================== */
 
@@ -70,6 +72,15 @@
 
   /* ---------------------------------------------------------- LA POLICE */
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+
+  /* ------------------------------------------- LES TAILLES DE TEXTE (01/12)
+     Cinq tailles, pas une de plus, dans toutes les applis. Pas de demi-pixel.
+     16 px pour le texte courant ET les champs (en dessous, l'iPhone zoome). */
+  --fs-mini: 12px;    /* pastille, méta, compteur */
+  --fs-note: 14px;    /* intitulé, texte secondaire, ligne dense */
+  --fs-texte: 16px;   /* texte courant, bouton, champ */
+  --fs-titre: 20px;   /* titre de section, de fenêtre */
+  --fs-grand: 26px;   /* titre de page, grand chiffre */
 
   /* -------------------------------------------------- LES BORDS DE L'ÉCRAN */
   --safe-t: env(safe-area-inset-top, 0px);

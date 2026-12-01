@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6f8" />
+<title>OLDA · Charte des applis</title>
+<link rel="icon" href="favicon.svg" />
+<link rel="stylesheet" href="olda.css" />
+<link rel="stylesheet" href="olda-composants.css" />
+<link rel="stylesheet" href="fonts/inter.css" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 400 var(--fs-texte)/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  main { max-width: 960px; margin: 0 auto; padding: calc(24px + var(--safe-t)) max(16px, var(--safe-r)) calc(48px + var(--safe-b)) max(16px, var(--safe-l)); }
+  h1 { font-size: var(--fs-grand); line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: var(--fs-titre); line-height: 1.3; margin: 0 0 4px; }
+  p { margin: 0 0 16px; }
+  .note { color: var(--muted); font-size: var(--fs-note); }
+  section { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin: 16px 0; }
+  .rang { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  code { font: 500 var(--fs-note)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--duck-voile); padding: 2px 6px; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs-note); }
+  td, th { text-align: left; padding: 10px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; border-top: 0; }
+  pre.bloc { margin: 0; overflow-x: auto; background: var(--duck-voile); border-radius: var(--radius-champ); padding: 12px; }
+  pre.bloc code { background: none; padding: 0; white-space: pre; }
+  .echelle div { display: flex; align-items: baseline; gap: 16px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
+  .echelle code { flex: none; width: 150px; }
+  .icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .icones div { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: var(--radius-champ); background: var(--page); font-size: var(--fs-mini); color: var(--muted); }
+  .couleurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .couleurs div { border-radius: var(--radius-champ); padding: 44px 10px 8px; font-size: var(--fs-mini); border: 1px solid var(--line-soft); }
+  .ligne { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--radius-champ); background: var(--page); margin: 6px 0; }
+  .ligne b { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .champs { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Charte des applis OLDA</h1>
+  <p class="note">La référence de toutes les applis du Dashboard. Avant d'écrire un bouton, on le prend ici. Sources : <code>olda.css</code> (jetons), <code>olda-composants.css</code> (composants), <code>messages.js</code> (toasts et fenêtres).</p>
+
+  <section>
+    <h2>À charger dans chaque appli</h2>
+    <p class="note">Dans le <code>&lt;head&gt;</code>, avant le CSS de l'appli. En fin de <code>&lt;body&gt;</code> : <code>messages.js</code>.</p>
+    <pre class="bloc"><code>&lt;link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda.css"&gt;
+&lt;link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda-composants.css"&gt;
+&lt;meta name="theme-color" content="#f4f6f8"&gt;
+&lt;script src="https://olda-dashboard.dockbear.workers.dev/messages.js" defer&gt;&lt;/script&gt;</code></pre>
+  </section>
+
+  <section>
+    <h2>Les mots</h2>
+    <table>
+      <tr><th>Action</th><th>Mot</th><th>Jamais</th></tr>
+      <tr><td>Garder une modification</td><td><b>Enregistrer</b></td><td>Sauvegarder, OK, Appliquer</td></tr>
+      <tr><td>Une décision envoyée (BAT, commande)</td><td><b>Valider</b></td><td>Confirmer, OK</td></tr>
+      <tr><td>Fermer sans garder</td><td><b>Annuler</b></td><td>Retour, Non</td></tr>
+      <tr><td>Fermer une fiche en lecture</td><td><b>Fermer</b></td><td>OK</td></tr>
+      <tr><td>Faire une copie de l'élément</td><td><b>Dupliquer</b></td><td>Cloner, Copier</td></tr>
+      <tr><td>Mettre dans le presse-papiers</td><td><b>Copier</b> (le lien, le texte…)</td><td>Dupliquer</td></tr>
+      <tr><td>Effacer pour de bon</td><td><b>Supprimer</b></td><td>Effacer, Retirer (sauf « retirer de la liste », réversible)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Les boutons</h2>
+    <p class="note">Une pilule de 44 px, texte de 16 px. <b>Un seul bouton primaire par écran.</b> <code>.olda-btn</code> + une variante.</p>
+    <div class="rang">
+      <button class="olda-btn olda-btn--primaire">Enregistrer</button>
+      <button class="olda-btn olda-btn--secondaire">Annuler</button>
+      <button class="olda-btn olda-btn--doux"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau client</button>
+      <button class="olda-btn olda-btn--danger">Supprimer</button>
+      <button class="olda-btn olda-btn--texte">Voir plus</button>
+      <button class="olda-btn olda-btn--texte olda-btn--danger">Tout effacer</button>
+      <button class="olda-btn olda-btn--primaire" disabled>Désactivé</button>
+    </div>
+    <div class="rang">
+      <button class="olda-btn olda-btn--secondaire olda-btn--compact">Compact (souris)</button>
+      <span class="note"><code>--compact</code> : 36 px à la souris, 44 px au doigt.</span>
+    </div>
+    <button class="olda-btn olda-btn--primaire olda-btn--large">Pleine largeur (<code style="background:none;color:inherit">--large</code>)</button>
+  </section>
+
+  <section>
+    <h2>Dupliquer, modifier, supprimer : sur la ligne</h2>
+    <p class="note">Des boutons ronds de 44 px (<code>.olda-rond</code>) avec <code>aria-label</code> et <code>title</code>, toujours dans cet ordre. La copie paraît tout de suite sous l'original, puis un toast propose <b>Annuler</b>. Supprimer passe toujours par une confirmation. Au clavier : ⌘D duplique.</p>
+    <div id="liste">
+      <div class="ligne"><b>Brazier · polo marine</b><span class="olda-pastille olda-pastille--ok">Validé</span>
+        <button class="olda-rond" data-act="modifier" aria-label="Modifier" title="Modifier"><span class="olda-i olda-i--modifier"></span></button>
+        <button class="olda-rond" data-act="dupliquer" aria-label="Dupliquer" title="Dupliquer"><span class="olda-i olda-i--dupliquer"></span></button>
+        <button class="olda-rond olda-rond--danger" data-act="supprimer" aria-label="Supprimer" title="Supprimer"><span class="olda-i olda-i--supprimer"></span></button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Les pastilles</h2>
+    <p class="note">Un état ou une catégorie, 24 px, texte 12 px. Pas cliquable (pour un filtre : <code>.olda-btn--doux</code>).</p>
+    <div class="rang">
+      <span class="olda-pastille">Brouillon</span>
+      <span class="olda-pastille olda-pastille--ok"><span class="olda-i olda-i--valider" aria-hidden="true"></span>Validé</span>
+      <span class="olda-pastille olda-pastille--warn">En attente</span>
+      <span class="olda-pastille olda-pastille--danger">Refusé</span>
+      <span class="olda-pastille olda-pastille--ardoise">XL</span>
+      <span class="olda-compteur">3</span>
+      <span class="olda-compteur">12</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Les champs</h2>
+    <div class="champs">
+      <label><span class="olda-libelle">Client</span><input class="olda-champ" placeholder="Nom du client" /></label>
+      <label><span class="olda-libelle">Taille</span><select class="olda-champ"><option>M</option><option>L</option></select></label>
+      <label style="grid-column:1/-1"><span class="olda-libelle">Note</span><textarea class="olda-champ" placeholder="Une précision ?"></textarea></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Les tailles de texte</h2>
+    <p class="note">Cinq, pas une de plus. Pas de demi-pixel, pas de taille en dur : on prend le jeton.</p>
+    <div class="echelle">
+      <div><code>--fs-grand 26</code><span style="font-size:var(--fs-grand);font-weight:700">Titre de page</span></div>
+      <div><code>--fs-titre 20</code><span style="font-size:var(--fs-titre);font-weight:600">Titre de section</span></div>
+      <div><code>--fs-texte 16</code><span style="font-size:var(--fs-texte)">Texte courant, bouton, champ</span></div>
+      <div><code>--fs-note 14</code><span style="font-size:var(--fs-note);color:var(--muted)">Intitulé, texte secondaire</span></div>
+      <div><code>--fs-mini 12</code><span style="font-size:var(--fs-mini);color:var(--muted)">Pastille, méta, compteur</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Les icônes</h2>
+    <p class="note"><code>&lt;span class="olda-i olda-i--dupliquer" aria-hidden="true"&gt;&lt;/span&gt;</code>. Elles prennent la couleur du texte. Pas d'emoji comme icône.</p>
+    <div class="icones" id="icones"></div>
+  </section>
+
+  <section>
+    <h2>Les couleurs</h2>
+    <div class="couleurs">
+      <div style="background:var(--duck);color:#fff">--duck · action</div>
+      <div style="background:var(--ink);color:#fff">--ink · texte</div>
+      <div style="background:var(--muted);color:#fff">--muted</div>
+      <div style="background:var(--page)">--page · fond</div>
+      <div style="background:var(--ok-bg);color:var(--ok)">--ok</div>
+      <div style="background:var(--warn-bg);color:var(--warn)">--warn</div>
+      <div style="background:var(--danger-bg);color:var(--danger)">--danger</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Messages et fenêtres</h2>
+    <p class="note">Jamais <code>alert()</code>, <code>confirm()</code> ni <code>prompt()</code> : <code>oldaMessages.toast</code>, <code>.confirmer</code>, <code>.choisir</code>, <code>.demander</code>.</p>
+    <div class="rang">
+      <button class="olda-btn olda-btn--secondaire" id="demo-toast">Toast</button>
+      <button class="olda-btn olda-btn--secondaire" id="demo-erreur">Toast d'erreur</button>
+      <button class="olda-btn olda-btn--secondaire" id="demo-confirmer">Confirmer une suppression</button>
+    </div>
+  </section>
+</main>
+<script src="messages.js"></script>
+<script>
+  const NOMS = ['dupliquer','supprimer','modifier','fermer','plus','valider','menu','chercher','lien','copier','telecharger','retour','annuler','imprimer'];
+  document.getElementById('icones').innerHTML = NOMS.map(n => `<div><span class="olda-i olda-i--${n}" style="--taille:24px;color:var(--ink)"></span>${n}</div>`).join('');
+
+  const M = window.oldaMessages;
+  document.getElementById('demo-toast').onclick = () => M.toast('Client enregistré');
+  document.getElementById('demo-erreur').onclick = () => M.toast('Pas de connexion — réessayez', { erreur: true });
+  document.getElementById('demo-confirmer').onclick = () => M.confirmer({ titre: 'Supprimer « Brazier · polo marine » ?', texte: 'Cette action est définitive.', ok: 'Supprimer', danger: true });
+
+  // La ligne d'exemple : le geste Dupliquer et Supprimer tel qu'il doit être partout.
+  document.getElementById('liste').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const ligne = b.closest('.ligne'), nom = ligne.querySelector('b').textContent;
+    if (b.dataset.act === 'dupliquer') {
+      const copie = ligne.cloneNode(true);
+      copie.querySelector('b').textContent = nom + ' (copie)';
+      ligne.after(copie);
+      M.toast(`« ${nom} » dupliqué`, { action: { label: 'Annuler', onClick: () => copie.remove() } });
+    } else if (b.dataset.act === 'supprimer') {
+      if (await M.confirmer({ titre: `Supprimer « ${nom} » ?`, texte: 'Cette action est définitive.', ok: 'Supprimer', danger: true })) {
+        ligne.remove(); M.toast(`« ${nom} » supprimé`);
+      }
+    } else M.toast('Ouvre la fiche');
+  });
+</script>
+</body>
+</html>
