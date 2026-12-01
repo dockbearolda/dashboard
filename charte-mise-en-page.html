@@ -13,6 +13,10 @@
   /* Seul ce qui est propre à cet exemple : rien sur l'ossature. */
   .champs { display: grid; gap: 14px; }
   .tailles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .logo { display: grid; gap: 10px; justify-items: start; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+  .logo[aria-current="true"] { border-color: var(--duck-focus); box-shadow: var(--ring), var(--shadow); }
+  .vis { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-champ); opacity: .85; }
   .regle { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-note); display: grid; gap: 6px; }
 </style>
 </head>
@@ -30,44 +34,39 @@
   </header>
 
   <div class="olda-trois">
-    <!-- GAUCHE : naviguer, choisir. Titre de l'appli, familles, et en pied l'action de création. -->
-    <aside class="olda-cote olda-cote--gauche" aria-label="Navigation">
+    <!-- GAUCHE : les éléments en cartes (comme les articles de BAT Studio), « + Ajouter » dessous. -->
+    <aside class="olda-cote olda-cote--gauche" aria-label="Clients">
       <div class="olda-cote__tete">
-        <p class="olda-cote__titre">Cotes DTF</p>
-        <p class="olda-cote__note">9 clients · 19 logos</p>
+        <p class="olda-cote__titre">Clients</p>
+        <p class="olda-cote__note">5 clients · 19 logos</p>
       </div>
-      <nav class="olda-cote__corps">
-        <div class="olda-nav">
-          <div class="olda-nav__groupe">Vues</div>
-          <a class="olda-nav__lien" href="#" aria-current="page"><span class="olda-i olda-i--palette"></span>Logos clients<span class="olda-nav__compte">19</span></a>
-          <a class="olda-nav__lien" href="#"><span class="olda-i olda-i--boite"></span>T-shirts<span class="olda-nav__compte">48</span></a>
-          <div class="olda-nav__groupe">Filtres</div>
-          <a class="olda-nav__lien" href="#">Sans cote<span class="olda-nav__compte">7</span></a>
-          <a class="olda-nav__lien" href="#">Corrigées<span class="olda-nav__compte">3</span></a>
-        </div>
-      </nav>
+      <div class="olda-cote__corps">
+        <div class="olda-elements" id="elements"></div>
+        <button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus"></span>Ajouter un client</button>
+      </div>
       <div class="olda-cote__pied">
         <button type="button" class="olda-btn olda-btn--secondaire olda-btn--large"><span class="olda-i olda-i--telecharger"></span>Exporter</button>
       </div>
     </aside>
 
-    <!-- CENTRE : le travail. Recherche + action principale en tête, la liste dessous. -->
+    <!-- CENTRE : l'élément choisi, en grand (ici, les logos du client). -->
     <main class="olda-centre">
       <div class="olda-centre__largeur">
-        <div class="olda-centre__tete">
-          <label class="olda-recherche"><span class="olda-i olda-i--chercher"></span><input type="search" placeholder="Client, logo, référence…" aria-label="Chercher" /></label>
-          <button type="button" class="olda-btn olda-btn--primaire"><span class="olda-i olda-i--plus"></span>Nouveau client</button>
+        <div class="olda-centre__tete"><h1 class="olda-titre-page" id="nom">Aloha</h1></div>
+        <h2 class="olda-intertitre">Logos</h2>
+        <div class="logos">
+          <button type="button" class="olda-carte logo" aria-current="true"><span class="vis" style="background:#d94f2b"></span><b>Aloha Logo 2</b><span class="olda-pastille olda-pastille--ok">90 mm</span></button>
+          <button type="button" class="olda-carte logo"><span class="vis" style="background:#4a6274"></span><b>Achille Cœur</b><span class="olda-pastille olda-pastille--warn">À coter</span></button>
+          <button type="button" class="olda-carte logo"><span class="vis" style="background:#2e7d5b"></span><b>Vague Dos</b><span class="olda-pastille olda-pastille--ok">280 mm</span></button>
         </div>
-        <h2 class="olda-intertitre">Récents</h2>
-        <div class="olda-liste" id="liste"></div>
       </div>
     </main>
 
     <!-- DROITE : le détail de ce qui est choisi au centre. En pied : Enregistrer. -->
     <aside class="olda-cote olda-cote--droite" aria-label="Détail">
       <div class="olda-cote__tete">
-        <p class="olda-cote__note">Client</p>
-        <p class="olda-cote__titre" id="titre">Aloha</p>
+        <p class="olda-cote__note">Logo</p>
+        <p class="olda-cote__titre">Aloha Logo 2</p>
       </div>
       <div class="olda-cote__corps">
         <div class="champs">
@@ -80,9 +79,9 @@
         </div>
         <h3 class="olda-intertitre">La règle</h3>
         <ul class="regle">
-          <li>Gauche : naviguer et choisir.</li>
-          <li>Centre : la liste ou le document.</li>
-          <li>Droite : le détail de ce qui est choisi.</li>
+          <li>Gauche : les éléments en cartes (projets, articles, clients…), « + Ajouter » dessous.</li>
+          <li>Centre : l'élément choisi, en grand.</li>
+          <li>Droite : ses réglages (l'inspecteur).</li>
           <li>L'action qui garde (Enregistrer) est toujours en pied, à droite.</li>
         </ul>
       </div>
@@ -94,19 +93,20 @@
   </div>
 
 <script>
-  const CLIENTS = [['Aloha', '8 logos · 3 projets'], ['Acme SÀRL', '4 logos · 5 projets'], ['Brazier', '2 logos · 22 nov.'], ['Mathieu GG', '1 logo · 1 sans cote'], ['Essai Julien', '2 logos · 1 projet']];
-  const liste = document.getElementById('liste');
-  liste.innerHTML = CLIENTS.map(([n, d], i) => `<div class="olda-ligne" role="button" tabindex="0" aria-current="${i === 0}">
-    <span class="olda-ligne__nom">${n}</span><span class="olda-ligne__note">${d}</span>
-    <span class="olda-ligne__fin">
-      <button type="button" class="olda-rond" aria-label="Dupliquer" title="Dupliquer"><span class="olda-i olda-i--dupliquer"></span></button>
-      <button type="button" class="olda-rond olda-rond--danger" aria-label="Supprimer" title="Supprimer"><span class="olda-i olda-i--supprimer"></span></button>
-    </span></div>`).join('');
-  liste.addEventListener('click', e => {
-    const l = e.target.closest('.olda-ligne'); if (!l || e.target.closest('button')) return;
-    liste.querySelectorAll('.olda-ligne').forEach(x => x.setAttribute('aria-current', x === l));
-    const n = l.querySelector('.olda-ligne__nom').textContent;
-    document.getElementById('titre').textContent = n; document.getElementById('fil').textContent = n;
+  const CLIENTS = [['Aloha', '8 logos · 3 projets', 'AL'], ['Acme SÀRL', '4 logos · 5 projets', 'AC'], ['Brazier', '2 logos · 22 nov.', 'BR'], ['Mathieu GG', '1 logo · 1 sans cote', 'MG'], ['Essai Julien', '2 logos · 1 projet', 'EJ']];
+  const box = document.getElementById('elements');
+  box.innerHTML = CLIENTS.map(([n, d, v], i) => `<button type="button" class="olda-element" aria-current="${i === 0}">
+    <span class="olda-element__vignette">${v}</span>
+    <span class="olda-element__texte"><span class="olda-element__titre"><span class="olda-element__num">0${i + 1}</span><span>${n}</span></span><span class="olda-element__note">${d}</span></span></button>`).join('');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.olda-element'); if (!b) return;
+    box.querySelectorAll('.olda-element').forEach(x => x.setAttribute('aria-current', x === b));
+    const n = b.querySelector('.olda-element__titre span:last-child').textContent;
+    document.getElementById('nom').textContent = n; document.getElementById('fil').textContent = n;
+  });
+  document.querySelector('.logos').addEventListener('click', e => {
+    const l = e.target.closest('.logo'); if (!l) return;
+    document.querySelectorAll('.logo').forEach(x => x.setAttribute('aria-current', x === l));
   });
 </script>
 </body>

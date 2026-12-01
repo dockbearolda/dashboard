@@ -137,13 +137,13 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
      <body class="olda-coque">
        <header class="ob-barre">…</header>               la barre OLDA, 60 px
        <div class="olda-trois">
-         <aside class="olda-cote olda-cote--gauche">     264 px : naviguer, choisir
+         <aside class="olda-cote olda-cote--gauche">     264 px : les éléments (projets, articles…) en cartes, + Ajouter
            <div class="olda-cote__tete">…</div>          86 px, filet dessous
            <div class="olda-cote__corps">…</div>         défile
            <div class="olda-cote__pied">…</div>          reste en bas
          </aside>
-         <main class="olda-centre">…</main>              le travail, sur le fond à halos
-         <aside class="olda-cote olda-cote--droite">…    352 px : le détail de ce qui est choisi
+         <main class="olda-centre">…</main>              l'élément choisi, en grand, sur le fond à halos
+         <aside class="olda-cote olda-cote--droite">…    352 px : ses réglages (l'inspecteur), Enregistrer en pied
        </div>
      </body>
 
@@ -273,6 +273,51 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-ligne__note { flex: 1; min-width: 0; font-size: var(--fs-note); color: var(--muted); }
 .olda-ligne__fin { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
 @media (hover: hover) { .olda-ligne:hover { background: var(--surface); box-shadow: var(--shadow-hover); } }
+
+/* ------------------------------ L'ÉLÉMENT (colonne de gauche, comme BAT Studio)
+   Charlie : « à gauche, les projets en gros, les articles comme dans BAT Studio ».
+   Une carte par élément (article, client, projet, chiffrage…) : vignette 48 px,
+   numéro + nom, une ligne de détail. Le choisi a un trait d'encre et un fond blanc ;
+   il s'ouvre au centre, ses réglages à droite. Sous la liste : .olda-ajouter.
+     <button class="olda-element" aria-current="true">
+       <span class="olda-element__vignette"><img …></span>
+       <span class="olda-element__texte">
+         <span class="olda-element__titre"><span class="olda-element__num">01</span>H-001 NS300</span>
+         <span class="olda-element__note">Amazon Green · 3 pcs</span>
+       </span>
+     </button> */
+.olda-elements { display: flex; flex-direction: column; gap: 8px; }
+.olda-element {
+  box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 68px; padding: 10px; border: 1px solid transparent; border-radius: var(--radius);
+  background: rgba(74, 98, 116, .05); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s;
+}
+.olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
+@media (hover: hover) { .olda-element:hover { background: rgba(74, 98, 116, .09); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
+.olda-element__vignette {
+  flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden;
+  border-radius: var(--radius-champ); background: var(--page); color: var(--faint);
+  font: 700 var(--fs-mini)/1 var(--font);
+}
+.olda-element__vignette img { width: 100%; height: 100%; object-fit: contain; }
+.olda-element__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.olda-element__titre { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 var(--fs-texte)/1.25 var(--font); }
+.olda-element__titre > :last-child, .olda-element__titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.olda-element__num { flex: none; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+.olda-element__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--muted); }
+
+/* CRÉER, C'EST LE TRAIT POINTILLÉ (BAT Studio) : il fait apparaître quelque chose. */
+.olda-ajouter {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  min-height: var(--cible); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  background: transparent; color: var(--muted); font: 600 var(--fs-texte)/1 var(--font); cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.olda-ajouter .olda-i { --taille: 16px; }
+.olda-ajouter:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .olda-ajouter:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
 
 /* La carte (au centre, ou un bloc d'une colonne) */
 .olda-carte {
