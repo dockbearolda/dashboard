@@ -627,10 +627,19 @@
     const h = Math.min(panel.offsetHeight, bas - haut);
     return Math.max(haut, Math.min(y, bas - h));
   }
+  // LA COLONNE DE DROITE (mise en page commune OLDA, 01/12/2026) : c'est l'inspecteur, son pied porte
+  // l'action qui garde (Enregistrer, Générer le devis). Les bulles ne s'y posent jamais : leur bord droit
+  // est le bord gauche de cette colonne. Sans colonne de droite (ou en dessous de 960 px), le bord de l'écran.
+  function bordDroit(){
+    const d = innerWidth > 960 && document.querySelector('.olda-cote--droite');
+    const r = d && d.offsetParent !== null ? d.getBoundingClientRect() : null;
+    return r && r.width > 0 ? Math.round(r.left) : innerWidth;
+  }
+  function poserRappel(){ const r = root.getElementById ? root.getElementById('rappel') : null; if (r) r.style.right = (innerWidth - bordDroit() + 2) + 'px'; }
   function enBasADroite(voisin, w, h){
-    if (!voisin) return { x: innerWidth - w - 24, y: innerHeight - h - (h <= ORB ? 54 : 24) };
+    if (!voisin) return { x: bordDroit() - w - 24, y: innerHeight - h - (h <= ORB ? 54 : 24) };
     const x = voisin.x - ECART - w;
-    return x >= MARGE ? { x, y: voisin.y + voisin.h - h } : { x: innerWidth - w - 24, y: voisin.y - ECART - h };
+    return x >= MARGE ? { x, y: voisin.y + voisin.h - h } : { x: bordDroit() - w - 24, y: voisin.y - ECART - h };
   }
   let msgs = [], chatWs = null, chatEssais = 0, chatSonde = null, chatRetry = null, chatMode = 'ws';
   let presents = [], tapeurs = new Map(), derniereTape = 0, chatAffiches = new Set(), chatChoix = null;
@@ -653,10 +662,10 @@
   function borner(){
     const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
     if (chatPos.x == null) { if (chat.hidden || vw < 200 || vh < 200) return; Object.assign(chatPos, enBasADroite(null, w, h)); store.set(LS_CHAT_POS, chatPos); }   // fenêtre pas encore dimensionnée : on attend le resize
-    chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, vw - w - MARGE));
+    chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, bordDroit() - w - MARGE));
     chatPos.y = Math.min(Math.max(MARGE, chatPos.y), Math.max(MARGE, vh - h - MARGE));
   }
-  function placer(){ borner(); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(horsClavier(chat, chatPanel, chatPos.y))}px,0)`; }
+  function placer(){ borner(); poserRappel(); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(horsClavier(chat, chatPanel, chatPos.y))}px,0)`; }
   const garderPos = () => store.set(LS_CHAT_POS, chatPos);
   const rectChat = () => !chat.hidden && chatPos.x != null ? { x: chatPos.x, y: chatPos.y, ...taille() } : null;
   // Ouvrir / réduire : le panneau pousse vers le milieu de l'écran depuis la pastille, et inversement.
@@ -705,7 +714,7 @@
     vientDeGlisser = true; setTimeout(() => { vientDeGlisser = false; }, 0);
     // Elle reste où on la lâche ; tout près d'un bord, un aimant la colle contre lui.
     borner();
-    const { w, h } = taille(), dX = innerWidth - w - MARGE, dY = innerHeight - h - MARGE;
+    const { w, h } = taille(), dX = bordDroit() - w - MARGE, dY = innerHeight - h - MARGE;
     const colle = v => v - MARGE < AIMANT ? MARGE : null;
     const x = colle(chatPos.x) ?? (dX - chatPos.x < AIMANT ? dX : chatPos.x);
     const y = colle(chatPos.y) ?? (dY - chatPos.y < AIMANT ? dY : chatPos.y);
@@ -1297,7 +1306,7 @@
   function bornerT(){
     const { w, h } = tailleT(), vw = innerWidth, vh = innerHeight;
     if (todoPos.x == null) { if (todo.hidden || vw < 200 || vh < 200) return; Object.assign(todoPos, enBasADroite(rectChat(), w, h)); store.set(LS_TODO_POS, todoPos); }   // à gauche de la discussion
-    todoPos.x = Math.min(Math.max(MARGE, todoPos.x), Math.max(MARGE, vw - w - MARGE));
+    todoPos.x = Math.min(Math.max(MARGE, todoPos.x), Math.max(MARGE, bordDroit() - w - MARGE));
     todoPos.y = Math.min(Math.max(MARGE, todoPos.y), Math.max(MARGE, vh - h - MARGE));
   }
   function placerT(){ bornerT(); todo.style.transform = `translate3d(${Math.round(todoPos.x)}px,${Math.round(horsClavier(todo, todoPanel, todoPos.y))}px,0)`; }
@@ -1344,7 +1353,7 @@
     if (!bouge) return;
     vientDeGlisserT = true; setTimeout(() => { vientDeGlisserT = false; }, 0);
     bornerT();
-    const { w, h } = tailleT(), dX = innerWidth - w - MARGE, dY = innerHeight - h - MARGE;
+    const { w, h } = tailleT(), dX = bordDroit() - w - MARGE, dY = innerHeight - h - MARGE;
     const colle = v => v - MARGE < AIMANT ? MARGE : null;
     const x = colle(todoPos.x) ?? (dX - todoPos.x < AIMANT ? dX : todoPos.x);
     const y = colle(todoPos.y) ?? (dY - todoPos.y < AIMANT ? dY : todoPos.y);
@@ -1830,7 +1839,7 @@
     function borner(){
       const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
       if (pos.x == null) { if (boite.hidden || vw < 200 || vh < 200) return; Object.assign(pos, defaut({ w, h })); store.set(cle, pos); }
-      pos.x = Math.min(Math.max(MARGE, pos.x), Math.max(MARGE, vw - w - MARGE));
+      pos.x = Math.min(Math.max(MARGE, pos.x), Math.max(MARGE, bordDroit() - w - MARGE));
       pos.y = Math.min(Math.max(MARGE, pos.y), Math.max(MARGE, vh - h - MARGE));
     }
     f.placer = () => { borner(); boite.style.transform = `translate3d(${Math.round(pos.x)}px,${Math.round(horsClavier(boite, panel, pos.y))}px,0)`; };
@@ -1874,7 +1883,7 @@
         f.lacher(); if (!g.bouge) return;
         f.vientDeGlisser = true; setTimeout(() => { f.vientDeGlisser = false; }, 0);
         borner();
-        const { w, h } = taille(), dX = innerWidth - w - MARGE, dY = innerHeight - h - MARGE;
+        const { w, h } = taille(), dX = bordDroit() - w - MARGE, dY = innerHeight - h - MARGE;
         const colle = v => v - MARGE < AIMANT ? MARGE : null;
         const x = colle(pos.x) ?? (dX - pos.x < AIMANT ? dX : pos.x), y = colle(pos.y) ?? (dY - pos.y < AIMANT ? dY : pos.y);
         boite.style.transition = (x !== pos.x || y !== pos.y) && !reduced.matches ? 'transform .45s cubic-bezier(.34,1.4,.64,1)' : '';
