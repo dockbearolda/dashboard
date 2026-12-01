@@ -21,6 +21,18 @@
         "dev"
       ],
       "port": 8790
+    },
+    {
+      "name": "bat-studio",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/Users/charlie/Developer/active/bat-studio-main/server/server.mjs"
+      ],
+      "port": 3100,
+      "env": {
+        "PORT": "3100",
+        "DATA_DIR": "/Users/charlie/Developer/active/bat-studio-main/data"
+      }
     }
   ]
 }
