@@ -67,6 +67,13 @@
   --recherche-h: 60px;
   --cible: 44px;             /* la plus petite cible au doigt */
 
+  /* ------------------------------------- LA MISE EN PAGE (celle de BAT Studio)
+     Une barre en haut, une colonne de chaque côté, le travail au centre. */
+  --barre-h: 60px;           /* la barre OLDA */
+  --cote-g: 264px;           /* la colonne de gauche : naviguer, choisir */
+  --cote-d: 352px;           /* la colonne de droite : le détail, l'inspecteur */
+  --cote-tete-h: 86px;       /* l'en-tête des deux colonnes : leurs contenus partent de la même ligne */
+
   /* ------------------------------------------------------- LE MOUVEMENT */
   --spring: cubic-bezier(.34, 1.56, .64, 1);
 
