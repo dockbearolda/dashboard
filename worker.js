@@ -16,6 +16,8 @@ export default {
     }
     // LE CATALOGUE (30/11/2026) : l'appli catalogue-olda n'a aucune adresse publique ; elle se sert ici, derrière
     // Cloudflare Access avec le Dashboard, par la liaison de service CATALOGUE (hôte interne catalogue.interne).
+    // Seulement sur olda.myolda.com (Access) : l'adresse workers.dev du Dashboard est publique.
+    if ((url.pathname === '/catalogue' || url.pathname.startsWith('/catalogue/')) && url.hostname !== 'olda.myolda.com') return new Response('Introuvable', { status: 404 });
     if (url.pathname === '/catalogue') return Response.redirect(url.origin + '/catalogue/' + url.search, 301);
     if (url.pathname.startsWith('/catalogue/')) {
       return env.CATALOGUE.fetch(new Request('https://catalogue.interne' + url.pathname.slice('/catalogue'.length) + url.search, request));
