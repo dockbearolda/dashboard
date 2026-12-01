@@ -1,5 +1,5 @@
 {
-  "rev": 1796088293102,
+  "rev": 1796089909238,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -12,7 +12,10 @@
       "url": "https://olda.myolda.com/catalogue/",
       "icon": "book",
       "color": "indigo",
-      "since": 1796088293102
+      "since": 1796088293102,
+      "pour": [
+        "charlie"
+      ]
     },
     {
       "name": "Logo maker",
