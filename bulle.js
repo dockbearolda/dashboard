@@ -392,9 +392,6 @@
   .todo-ref-t{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .todo-ref-n{ font-size:14.5px; font-weight:600; line-height:1.3; color:var(--encre); overflow-wrap:anywhere; }
   .todo-ref-e{ font-size:12.5px; line-height:1.3; color:var(--muted); }
-  .todo-ref.parti .todo-ref-e{ color:#137333; font-weight:600; }
-  /* Parti : rayé, mais la case reste pour le relancer (28/11/2026). */
-  .todo-ref.parti .todo-ref-n{ text-decoration:line-through; text-decoration-thickness:1.5px; color:var(--muted); }
   .todo-ref:has(input:checked){ border-color:var(--duck); background:rgba(var(--duck-rgb),.07); }
   .todo-ref:has(input:focus-visible){ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
   .todo-acts{ display:flex; flex-wrap:wrap; gap:6px; width:100%; margin-top:6px; }
@@ -1397,10 +1394,13 @@
   // LA PRODUCTION EN ATTENTE (28/11/2026, Charlie : « ce que je coche part en production ») : la commande
   // en lots — par taille du vêtement quand il a une référence (« NS300 · Noir · M »), par logo sinon et
   // pour la boutique (BAT Studio les découpe). Un lot aujourd'hui, un autre demain ; chacun se relance à
-  // tout moment (« si j'ai un problème »). La ligne reste jusqu'à ce que la bulle du planning parte en
-  // pressage (server/notifs.mjs). Pour Charlie seul.
+  // tout moment (« si j'ai un problème »). Pour Charlie seul.
+  // UN LOT LANCÉ QUITTE LA BULLE (01/12/2026, Charlie : « j'ai lancé les logos OLDA 220 mm : ils doivent être
+  // supprimés de la bulle et partir dans les DTF ») : seuls les lots pas encore partis restent cochables ; tout
+  // parti, la ligne s'en va (le planning les montre en Print DTF). Un PRT pas arrivé la ramène (« Renvoyer »).
   const estProduction = n => n.type === 'prt-imprimer' && !!n.carte && Array.isArray(n.refs) && n.refs.length > 0;
   const refsAttente = n => (n.refs || []).filter(r => !n.envois?.[r.ref]);
+  const toutParti = n => estProduction(n) && !n.rate && !refsAttente(n).length;
   const cochesP = new Map();   // id de la notification → lots cochés (gardés d'une relève à l'autre)
   const cochees = n => { if (!cochesP.has(n.id)) cochesP.set(n.id, new Set()); return cochesP.get(n.id); };
   // → { detail, boutons } : les cases, puis « Envoyer en production (n) » (et « Tout cocher » au-delà de 3).
@@ -1409,41 +1409,41 @@
     const box = el('ul', 'todo-refs');
     const b = el('button', 'todo-act oui'); b.type = 'button';
     const tout = el('button', 'todo-act'); tout.type = 'button';
+    const lots = refsAttente(n);
+    for (const ref of [...coche]) if (!lots.some(r => r.ref === ref)) coche.delete(ref);   // parti entre-temps
     const maj = () => {
-      const k = n.refs.filter(r => coche.has(r.ref)).length;
-      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${n.refs.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
-      tout.textContent = tout.title = k === n.refs.length ? 'Tout décocher' : 'Tout cocher';
+      const k = lots.filter(r => coche.has(r.ref)).length;
+      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${lots.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
+      tout.textContent = tout.title = k === lots.length ? 'Tout décocher' : 'Tout cocher';
       cases.forEach(([cb, ref]) => { cb.checked = coche.has(ref); });
     };
-    for (const r of n.refs) {
-      const at = n.envois?.[r.ref];
-      const li = el('li'), lab = el('label', 'todo-ref' + (at ? ' parti' : '')), cb = el('input');
+    for (const r of lots) {
+      const li = el('li'), lab = el('label', 'todo-ref'), cb = el('input');
       cb.type = 'checkbox';
       cb.onchange = () => { if (cb.checked) coche.add(r.ref); else coche.delete(r.ref); maj(); };
       cases.push([cb, r.ref]);
       const t = el('span', 'todo-ref-t'), nm = el('span', 'todo-ref-n'), e = el('span', 'todo-ref-e');
       nm.textContent = r.ref;
-      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', at ? `Parti ${jour(at).toLocaleLowerCase('fr')} à ${heure(at)}` : 'À lancer'].filter(Boolean).join(' · ');
-      if (at) lab.title = 'Déjà parti : le cocher le relance';
+      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', 'À lancer'].filter(Boolean).join(' · ');
       t.append(nm, e); lab.append(cb, t); li.append(lab); box.append(li);
     }
-    tout.onclick = () => { const tous = n.refs.every(r => coche.has(r.ref)); n.refs.forEach(r => (tous ? coche.delete(r.ref) : coche.add(r.ref))); maj(); };
+    tout.onclick = () => { const tous = lots.every(r => coche.has(r.ref)); lots.forEach(r => (tous ? coche.delete(r.ref) : coche.add(r.ref))); maj(); };
     b.onclick = async () => {
-      const refs = n.refs.map(r => r.ref).filter(ref => coche.has(ref));
+      const refs = lots.map(r => r.ref).filter(ref => coche.has(ref));
       if (!refs.length) return;
       b.disabled = true;
       try { await envoyerPrtT(n, refs); coche.clear(); toast(`En production : ${refs.join(', ')}.`); apres?.(); }
       catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); maj(); }
     };
     maj();
-    const boutons = n.refs.length > 3 ? [tout, b] : [b];
+    const boutons = !lots.length ? [] : lots.length > 3 ? [tout, b] : [b];
     // Un PRT pas arrivé : « Renvoyer » refait le dernier envoi.
     if (n.rate && n.dernier?.length) {
       const r = el('button', 'todo-act go'); r.type = 'button'; r.textContent = r.title = 'Renvoyer';
       r.onclick = async () => { r.disabled = true; try { await envoyerPrtT(n, n.dernier); toast('Renvoyé à la Planche : le PRT se recrée.'); apres?.(); } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); r.disabled = false; } };
       boutons.unshift(r);
     }
-    return { detail: box, boutons };
+    return { detail: lots.length ? box : null, boutons };
   }
   function vignettesReimpression(n){
     const box = el('div', 'todo-logos');
@@ -1506,12 +1506,12 @@
   const ligneEtProjet = n => { const p = projetNotif(n); return p ? `${ligneNotif(n)} · ${p}` : ligneNotif(n); };
 
   // --- Afficher (les notifications, dans la bulle Tâches ; la To Do List, ici) ---
-  const notifsVisibles = () => notifsT.filter(n => !n.lu || revenues.has(n.id) || partantes.has(n.id));
+  const notifsVisibles = () => notifsT.filter(n => (!n.lu && !toutParti(n)) || revenues.has(n.id) || partantes.has(n.id));
   // Les 5 dernières rayées (ici ou ailleurs), la plus récente d'abord ; celles déjà revenues comptent.
   const rayeeLe = n => Date.parse(rayeesA[n.id] || n.lu) || 0;
   const aFaireRevenir = () => notifsT.filter(n => n.lu).sort((a, b) => rayeeLe(b) - rayeeLe(a)).slice(0, RETOURS)
     .filter(n => !revenues.has(n.id) && !partantes.has(n.id));
-  const notifsAFaire = () => notifsT.filter(n => !n.lu);
+  const notifsAFaire = () => notifsT.filter(n => !n.lu && !toutParti(n));
   function majCompteT(){
     const n = taches.filter(t => !t.fait).length, c = $('#todo-n');
     c.hidden = !n || todoPos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
