@@ -1,0 +1,407 @@
+/* ===========================================================================
+   OLDA — LES COMPOSANTS COMMUNS (01/12/2026)
+   ---------------------------------------------------------------------------
+   Le même bouton, la même pastille, le même champ, les mêmes icônes dans
+   toutes les applis OLDA. Se charge JUSTE APRÈS olda.css (il en prend les
+   jetons) :
+
+     <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda.css">
+     <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda-composants.css">
+
+   Tout est préfixé « olda- » (sauf la barre, .ob-…, déjà commune) : rien ne
+   touche aux classes d'une appli, on migre écran par écran. Aucun sélecteur
+   d'élément nu. LA MISE EN PAGE (une colonne de chaque côté) est plus bas.
+   Les voir en vrai, avec les règles d'usage : charte.html.
+
+   LES MOTS (les mêmes partout)
+     Enregistrer  garder une modification          .olda-btn--primaire
+     Valider      un BAT, une décision envoyée     .olda-btn--primaire
+     Annuler      fermer sans garder               .olda-btn--secondaire
+     Supprimer    toujours après oldaMessages.confirmer({ danger: true })
+     Dupliquer    bouton rond .olda-i--dupliquer, la copie paraît sous
+                  l'original, puis un toast « … dupliqué » avec « Annuler »
+   =========================================================================== */
+
+/* ------------------------------------------------------------ LE BOUTON */
+.olda-btn {
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--cible, 44px); padding: 0 20px;
+  border: 1px solid transparent; border-radius: 999px;
+  font: 600 var(--fs-texte, 16px)/1.2 var(--font); letter-spacing: 0;
+  white-space: nowrap; text-decoration: none; cursor: pointer;
+  background: var(--surface, #fff); color: var(--ink, #202930);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background-color .2s, border-color .2s, color .2s, opacity .2s, transform .2s var(--spring);
+}
+.olda-btn:active:not(:disabled) { transform: scale(.97); }
+.olda-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-btn:disabled, .olda-btn[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: none; }
+.olda-btn .olda-i { --taille: 18px; }
+
+/* L'action principale de l'écran : une seule par écran */
+.olda-btn--primaire { background: var(--duck); color: #fff; }
+.olda-btn--primaire:active:not(:disabled) { background: var(--duck-press); }
+/* L'autre choix : Annuler, Fermer, Choisir un fichier */
+.olda-btn--secondaire { background: var(--surface); border-color: var(--line); color: var(--ink); }
+/* Une action d'appoint, discrète (filtre, ajout secondaire) */
+.olda-btn--doux { background: var(--duck-voile); color: var(--duck); }
+/* Supprimer pour de bon (dans une confirmation, ou isolé en bas d'une fiche) */
+.olda-btn--danger { background: var(--danger); color: #fff; }
+/* Un lien qui agit (« Tout effacer », « Voir plus ») : sans fond */
+.olda-btn--texte { background: transparent; color: var(--duck); padding: 0 12px; }
+.olda-btn--texte.olda-btn--danger { background: transparent; color: var(--danger); }
+
+@media (hover: hover) {
+  .olda-btn--primaire:hover { background: var(--duck-hover); }
+  .olda-btn--secondaire:hover { border-color: var(--line-strong); background: #f8fafb; }
+  .olda-btn--doux:hover { background: var(--press); }
+  .olda-btn--danger:hover { background: #c5221f; }
+  .olda-btn--texte:hover { background: var(--hover); }
+  .olda-btn--texte.olda-btn--danger:hover { background: var(--danger-bg); }
+}
+
+/* Pleine largeur (bas de fiche sur téléphone) */
+.olda-btn--large { display: flex; width: 100%; }
+/* Barre d'outils dense, à la souris seulement : au doigt on garde 44 px */
+@media (pointer: fine) {
+  .olda-btn--compact { min-height: 36px; padding: 0 14px; font-size: var(--fs-note); }
+}
+
+/* --------------------------------------------- LE BOUTON ROND (icône seule)
+   44 × 44, toujours un aria-label et un title : Dupliquer, Supprimer,
+   Modifier, Fermer, le menu « ··· ». */
+.olda-rond {
+  box-sizing: border-box;
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--cible, 44px); height: var(--cible, 44px); padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background-color .2s, color .2s, transform .2s var(--spring);
+}
+.olda-rond:active:not(:disabled) { background: var(--press); transform: scale(.94); }
+.olda-rond:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-rond:disabled { opacity: .35; cursor: default; pointer-events: none; }
+.olda-rond--plein { background: var(--duck); color: #fff; }
+@media (hover: hover) {
+  .olda-rond:hover { background: var(--hover); color: var(--ink); }
+  .olda-rond--danger:hover { background: var(--danger-bg); color: var(--danger); }
+  .olda-rond--plein:hover { background: var(--duck-hover); color: #fff; }
+}
+
+/* ---------------------------------------------------------- LA PASTILLE
+   Un état, une catégorie, une taille de t-shirt. Jamais cliquable seule :
+   pour un filtre, c'est un .olda-btn--doux. */
+.olda-pastille {
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 10px; border-radius: 999px;
+  font: 600 var(--fs-mini, 12px)/1 var(--font); white-space: nowrap;
+  background: var(--duck-voile); color: var(--muted);
+}
+.olda-pastille .olda-i { --taille: 14px; }
+.olda-pastille--ok { background: var(--ok-bg); color: var(--ok); }
+.olda-pastille--warn { background: var(--warn-bg); color: var(--warn); }
+.olda-pastille--danger { background: var(--danger-bg); color: var(--danger); }
+.olda-pastille--ardoise { background: var(--duck); color: #fff; }
+
+/* Le rond à chiffre (non lus, à faire) */
+.olda-compteur {
+  box-sizing: border-box; display: inline-block;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: var(--danger); color: #fff;
+  font: 700 var(--fs-mini, 12px)/20px var(--font); text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------- LE CHAMP */
+.olda-champ {
+  box-sizing: border-box; width: 100%;
+  min-height: var(--cible, 44px); padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-champ, 12px);
+  background: var(--surface); color: var(--ink);
+  font: 400 var(--fs-texte, 16px)/1.3 var(--font);   /* 16 px : pas de zoom sur iPhone */
+  transition: border-color .2s, box-shadow .2s;
+}
+textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
+.olda-champ::placeholder { color: var(--faint); }
+.olda-champ:focus { outline: none; border-color: var(--duck-focus); box-shadow: var(--ring); }
+.olda-libelle { display: block; margin: 0 0 6px; font: 600 var(--fs-note, 14px)/1.3 var(--font); color: var(--muted); }
+
+/* ===========================================================================
+   LA MISE EN PAGE (01/12/2026) — celle de BAT Studio, pour toutes les applis
+   ---------------------------------------------------------------------------
+   Charlie : « une side bar de chaque côté comme dans BAT Studio, simple et
+   normé ». Une seule ossature :
+
+     <body class="olda-coque">
+       <header class="ob-barre">…</header>               la barre OLDA, 60 px
+       <div class="olda-trois">
+         <aside class="olda-cote olda-cote--gauche">     264 px : les éléments (projets, articles…) en cartes, + Ajouter
+           <div class="olda-cote__tete">…</div>          86 px, filet dessous
+           <div class="olda-cote__corps">…</div>         défile
+           <div class="olda-cote__pied">…</div>          reste en bas
+         </aside>
+         <main class="olda-centre">…</main>              l'élément choisi, en grand, sur le fond à halos
+         <aside class="olda-cote olda-cote--droite">…    352 px : ses réglages (l'inspecteur), Enregistrer en pied
+       </div>
+     </body>
+
+   Rien d'autre à écrire dans l'appli pour l'ossature. Voir : charte-mise-en-page.html
+   =========================================================================== */
+
+.olda-coque {
+  margin: 0; height: 100vh; height: 100dvh; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--page); color: var(--ink);
+  font: 400 var(--fs-texte)/1.45 var(--font); -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+.olda-trois {
+  position: relative; z-index: 1; min-height: 0;
+  display: grid; grid-template-columns: var(--cote-g) minmax(0, 1fr) var(--cote-d);
+}
+/* Un écran sans détail à montrer (rare) : la colonne de droite s'efface. */
+.olda-trois--sans-droite { grid-template-columns: var(--cote-g) minmax(0, 1fr); }
+
+/* ------------------------------------------------------------ LES COLONNES */
+.olda-cote {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--surface);
+}
+.olda-cote--gauche { border-right: 1px solid var(--line); }
+.olda-cote--droite { border-left: 1px solid var(--line); }
+.olda-cote__tete {
+  flex: none; box-sizing: border-box; min-height: var(--cote-tete-h);
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line-soft);
+}
+.olda-cote__titre { margin: 0; font: 600 var(--fs-titre)/1.2 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+.olda-cote__note { margin: 0; font-size: var(--fs-note); color: var(--faint); }
+.olda-cote__corps {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: flex; flex-direction: column; gap: 16px; padding: 20px;
+}
+.olda-cote__pied {
+  flex: none; display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 20px; border-top: 1px solid var(--line-soft);
+}
+/* Le détail vide : ce qu'il faut faire pour le remplir, au centre de la colonne. */
+.olda-cote__vide {
+  flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px;
+  padding: 24px; text-align: center; color: var(--faint); font-size: var(--fs-note);
+}
+.olda-cote__vide .olda-i { --taille: 32px; color: var(--line-strong); }
+
+/* --------------------------------------------------------------- LE CENTRE */
+.olda-centre {
+  min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 24px 32px 64px;
+}
+.olda-centre__largeur { max-width: 1100px; margin: 0 auto; }   /* une grille de cartes ne s'étire pas à l'infini */
+/* En tête du centre : la recherche et l'action principale, sur une ligne. */
+.olda-centre__tete { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+.olda-centre__tete > .olda-recherche { flex: 1; }
+.olda-centre__tete > .olda-btn--primaire { min-height: 60px; padding: 0 24px; border-radius: var(--radius-recherche); box-shadow: var(--shadow); }
+.olda-titre-page { margin: 0; font: 700 var(--fs-grand)/1.2 var(--font); letter-spacing: -.01em; color: var(--ink); }
+.olda-intertitre {
+  margin: 24px 0 8px; font: 600 var(--fs-mini)/1.2 var(--font); color: var(--faint);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.olda-intertitre:first-child { margin-top: 0; }
+
+/* Le fond à halos du Dashboard, derrière tout : <div class="olda-aurore" aria-hidden="true"></div> */
+.olda-aurore {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 13vmax 5vmax, rgba(66, 133, 244, .24), transparent 28vmax),
+    radial-gradient(circle at calc(100% - 7vmax) 9vmax, rgba(234, 67, 53, .13), transparent 28vmax),
+    radial-gradient(circle at calc(100% - 19vmax) calc(100% - 1vmax), rgba(251, 188, 5, .17), transparent 28vmax),
+    radial-gradient(circle at 9vmax calc(100% - 3vmax), rgba(52, 168, 83, .14), transparent 28vmax);
+}
+
+/* ------------------------------------------------- LA RECHERCHE (60 px, verre) */
+.olda-recherche {
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0;
+  height: var(--recherche-h); padding: 0 20px;
+  background: var(--glass); border: 1px solid var(--card-border); border-radius: var(--radius-recherche);
+  box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s;
+}
+.olda-recherche:focus-within { border-color: var(--duck-focus); box-shadow: var(--ring), var(--shadow); }
+.olda-recherche .olda-i { --taille: 22px; color: var(--muted); }
+.olda-recherche input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none;
+  font: 400 var(--fs-texte) var(--font); color: var(--ink);
+}
+.olda-recherche input::placeholder { color: var(--faint); }
+
+/* ---------------------------------------- LA NAVIGATION (colonne de gauche) */
+.olda-nav { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
+.olda-nav__groupe {
+  padding: 16px 12px 6px; font: 600 var(--fs-mini)/1.2 var(--font); color: var(--faint);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.olda-nav__groupe:first-child { padding-top: 0; }
+.olda-nav__lien {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: var(--cible); padding: 0 12px; border: 0; border-radius: var(--radius-champ);
+  background: none; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
+  font: 500 var(--fs-texte)/1.2 var(--font); -webkit-tap-highlight-color: transparent;
+  transition: background-color .15s, color .15s;
+}
+.olda-nav__lien .olda-i { color: var(--muted); }
+.olda-nav__lien:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-nav__lien:is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .est-actif) {
+  background: var(--duck-voile); color: var(--duck); font-weight: 600;
+}
+.olda-nav__lien:is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .est-actif) .olda-i { color: var(--duck); }
+.olda-nav__compte { margin-left: auto; font: 600 var(--fs-mini)/1 var(--font); color: var(--faint); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .olda-nav__lien:hover { background: var(--hover); } }
+
+/* -------------------------------------- LA LIGNE D'UNE LISTE (au centre) */
+.olda-liste { display: flex; flex-direction: column; gap: 8px; }
+.olda-ligne {
+  box-sizing: border-box; display: flex; align-items: center; gap: 16px; width: 100%;
+  min-height: 64px; padding: 8px 8px 8px 20px;
+  background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius);
+  box-shadow: var(--shadow); color: var(--ink); text-align: left; text-decoration: none;
+  font: inherit; cursor: pointer; transition: box-shadow .2s, border-color .2s, background-color .2s;
+}
+.olda-ligne:focus-visible { outline: none; box-shadow: var(--ring), var(--shadow); }
+.olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: 0 0 0 3px rgba(107, 129, 145, .22), var(--shadow); }
+.olda-ligne__nom { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.olda-ligne__note { flex: 1; min-width: 0; font-size: var(--fs-note); color: var(--muted); }
+.olda-ligne__fin { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
+@media (hover: hover) { .olda-ligne:hover { background: var(--surface); box-shadow: var(--shadow-hover); } }
+
+/* ------------------------------ L'ÉLÉMENT (colonne de gauche, comme BAT Studio)
+   Charlie : « à gauche, les projets en gros, les articles comme dans BAT Studio ».
+   Une carte par élément (article, client, projet, chiffrage…) : vignette 48 px,
+   numéro + nom, une ligne de détail. Le choisi a un trait d'encre et un fond blanc ;
+   il s'ouvre au centre, ses réglages à droite. Sous la liste : .olda-ajouter.
+     <button class="olda-element" aria-current="true">
+       <span class="olda-element__vignette"><img …></span>
+       <span class="olda-element__texte">
+         <span class="olda-element__titre"><span class="olda-element__num">01</span>H-001 NS300</span>
+         <span class="olda-element__note">Amazon Green · 3 pcs</span>
+       </span>
+     </button> */
+.olda-elements { display: flex; flex-direction: column; gap: 8px; }
+.olda-element {
+  box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 68px; padding: 10px; border: 1px solid transparent; border-radius: var(--radius);
+  background: rgba(74, 98, 116, .05); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s;
+}
+.olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
+@media (hover: hover) { .olda-element:hover { background: rgba(74, 98, 116, .09); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
+.olda-element__vignette {
+  flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden;
+  border-radius: var(--radius-champ); background: var(--page); color: var(--faint);
+  font: 700 var(--fs-mini)/1 var(--font);
+}
+.olda-element__vignette img { width: 100%; height: 100%; object-fit: contain; }
+.olda-element__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.olda-element__titre { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 var(--fs-texte)/1.25 var(--font); }
+.olda-element__titre > :last-child, .olda-element__titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.olda-element__num { flex: none; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+.olda-element__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--muted); }
+
+/* CRÉER, C'EST LE TRAIT POINTILLÉ (BAT Studio) : il fait apparaître quelque chose. */
+.olda-ajouter {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  min-height: var(--cible); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  background: transparent; color: var(--muted); font: 600 var(--fs-texte)/1 var(--font); cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.olda-ajouter .olda-i { --taille: 16px; }
+.olda-ajouter:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .olda-ajouter:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
+
+/* La carte (au centre, ou un bloc d'une colonne) */
+.olda-carte {
+  background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 20px;
+}
+
+/* ------------------------------------------------------------ LA BARRE OLDA
+   La même partout, ici et nulle part ailleurs (les applis n'en gardent plus
+   de copie) : « OLDA Nom de l'appli », un filet, le fil « Clients › Aloha »,
+   puis tout à droite les outils, la roue des réglages en dernier. */
+.ob-barre {
+  position: relative; z-index: 40; box-sizing: border-box; margin: 0;
+  height: calc(var(--barre-h) + env(safe-area-inset-top));
+  display: flex; align-items: center; gap: 14px;
+  padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  color: var(--ink); font: 400 var(--fs-note)/1.25 var(--font); letter-spacing: normal; -webkit-font-smoothing: antialiased;
+}
+.ob-fil { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ob-marque { flex: none; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.ob-marque .ob-olda { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: inherit; text-decoration: none; }
+.ob-marque .ob-olda:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 8px; }
+.ob-marque a.ob-olda:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.ob-marque b { font-weight: 600; color: var(--ink); }
+.ob-marque span { color: var(--muted); }
+.ob-filet { flex: none; width: 1px; height: 22px; background: var(--line-soft); }
+.ob-titre { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.ob-titre b { min-width: 0; font-size: var(--fs-texte); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-titre span { min-width: 0; font-size: var(--fs-mini); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-titre a { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.ob-titre a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.ob-titre .ob-sep { flex: none; color: var(--faint); }
+.ob-bout, .ob-actions { flex: none; margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.ob-outil {
+  flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.ob-outil svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ob-outil:is(:hover, [aria-current="page"], [aria-pressed="true"]) { background: var(--duck-voile); }
+.ob-outil:focus-visible { outline: none; box-shadow: var(--ring); }
+.ob-bout [hidden], .ob-actions [hidden] { display: none !important; }
+
+/* --------------------------------------------- PLUS ÉTROIT QU'UN ORDINATEUR
+   Priorité au PC pour l'instant (01/12/2026). En dessous : colonnes plus fines,
+   puis une seule colonne (le téléphone sera repris à part). */
+@media (max-width: 1280px) { :root { --cote-g: 232px; --cote-d: 320px; } .olda-centre { padding: 20px 24px 48px; } }
+@media (max-width: 960px) {
+  .olda-coque { height: auto; overflow: visible; }
+  .olda-trois, .olda-trois--sans-droite { grid-template-columns: minmax(0, 1fr); }
+  .olda-cote { overflow: visible; border: 0; border-bottom: 1px solid var(--line); }
+  .olda-cote__corps { overflow: visible; }
+  .olda-centre { overflow: visible; }
+}
+
+/* ------------------------------------------------------------ LES ICÔNES
+   Un seul jeu, dessiné au trait (2 px), qui prend la couleur du texte :
+     <span class="olda-i olda-i--dupliquer" aria-hidden="true"></span>
+   Taille : 20 px, ou --taille sur l'élément. Pas d'emoji comme icône
+   (leur dessin change d'un téléphone à l'autre). */
+.olda-i {
+  display: inline-block; flex: none; vertical-align: middle;
+  width: var(--taille, 20px); height: var(--taille, 20px);
+  background: currentColor;
+  -webkit-mask: var(--olda-i) center / contain no-repeat;
+          mask: var(--olda-i) center / contain no-repeat;
+}
+.olda-i--dupliquer { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='12' height='12' x='9' y='9' rx='2'/%3E%3Cpath d='M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2'/%3E%3C/svg%3E"); }
+.olda-i--supprimer { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E"); }
+.olda-i--modifier { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E"); }
+.olda-i--fermer { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E"); }
+.olda-i--plus { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='M12 5v14'/%3E%3C/svg%3E"); }
+.olda-i--valider { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+.olda-i--menu { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E"); }
+.olda-i--chercher { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E"); }
+.olda-i--lien { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E"); }
+.olda-i--copier { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3C/svg%3E"); }
+.olda-i--telecharger { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E"); }
+.olda-i--retour { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E"); }
+.olda-i--annuler { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7v6h6'/%3E%3Cpath d='M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'/%3E%3C/svg%3E"); }
+.olda-i--imprimer { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V2h12v7'/%3E%3Cpath d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/%3E%3Crect width='12' height='8' x='6' y='14'/%3E%3C/svg%3E"); }
+.olda-i--maison { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'/%3E%3Cpath d='M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E"); }
+.olda-i--boite { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z'/%3E%3Cpath d='M12 22V12'/%3E%3Cpath d='m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7'/%3E%3C/svg%3E"); }
+.olda-i--panier { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='21' r='1'/%3E%3Ccircle cx='19' cy='21' r='1'/%3E%3Cpath d='M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'/%3E%3C/svg%3E"); }
+.olda-i--palette { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='13.5' cy='6.5' r='1'/%3E%3Ccircle cx='17.5' cy='10.5' r='1'/%3E%3Ccircle cx='8.5' cy='7.5' r='1'/%3E%3Ccircle cx='6.5' cy='12.5' r='1'/%3E%3Cpath d='M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z'/%3E%3C/svg%3E"); }
+.olda-i--reglages { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z'/%3E%3C/svg%3E"); }

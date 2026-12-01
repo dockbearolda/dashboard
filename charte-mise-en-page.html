@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6f8" />
+<title>OLDA · Mise en page commune</title>
+<link rel="icon" href="favicon.svg" />
+<link rel="stylesheet" href="olda.css" />
+<link rel="stylesheet" href="olda-composants.css" />
+<link rel="stylesheet" href="fonts/inter.css" />
+<style>
+  /* Seul ce qui est propre à cet exemple : rien sur l'ossature. */
+  .champs { display: grid; gap: 14px; }
+  .tailles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .logo { display: grid; gap: 10px; justify-items: start; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+  .logo[aria-current="true"] { border-color: var(--duck-focus); box-shadow: var(--ring), var(--shadow); }
+  .vis { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-champ); opacity: .85; }
+  .regle { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-note); display: grid; gap: 6px; }
+</style>
+</head>
+<body class="olda-coque">
+  <div class="olda-aurore" aria-hidden="true"></div>
+
+  <header class="ob-barre">
+    <div class="ob-marque"><a class="ob-olda" href="charte.html" title="Retour à la charte"><b>OLDA</b></a><span>Exemple</span></div>
+    <span class="ob-filet" aria-hidden="true"></span>
+    <div class="ob-titre"><a href="#">Clients</a><span class="ob-sep">›</span><b id="fil">Aloha</b></div>
+    <div class="ob-bout">
+      <button type="button" class="ob-outil" aria-label="Imprimer" title="Imprimer"><span class="olda-i olda-i--imprimer"></span></button>
+      <button type="button" class="ob-outil ob-reglages" aria-label="Réglages" title="Réglages"><span class="olda-i olda-i--reglages"></span></button>
+    </div>
+  </header>
+
+  <div class="olda-trois">
+    <!-- GAUCHE : les éléments en cartes (comme les articles de BAT Studio), « + Ajouter » dessous. -->
+    <aside class="olda-cote olda-cote--gauche" aria-label="Clients">
+      <div class="olda-cote__tete">
+        <p class="olda-cote__titre">Clients</p>
+        <p class="olda-cote__note">5 clients · 19 logos</p>
+      </div>
+      <div class="olda-cote__corps">
+        <div class="olda-elements" id="elements"></div>
+        <button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus"></span>Ajouter un client</button>
+      </div>
+      <div class="olda-cote__pied">
+        <button type="button" class="olda-btn olda-btn--secondaire olda-btn--large"><span class="olda-i olda-i--telecharger"></span>Exporter</button>
+      </div>
+    </aside>
+
+    <!-- CENTRE : l'élément choisi, en grand (ici, les logos du client). -->
+    <main class="olda-centre">
+      <div class="olda-centre__largeur">
+        <div class="olda-centre__tete"><h1 class="olda-titre-page" id="nom">Aloha</h1></div>
+        <h2 class="olda-intertitre">Logos</h2>
+        <div class="logos">
+          <button type="button" class="olda-carte logo" aria-current="true"><span class="vis" style="background:#d94f2b"></span><b>Aloha Logo 2</b><span class="olda-pastille olda-pastille--ok">90 mm</span></button>
+          <button type="button" class="olda-carte logo"><span class="vis" style="background:#4a6274"></span><b>Achille Cœur</b><span class="olda-pastille olda-pastille--warn">À coter</span></button>
+          <button type="button" class="olda-carte logo"><span class="vis" style="background:#2e7d5b"></span><b>Vague Dos</b><span class="olda-pastille olda-pastille--ok">280 mm</span></button>
+        </div>
+      </div>
+    </main>
+
+    <!-- DROITE : le détail de ce qui est choisi au centre. En pied : Enregistrer. -->
+    <aside class="olda-cote olda-cote--droite" aria-label="Détail">
+      <div class="olda-cote__tete">
+        <p class="olda-cote__note">Logo</p>
+        <p class="olda-cote__titre">Aloha Logo 2</p>
+      </div>
+      <div class="olda-cote__corps">
+        <div class="champs">
+          <label><span class="olda-libelle">Nom du logo</span><input class="olda-champ" value="Aloha Logo 2" /></label>
+          <label><span class="olda-libelle">Emplacement</span><select class="olda-champ"><option>Cœur</option><option>Dos</option></select></label>
+          <div><span class="olda-libelle">Largeur par taille (mm)</span>
+            <div class="tailles"><input class="olda-champ" value="90" aria-label="S" /><input class="olda-champ" value="90" aria-label="M" /><input class="olda-champ" value="95" aria-label="L" /></div>
+          </div>
+          <div><span class="olda-pastille olda-pastille--ok">Cotée</span> <span class="olda-pastille">Corrigée</span></div>
+        </div>
+        <h3 class="olda-intertitre">La règle</h3>
+        <ul class="regle">
+          <li>Gauche : les éléments en cartes (projets, articles, clients…), « + Ajouter » dessous.</li>
+          <li>Centre : l'élément choisi, en grand.</li>
+          <li>Droite : ses réglages (l'inspecteur).</li>
+          <li>L'action qui garde (Enregistrer) est toujours en pied, à droite.</li>
+        </ul>
+      </div>
+      <div class="olda-cote__pied">
+        <button type="button" class="olda-btn olda-btn--primaire olda-btn--large">Enregistrer</button>
+        <button type="button" class="olda-btn olda-btn--texte olda-btn--danger">Supprimer</button>
+      </div>
+    </aside>
+  </div>
+
+<script>
+  const CLIENTS = [['Aloha', '8 logos · 3 projets', 'AL'], ['Acme SÀRL', '4 logos · 5 projets', 'AC'], ['Brazier', '2 logos · 22 nov.', 'BR'], ['Mathieu GG', '1 logo · 1 sans cote', 'MG'], ['Essai Julien', '2 logos · 1 projet', 'EJ']];
+  const box = document.getElementById('elements');
+  box.innerHTML = CLIENTS.map(([n, d, v], i) => `<button type="button" class="olda-element" aria-current="${i === 0}">
+    <span class="olda-element__vignette">${v}</span>
+    <span class="olda-element__texte"><span class="olda-element__titre"><span class="olda-element__num">0${i + 1}</span><span>${n}</span></span><span class="olda-element__note">${d}</span></span></button>`).join('');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.olda-element'); if (!b) return;
+    box.querySelectorAll('.olda-element').forEach(x => x.setAttribute('aria-current', x === b));
+    const n = b.querySelector('.olda-element__titre span:last-child').textContent;
+    document.getElementById('nom').textContent = n; document.getElementById('fil').textContent = n;
+  });
+  document.querySelector('.logos').addEventListener('click', e => {
+    const l = e.target.closest('.logo'); if (!l) return;
+    document.querySelectorAll('.logo').forEach(x => x.setAttribute('aria-current', x === l));
+  });
+</script>
+</body>
+</html>
