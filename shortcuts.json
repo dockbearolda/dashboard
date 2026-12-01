@@ -1,11 +1,18 @@
 {
-  "rev": 1795697213285,
+  "rev": 1796088293102,
   "shortcuts": [
     {
       "name": "BAT Studio",
       "url": "https://bat.myolda.com/",
       "icon": "check",
       "color": "vert"
+    },
+    {
+      "name": "Catalogue",
+      "url": "https://olda.myolda.com/catalogue/",
+      "icon": "book",
+      "color": "indigo",
+      "since": 1796088293102
     },
     {
       "name": "Logo maker",

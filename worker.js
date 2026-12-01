@@ -14,6 +14,12 @@ export default {
       if (!chemin.startsWith('/api/')) return new Response('Introuvable', { status: 404 });
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
+    // LE CATALOGUE (30/11/2026) : l'appli catalogue-olda n'a aucune adresse publique ; elle se sert ici, derrière
+    // Cloudflare Access avec le Dashboard, par la liaison de service CATALOGUE (hôte interne catalogue.interne).
+    if (url.pathname === '/catalogue') return Response.redirect(url.origin + '/catalogue/' + url.search, 301);
+    if (url.pathname.startsWith('/catalogue/')) {
+      return env.CATALOGUE.fetch(new Request('https://catalogue.interne' + url.pathname.slice('/catalogue'.length) + url.search, request));
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     const r = await env.ASSETS.fetch(request);
     const h = new Headers(r.headers);
