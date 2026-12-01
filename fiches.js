@@ -245,25 +245,34 @@
   }
 
   // ---- le champ du Dashboard : la fiche s'ouvre dessous, par-dessus le reste ----
-  function barre(hote) {
+  // opts.appli() (30/11/2026) : l'appli ouverte qui prend la frappe ({ chercher(q), touche(e) }), ou rien —
+  // alors c'est la recherche des clients.
+  function barre(hote, opts = {}) {
     styler();
     hote.classList.add('ofi-barre');
     hote.innerHTML = `<label class="ofi-champ">${svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}
       <input type="search" placeholder="Chercher un client" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un client"></label>
       <div class="ofi-panneau" hidden></div>`;
     const champ = hote.querySelector('input'), panneau = hote.querySelector('.ofi-panneau');
+    const appli = () => (opts.appli ? opts.appli() : null);
+    champ.addEventListener('keydown', (e) => {
+      const a = appli();
+      if (!a || e.isComposing || !/^(ArrowUp|ArrowDown|Enter)$/.test(e.key)) return;
+      e.preventDefault(); a.touche(e.key);
+    });
     const maj = () => {
-      const q = champ.value;
+      const q = champ.value, a = appli();
+      if (a) { panneau.hidden = true; a.chercher(q); return; }
       const n = rendre(panneau, q, { max: 4, fermer: () => { champ.value = ''; panneau.hidden = true; champ.blur(); } });
       panneau.hidden = compact(q).length < 2;
       if (!n && !panneau.hidden && clients) panneau.innerHTML = '<p class="ofi-attente">Aucun client à ce nom.</p>';
     };
     champ.addEventListener('input', maj);
-    champ.addEventListener('focus', () => { charger(); if (champ.value) maj(); });
+    champ.addEventListener('focus', () => { if (appli()) return; charger(); if (champ.value) maj(); });
     champ.addEventListener('keydown', (e) => { if (e.key === 'Escape') { champ.value = ''; maj(); champ.blur(); } });
     // Un clic ailleurs la ferme — pas celui de la fenêtre de confirmation (messages.js) ouverte par une croix.
     document.addEventListener('pointerdown', (e) => { if (!hote.contains(e.target) && !e.target.closest?.('dialog, .msg-ecran, .msg-flottant')) panneau.hidden = true; });
-    abonnes.add(() => { if (!panneau.hidden) maj(); });
+    abonnes.add(() => { if (!panneau.hidden && !appli()) maj(); });
     return champ;
   }
 

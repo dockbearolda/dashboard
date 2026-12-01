@@ -151,13 +151,22 @@
   .hub-frame iframe.on{ opacity:1; }
   .hub-frame iframe:not(.vue){ visibility:hidden; }   /* caché mais toujours chargé : l'appli garde son état */
   .hub-frame:has(iframe.vue.on) .hub-wait{ display:none; }   /* cadre affiché prêt : le rond s'arrête (il tournait caché dessous) */
-  /* Les applis ouvertes en onglets dans le Dashboard (≥ 700 px) : une barre au-dessus du planning */
-  .onglets{ display:flex; align-items:center; gap:6px; padding:6px 8px; border-bottom:1px solid rgba(32,41,48,.07); background:rgba(255,255,255,.5); }
+  /* LA SEULE BARRE DU DASHBOARD (≥ 700 px, 30/11/2026, Charlie : « épurer, supprimer les barres grises,
+     les apps vraiment en grand ») : les onglets (Planning compris), la recherche de l'onglet ouvert, et ses
+     outils, sur une rangée blanche qui se fond dans la barre de l'appli dessous. */
+  .onglets{ position:relative; z-index:5; display:flex; align-items:center; gap:6px; padding:4px 6px; border-bottom:1px solid rgba(32,41,48,.06); background:#fff; }
   .onglets-liste{ flex:1; min-width:0; display:flex; align-items:center; gap:4px; overflow-x:auto; overscroll-behavior:contain; scrollbar-width:none; }
   .onglets-liste::-webkit-scrollbar{ display:none; }
   .onglet{ flex:none; display:flex; align-items:center; max-width:230px; border-radius:14px; transition:background-color .2s, box-shadow .2s; }
-  .onglet.on{ background:#fff; box-shadow:0 1px 3px rgba(32,41,48,.10), inset 0 0 0 1px rgba(74,98,116,.10); }
-  @media (hover:hover){ .onglet:not(.on):hover{ background:rgba(255,255,255,.7); } .onglet:not(.on):hover .onglet-btn{ color:var(--ink); } }
+  .onglet.on{ background:var(--duck-voile); }
+  @media (hover:hover){ .onglet:not(.on):hover{ background:var(--hover); } .onglet:not(.on):hover .onglet-btn{ color:var(--ink); } }
+  /* la recherche, calée à droite des onglets */
+  .onglets .recherche-clients{ flex:0 1 340px; min-width:170px; }
+  .onglets .ofi-champ{ height:44px; padding:0 14px; border-radius:var(--radius-champ); background:var(--page); border-color:transparent; box-shadow:none; }
+  .onglets .ofi-champ:focus-within{ background:#fff; border-color:var(--duck-focus); box-shadow:var(--ring); }
+  .onglets .ofi-champ input::placeholder{ color:var(--faint); }
+  .onglets .ofi-panneau{ left:auto; right:0; width:min(580px, calc(100vw - 48px)); }
+  .hub.barre-on .hub-head{ display:none; }
   .onglet-btn{ min-width:0; min-height:44px; display:flex; align-items:center; gap:8px; padding:0 12px 0 7px; border:0; border-radius:14px; background:none; font-size:14px; font-weight:600; color:var(--muted); }
   .onglet.on .onglet-btn{ color:var(--ink); }
   .onglet-btn .card-icon{ width:30px; height:30px; border-radius:9px; }
@@ -211,7 +220,7 @@
   }
   .hub-max{ overflow:hidden; }
   .hub-max .side, .hub-max .dock{ opacity:0; pointer-events:none; }
-  .hub-max .recherche-clients{ visibility:hidden; }   /* le planning agrandi passe devant la recherche (iPhone) */
+  @media (max-width:699px){ .hub-max .recherche-clients{ visibility:hidden; } }   /* le planning agrandi passe devant la recherche (iPhone) */
   /* grand écran : le planning agrandi laisse le rail d'icônes à gauche */
   @media (min-width:900px){
     .hub-max .side{ opacity:1; pointer-events:auto; }
@@ -455,7 +464,6 @@
   html[data-habit="melina"] .card-icon{ --c-hi:#d4b0c0; --c-lo:#9a5571; background:#f6f0f2; }
   html[data-habit="melina"] .card--add .card-icon{ background:none; box-shadow:inset 0 0 0 1.5px rgba(154,85,113,.35); }
   html[data-habit="melina"] .editing .bento .card{ border-color:rgba(154,85,113,.32); }
-  html[data-habit="melina"] .onglet.on{ box-shadow:0 1px 3px rgba(42,36,40,.10), inset 0 0 0 1px rgba(154,85,113,.12); }
   html[data-habit="melina"] .side-tirer{ box-shadow:inset 0 0 0 1px rgba(154,85,113,.14), 0 6px 18px rgba(110,60,85,.14); }
   html[data-habit="melina"] .ctx-app{ box-shadow:0 0 0 1px rgba(154,85,113,.12), 0 18px 40px rgba(110,60,85,.22); }
   html[data-habit="melina"] :is(.card.actif){ box-shadow:0 0 0 2px rgba(199,154,173,.28), var(--shadow); }
@@ -492,7 +500,10 @@
         <section class="hub" aria-labelledby="hub-name">
           <nav class="onglets" id="onglets" aria-label="Applis ouvertes" hidden>
             <div class="onglets-liste" id="onglets-liste"></div>
-            <div class="onglets-acts" id="onglets-acts" hidden>
+            <div class="onglets-acts" id="onglets-acts">
+              <button type="button" class="icon-btn" id="onglet-reglages" aria-label="Réglages de l'appli" title="Réglages" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              </button>
               <a class="icon-btn" id="onglet-dehors" target="_blank" rel="noopener" aria-label="Ouvrir dans un onglet du navigateur" title="Ouvrir dans un onglet du navigateur">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
               </a>
@@ -654,7 +665,7 @@
 </dialog>
 
 <script src="messages.js"></script>
-<script src="fiches.js" defer onload="oldaFiches.barre(document.getElementById('recherche-clients'))"></script>
+<script src="fiches.js" defer onload="oldaRecherche()"></script>
 <script src="bulle.js" data-dashboard defer></script>
 
 <script>
@@ -1095,30 +1106,31 @@
     // un raccourci retiré (ou dont l'adresse a changé) emporte son onglet
     for (let k = onglets.length - 1; k >= 0; k--) if (!raccourci(onglets[k].url)) { onglets[k].frame?.remove(); onglets.splice(k, 1); }
     if (actif && !ongletDe(actif)) actif = null;
-    const on = ongletsActifs() && onglets.length > 0;
+    // La barre d'onglets est LA barre du grand écran, même avec le planning seul : elle porte la recherche.
+    const on = ongletsActifs();
     const ov = on ? ongletDe(actif) : null, vue = ov?.url ?? null;
     ongletsNav.hidden = !on;
+    hubBox.classList.toggle('barre-on', on);
     hubBox.classList.toggle('app-on', !!vue);
     frame.classList.toggle('vue', !vue);
     onglets.forEach(o => { if (o === ov) cadreDe(o); o.frame?.classList.toggle('vue', o === ov); });
     // la colonne reste étroite tant que des applis sont ouvertes en onglets (Planning compris) : passer d'un onglet à l'autre ne redimensionne plus le cadre
-    document.body.classList.toggle('side-etroite', on && !editing);
+    document.body.classList.toggle('side-etroite', on && onglets.length > 0 && !editing);
     $('.hub-wait').textContent = vue ? 'Chargement de ' + nomDe(vue) + '…' : 'Chargement du planning…';
     if (on) {
       const h = state.shortcuts[hubIndex()];
       ongletsListe.replaceChildren(ongletEl(h || { name: 'Planning', icon: 'calendar' }, null),
         ...onglets.map(o => ongletEl(raccourci(o.url), o)));
       ongletsListe.querySelector('.onglet.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-    $('#onglets-acts').hidden = !vue;
-    if (vue) {
-      $('#onglet-dehors').href = vue;
+      $('#onglet-dehors').href = vue || hubTile.dataset.url || '';
+      $('#onglet-double').hidden = !vue;
       const g = $('#onglet-grand'), t = maxed ? 'Réduire' : 'Agrandir';
       g.setAttribute('aria-label', t); g.title = t;
       g.querySelector('svg').innerHTML = maxed
         ? '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>'
         : '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>';
     }
+    majRecherche();
     grid.querySelectorAll('.card[data-url]').forEach(c => {
       const a = !!vue && c.dataset.url === vue;
       c.classList.toggle('actif', a);
@@ -1128,6 +1140,55 @@
   $('#onglet-grand').onclick = () => setMax(!maxed);
   $('#onglet-double').onclick = () => dupliquerOnglet(actif);
   wide.addEventListener('change', majOnglets);
+
+  // ---------- UNE SEULE RECHERCHE : celle de l'onglet ouvert (30/11/2026) ----------
+  // Charlie : « la barre de recherche en haut recherche sur l'onglet ouvert, le planning, le BAT…, et on
+  // supprime la recherche de chaque site ». Grand écran : le champ vit dans la barre d'onglets ; l'appli
+  // affichée (barre.js) dit si elle a une recherche, le champ la remplit à sa place et elle cache la sienne.
+  // Une appli sans recherche (ou le téléphone, où le champ reste en haut) : la recherche des clients (fiches.js).
+  const rechercheHote = $('#recherche-clients');
+  const rech = new WeakMap();   // cadre → { ok, placeholder, q, reglages, origine } que l'appli nous a dits
+  let champRech = null, qClients = '';
+  const cadreVu = () => ongletsActifs() ? (ongletDe(actif)?.frame || frame) : null;
+  const rechVue = () => { const f = cadreVu(), r = f && rech.get(f); return r?.ok ? { f, r } : null; };
+  const dire = (f, m) => { const r = rech.get(f); if (r && f.contentWindow) f.contentWindow.postMessage(m, r.origine); };
+  function placerRecherche(){
+    if (wide.matches) { if (rechercheHote.parentNode !== ongletsNav) ongletsNav.insertBefore(rechercheHote, $('#onglets-acts')); }
+    else if (rechercheHote.parentNode !== $('.main')) $('.main').prepend(rechercheHote);
+  }
+  function majRecherche(){
+    placerRecherche();
+    const v = rechVue(), f = cadreVu(), r = f && rech.get(f);
+    $('#onglet-reglages').hidden = !r?.reglages;
+    if (!champRech) return;
+    const mot = v ? (v.r.placeholder || 'Chercher dans ' + (ongletDe(actif) ? nomDe(ongletDe(actif).url) : 'le planning')) : 'Chercher un client';
+    champRech.placeholder = mot; champRech.setAttribute('aria-label', mot);
+    const q = v ? v.r.q : qClients;
+    if (champRech.value !== q && document.activeElement !== champRech) champRech.value = q;
+  }
+  // Chaque cadre (planning, onglets) : ce qu'il nous dit de sa recherche.
+  const cadres = () => [frame, ...onglets.map(o => o.frame).filter(Boolean)];
+  addEventListener('message', e => {
+    const t = e.data?.olda; if (t !== 'recherche' && t !== 'chercher-focus') return;
+    const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;
+    let o; try { o = new URL(f.src).origin; } catch (_) { return; }
+    if (e.origin !== o) return;
+    if (t === 'chercher-focus') { if (f === cadreVu()) champRech?.focus(); return; }
+    const d = e.data;
+    rech.set(f, { ok: !!d.ok, placeholder: String(d.placeholder || ''), q: String(d.q || ''), reglages: !!d.reglages, origine: o });
+    dire(f, { olda: 'recherche-prise', on: wide.matches });   // à chaque fois : un cadre rechargé l'a oublié
+    if (f === cadreVu()) majRecherche();
+  });
+  wide.addEventListener('change', () => { for (const f of cadres()) dire(f, { olda: 'recherche-prise', on: wide.matches }); });
+  $('#onglet-reglages').onclick = () => { const f = cadreVu(); if (f) dire(f, { olda: 'reglages' }); };
+  window.oldaRecherche = () => {
+    champRech = window.oldaFiches.barre(rechercheHote, { appli: () => {
+      const v = rechVue(); if (!v) return null;
+      return { chercher: q => { v.r.q = q; dire(v.f, { olda: 'chercher', q }); }, touche: key => dire(v.f, { olda: 'chercher-touche', key }) };
+    } });
+    champRech.addEventListener('input', () => { if (!rechVue()) qClients = champRech.value; });
+    majRecherche();
+  };
   // Double-clic dans le vide de la barre d'onglets : les apps se rangent, comme sur la barre du planning
   ongletsNav.addEventListener('dblclick', e => {
     if (!large.matches || maxed || editing || e.target.closest('a,button')) return;

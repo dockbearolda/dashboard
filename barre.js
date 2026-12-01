@@ -65,5 +65,59 @@
     e.preventDefault();
     window.parent.postMessage({ olda: 'ouvrir', url: a.href }, autour);
   });
+
+  // UNE SEULE RECHERCHE, CELLE DU DASHBOARD (30/11/2026, Charlie : « la barre de recherche en haut recherche
+  // sur l'onglet ouvert […] supprimer toutes les fonctions recherche de chaque site »).
+  // Chaque appli marque SA recherche de page : `data-ob-recherche` sur le champ ou son enveloppe (le premier
+  // visible gagne), et, si sa roue vit dans cette même rangée, `data-ob-reglages` sur la roue.
+  // Ouverte dans le Dashboard sur grand écran, l'appli reçoit { olda:'recherche-prise', on:true } : son champ
+  // disparaît (html.ob-recherche-prise), c'est le champ de la barre d'onglets du Dashboard qui le remplit.
+  // Seule (téléphone, onglet du navigateur), rien ne change : elle garde sa recherche.
+  //   appli → Dashboard : { olda:'recherche', ok, placeholder, q, reglages } à chaque changement d'écran
+  //   Dashboard → appli : 'recherche-prise' {on}, 'chercher' {q}, 'chercher-touche' {key}, 'reglages'
+  var cible = autour && OK.test(autour) ? autour : null;
+  if (cadre) {
+    var style = doc.createElement('style');
+    style.textContent = 'html.ob-recherche-prise [data-ob-recherche]{display:none!important}';
+    (doc.head || racine).appendChild(style);
+    var champ = function () {
+      var zones = doc.querySelectorAll('[data-ob-recherche]');
+      for (var i = 0; i < zones.length; i++) {
+        var z = zones[i], p = z.parentElement, c = z.matches('input') ? z : z.querySelector('input');
+        if (c && p && p.getClientRects().length) return c;   // son cadre est à l'écran (le champ, lui, peut être caché par nous)
+      }
+      return null;
+    };
+    var dit = '', prevu = false;
+    var annoncer = function () {
+      prevu = false;
+      var o = dash || cible; if (!o) return;
+      var c = champ(), m = JSON.stringify({ olda: 'recherche', ok: !!c, placeholder: c ? c.placeholder : '', q: c ? c.value : '', reglages: !!doc.querySelector('[data-ob-reglages]') });
+      if (m === dit) return;
+      dit = m; window.parent.postMessage(JSON.parse(m), o);
+    };
+    var bientot = function () { if (!prevu) { prevu = true; requestAnimationFrame(annoncer); } };
+    new MutationObserver(bientot).observe(racine, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    doc.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('[data-ob-recherche]')) bientot(); }, true);
+    addEventListener('message', function (e) {
+      if (e.source !== window.parent || !OK.test(e.origin) || !e.data) return;
+      var t = e.data.olda, c;
+      if ((t === 'hub' || t === 'recherche-prise') && !cible) { cible = e.origin; bientot(); }
+      if (t === 'recherche-prise') racine.classList.toggle('ob-recherche-prise', !!e.data.on);
+      else if (t === 'chercher' && (c = champ()) && typeof e.data.q === 'string') {
+        c.value = e.data.q;
+        c.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (t === 'chercher-touche' && (c = champ()) && /^(ArrowUp|ArrowDown|Enter|Escape)$/.test(e.data.key)) {
+        c.dispatchEvent(new KeyboardEvent('keydown', { key: e.data.key, bubbles: true, cancelable: true }));
+      } else if (t === 'reglages' && (c = doc.querySelector('[data-ob-reglages]'))) c.click();
+    });
+    // ⌘K / Ctrl K dans l'appli : le champ du Dashboard (le sien est caché).
+    doc.addEventListener('keydown', function (e) {
+      if (!racine.classList.contains('ob-recherche-prise') || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'k') return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.parent.postMessage({ olda: 'chercher-focus' }, dash || cible);
+    }, true);
+    bientot();
+  }
   if (cadre) window.parent.postMessage({ olda: 'hub-ready' }, '*');
 })();
