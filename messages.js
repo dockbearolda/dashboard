@@ -39,7 +39,7 @@
     top:calc(var(--olda-message-haut,12px) + env(safe-area-inset-top,0px));
     display:flex; flex-direction:column; align-items:center; gap:8px; width:max-content; max-width:calc(100vw - 32px); pointer-events:none; }
   .toast{ display:flex; align-items:center; gap:4px; max-width:100%; min-height:48px; padding:4px 4px 4px 18px;
-    border-radius:16px; background:#202930; color:#fff; font-size:14px; font-weight:500; line-height:1.35;
+    border-radius:16px; background:#202930; color:#fff; font-size:var(--fs-note, 14px); font-weight:500; line-height:1.35;
     box-shadow:0 12px 30px rgba(32,41,48,.3); pointer-events:auto;
     opacity:0; transform:translateY(-16px); transition:opacity .25s, transform .35s var(--ressort); }
   .toast.on{ opacity:1; transform:none; }
@@ -65,19 +65,19 @@
   }
   form{ display:flex; flex-direction:column; min-height:0; }
   .tete{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 8px 4px 20px; }
-  .tete h2{ font-size:17px; font-weight:700; line-height:1.3; }
+  .tete h2{ font-size:var(--fs-texte, 16px); font-weight:700; line-height:1.3; }
   .fermer{ flex:none; width:44px; height:44px; border:0; border-radius:50%; background:none; color:var(--encre-2); display:grid; place-items:center; }
   .fermer:hover{ background:var(--survol); }
   .corps{ overflow-y:auto; overscroll-behavior:contain; padding:4px 20px 20px; display:grid; gap:16px; }
-  .corps p{ font-size:15px; line-height:1.5; color:var(--encre-2); white-space:pre-line; }
+  .corps p{ font-size:var(--fs-texte, 16px); line-height:1.5; color:var(--encre-2); white-space:pre-line; }
   .champ{ display:grid; gap:6px; }
-  .champ span{ font-size:14px; font-weight:600; color:#7d8b96; }   /* l'intitulé de BAT Studio */
-  .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:16px; border-radius:12px;
+  .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:#7d8b96; }   /* l'intitulé de BAT Studio */
+  .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:12px;
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
   .champ :is(input,select):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
   .pied{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--filet); }
   .btn{ min-height:44px; padding:0 18px; border-radius:999px; border:1px solid transparent;
-    display:inline-flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; white-space:nowrap;
+    display:inline-flex; align-items:center; justify-content:center; font-size:var(--fs-texte, 16px); font-weight:600; white-space:nowrap;
     transition:background-color .2s, transform .2s var(--ressort); }
   .btn:active{ transform:scale(.96); }
   .btn:focus-visible,.fermer:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
