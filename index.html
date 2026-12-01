@@ -162,6 +162,7 @@
   @media (hover:hover){ .onglet:not(.on):hover{ background:var(--hover); } .onglet:not(.on):hover .onglet-btn{ color:var(--ink); } }
   /* la recherche, calée à droite des onglets */
   .onglets .recherche-clients{ flex:0 1 340px; min-width:170px; }
+  @media (max-width:899px){ .onglets .recherche-clients{ flex-basis:240px; min-width:150px; } }   /* tablette portrait : les onglets gardent leur place */
   .onglets .ofi-champ{ height:44px; padding:0 14px; border-radius:var(--radius-champ); background:var(--page); border-color:transparent; box-shadow:none; }
   .onglets .ofi-champ:focus-within{ background:#fff; border-color:var(--duck-focus); box-shadow:var(--ring); }
   .onglets .ofi-champ input::placeholder{ color:var(--faint); }
