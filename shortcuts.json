@@ -1,5 +1,5 @@
 {
-  "rev": 1796142213967,
+  "rev": 1796225316415,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -69,6 +69,13 @@
       "icon": "bolt",
       "color": "rouge",
       "since": 1795574801805
+    },
+    {
+      "name": "Planche OLDA",
+      "url": "https://laser.myolda.com/olda",
+      "icon": "bolt",
+      "color": "orange",
+      "since": 1796225316415
     },
     {
       "name": "Stock",
