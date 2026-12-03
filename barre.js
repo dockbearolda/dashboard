@@ -271,9 +271,14 @@
     var trace = a.maison ? MAISON : I && Object.prototype.hasOwnProperty.call(I.ICONS, a.icon) ? I.ICONS[a.icon] : '';
     b.className = 'ob-ico';
     b.style.setProperty('--c-hi', c[0]); b.style.setProperty('--c-lo', c[1]);
-    if (a.img && /^(https:|data:image\/)/.test(a.img)) { var im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = a.img; b.appendChild(im); }
+    var initiale = (a.name || '?').trim().charAt(0).toUpperCase();
+    if (a.img && /^(https:|data:image\/)/.test(a.img)) {
+      var im = new Image(); im.alt = ''; im.decoding = 'async';
+      im.onerror = function () { im.remove(); b.textContent = initiale; };   // image refusée (CSP) ou partie : l'initiale
+      im.src = a.img; b.appendChild(im);
+    }
     else if (trace) b.innerHTML = svg(trace);
-    else b.textContent = (a.name || '?').trim().charAt(0).toUpperCase();
+    else b.textContent = initiale;
     return b;
   }
   function ligne(a, cls) {
