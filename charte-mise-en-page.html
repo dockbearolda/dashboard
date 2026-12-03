@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="olda.css" />
 <link rel="stylesheet" href="olda-composants.css" />
 <link rel="stylesheet" href="fonts/inter.css" />
+<script src="barre.js" defer></script>
 <style>
   /* Seul ce qui est propre à cet exemple : rien sur l'ossature. */
   .champs { display: grid; gap: 14px; }
@@ -24,9 +25,10 @@
   <div class="olda-aurore" aria-hidden="true"></div>
 
   <header class="ob-barre">
-    <div class="ob-marque"><a class="ob-olda" href="charte.html" title="Retour à la charte"><b>OLDA</b></a><span>Exemple</span></div>
+    <!-- LA NAVIGATION (barre.js) : « ‹ Retour », « OLDA ⌄ » (toutes les apps), le nom de l'appli (son accueil),
+         puis le fil que l'appli pose : oldaFil.poser([{ nom: 'Aloha' }]) — sous l'accueil, sans le répéter. -->
+    <div class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Exemple</span></div>
     <span class="ob-filet" aria-hidden="true"></span>
-    <div class="ob-titre"><a href="#">Clients</a><span class="ob-sep">›</span><b id="fil">Aloha</b></div>
     <div class="ob-bout">
       <button type="button" class="ob-outil" aria-label="Imprimer" title="Imprimer"><span class="olda-i olda-i--imprimer"></span></button>
       <button type="button" class="ob-outil ob-reglages" aria-label="Réglages" title="Réglages"><span class="olda-i olda-i--reglages"></span></button>
@@ -102,7 +104,12 @@
     const b = e.target.closest('.olda-element'); if (!b) return;
     box.querySelectorAll('.olda-element').forEach(x => x.setAttribute('aria-current', x === b));
     const n = b.querySelector('.olda-element__titre span:last-child').textContent;
-    document.getElementById('nom').textContent = n; document.getElementById('fil').textContent = n;
+    document.getElementById('nom').textContent = n; oldaFil.poser([{ nom: n }]);
+  });
+  // l'accueil de l'appli : aucun client choisi ; le fil dit où l'on est
+  addEventListener('DOMContentLoaded', () => {
+    oldaFil.accueil(() => { box.querySelectorAll('.olda-element').forEach(x => x.setAttribute('aria-current', false)); document.getElementById('nom').textContent = 'Clients'; oldaFil.poser([]); });
+    oldaFil.poser([{ nom: 'Aloha' }]);
   });
   document.querySelector('.logos').addEventListener('click', e => {
     const l = e.target.closest('.logo'); if (!l) return;
