@@ -153,7 +153,7 @@
   var fil = null;               // null : l'appli ne dit rien ; [] : son accueil ; [maillons] : plus bas
   var accueilFn = null;
   var nav = null;               // { barre, retour, olda, app, appAElle, chemin }
-  var apps = null, appsDash = false, appsEnCours = null, ici = null;
+  var apps = null, appsDash = false, appsEnCours = null, appsEchec = false, ici = null;
   var accueilUrl = location.origin + location.pathname;
   var dashOrigine = function () { return dash || cible || (autour && OK.test(autour) ? autour : null); };
   var dansDash = function () { return cadre && !!dashOrigine(); };
@@ -248,7 +248,8 @@
     ]).then(function (r) {
       // Le Dashboard a répondu entre-temps : sa liste (celle de la personne au poste) gagne.
       if (!appsDash && r[0]) apps = (r[0].shortcuts || []).filter(function (s) { return !Array.isArray(s.pour) && typeof s.url === 'string' && /^https?:/.test(s.url); }).map(app_);
-      if (!apps) { apps = []; appsEnCours = null; }   // hors ligne : on réessaiera à la prochaine ouverture
+      appsEchec = !apps;
+      if (appsEchec) appsEnCours = null;   // hors ligne : on réessaie à la prochaine ouverture
     });
     return appsEnCours;
   }
@@ -288,7 +289,7 @@
     d.onclick = function (e) { if (modif(e)) return; e.preventDefault(); fermerApps(); versDashboard(); };
     liste.appendChild(d);
     var filet = doc.createElement('div'); filet.className = 'ob-apps-filet'; filet.setAttribute('aria-hidden', 'true'); liste.appendChild(filet);
-    if (!apps) { var att = doc.createElement('p'); att.className = 'ob-apps-att'; att.textContent = 'Chargement des apps…'; liste.appendChild(att); }
+    if (!apps) { var att = doc.createElement('p'); att.className = 'ob-apps-att'; att.textContent = appsEchec ? 'Les apps ne se chargent pas (connexion ?).' : 'Chargement des apps…'; liste.appendChild(att); }
     (apps || []).forEach(function (a) {
       var l = ligne(a);
       if (estIci(a.url)) { l.setAttribute('aria-current', 'page'); var t = doc.createElement('span'); t.className = 'ob-app-note'; t.textContent = 'Ici'; l.appendChild(t); }
@@ -339,7 +340,7 @@
       liens[(k + (e.key === 'ArrowDown' ? 1 : -1) + n) % n].focus();
     } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); liens[e.key === 'Home' ? 0 : liens.length - 1].focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); fermerApps(true); }
-    else if (e.key === 'Tab') fermerApps();
+    else if (e.key === 'Tab') { e.preventDefault(); fermerApps(true); }
   }
   if (!popoverOk) doc.addEventListener('pointerdown', function (e) {
     if (menuOuvert() && !menu.contains(e.target) && !nav.olda.contains(e.target)) fermerApps();
