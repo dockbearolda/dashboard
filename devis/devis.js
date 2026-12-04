@@ -144,7 +144,7 @@ function precharger() {
 // Sans aucun logo posé (vêtement vierge, choisi à l'étape 2), l'étape 6 n'a rien à demander : elle est faite.
 const ETAPES = {
   1: 'Choisissez le vêtement à gauche (« + » pour en mettre plusieurs).',
-  2: 'Touchez l’endroit du logo sur le vêtement (Devant ou Dos).',
+  2: 'Touchez l’endroit du logo sur le vêtement (encore une fois pour l’enlever).',
   3: 'Choisissez la couleur, sous le vêtement.',
   4: 'Indiquez la quantité, à droite.',
   5: 'Choisissez le délai.',
@@ -431,7 +431,7 @@ function dessinerRefs() {
       <button type="button" class="dq-ref__btn" role="tab" data-ref="${i}" aria-selected="${on}" aria-label="${esc(titre)}" title="${on ? 'Changer de vêtement' : 'Régler cette référence'}">
         <span class="dq-ref__nom">${on ? '<span class="dq-changer">Changer</span>' : ''}${c ? `<i class="dq-ref__point" style="--c:${esc(c.hex || '#d6dde3')}"></i>` : ''}${esc(nom)}${c ? `<small>${esc(c.label)}</small>` : ''}</span>
         <span class="dq-ref__prix">${l.n} pc${l.n > 1 ? 's' : ''} · <b>${esc(prix)}</b></span>
-      </button>${on && plusieurs ? `<button type="button" class="dq-ref__retirer" data-retirer="${i}" aria-label="Retirer ${esc(nom)}${c ? ' ' + esc(c.label) : ''}" title="Retirer cette référence"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button>` : ''}
+      </button>${plusieurs ? `<button type="button" class="dq-ref__retirer" data-retirer="${i}" aria-label="Retirer ${esc(nom)}${c ? ' ' + esc(c.label) : ''}" title="Retirer cette référence"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button>` : ''}
     </div>`;
   }).join('');
   $('#dq-ajouter').disabled = E.lignes.length >= MAX_LIGNES;
@@ -546,8 +546,25 @@ function activer(i) {
 function ajouter() {
   if (E.lignes.length >= MAX_LIGNES) return;
   const l = L();
-  E.lignes.splice(E.active + 1, 0, nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set(l.zones), n: l.n, neuf: true }));
+  const neuve = nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set(l.zones), n: l.n, neuf: true });
+  const avant = E.active;
+  E.lignes.splice(E.active + 1, 0, neuve);
   activer(E.active + 1);
+  direAjout(neuve, avant);
+}
+// Après un ajout : le dire, avec « Annuler » (on a touché « + » par erreur ? un doigt et c'est défait).
+// Ensuite, chaque référence garde son « × » pour la retirer.
+function direAjout(ligne, avant) {
+  const p = produitDe(ligne);
+  window.oldaMessages?.toast(`${p ? p.refSupplier || p.name : 'Référence'} ajouté au devis.`, {
+    action: { label: 'Annuler', onClick: () => {
+      const i = E.lignes.indexOf(ligne);
+      if (i < 0 || E.lignes.length < 2) return;
+      E.lignes.splice(i, 1);
+      E.active = Math.max(0, Math.min(avant, E.lignes.length - 1));
+      activeVue = -1; borneLogos(); redessinerReference();
+    } },
+  });
 }
 // « + » sur un vêtement de la liste : une référence de plus, avec ce vêtement (les emplacements et la
 // quantité de celle qu'on règle, à confirmer : ses étapes 2 à 4 restent à faire). Tant que le devis n'a
@@ -558,11 +575,13 @@ function ajouterProduit(id) {
   if (E.lignes.length === 1 && !L().faits.has(1)) { L().faits.add(1); choisirProduit(id); return; }
   if (E.lignes.length >= MAX_LIGNES) { window.oldaMessages?.toast(`${MAX_LIGNES} références au plus dans un devis.`, { erreur: true }); return; }
   const l = L();
-  E.lignes.push(nouvelleLigne({ pid: id, couleur: p.colors?.[0]?.slug || null, zones: new Set(l.zones), n: l.n, neuf: true, faits: new Set([1]) }));
+  const neuve = nouvelleLigne({ pid: id, couleur: p.colors?.[0]?.slug || null, zones: new Set(l.zones), n: l.n, neuf: true, faits: new Set([1]) });
+  const avant = E.active;
+  E.lignes.push(neuve);
   E.active = E.lignes.length - 1;
   choisirProduit(id);
   requestAnimationFrame(() => $('#dq-refs .dq-ref:last-child')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
-  window.oldaMessages?.toast(`${p.refSupplier || p.name} ajouté : ${pluriel(E.lignes.length, 'référence')} dans le devis.`);
+  direAjout(neuve, avant);
 }
 function retirer(i) {
   if (E.lignes.length < 2 || !E.lignes[i]) return;

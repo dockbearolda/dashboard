@@ -103,6 +103,9 @@
 .dq-ref__retirer .olda-i { --taille: 18px; }
 .dq-ref__retirer:active { background: rgba(255, 255, 255, .12); }
 .dq-ref__retirer:focus-visible { outline: none; box-shadow: var(--ring); }
+/* Sur une référence qui n'est pas celle qu'on règle, le « × » reste là (on retire sans la choisir d'abord). */
+.dq-ref:not(.est-active) .dq-ref__retirer { border-left-color: var(--line); color: var(--muted); }
+.dq-ref:not(.est-active) .dq-ref__retirer:active { background: var(--press); }
 /* Créer, c'est le trait pointillé (charte) : même tuile, même hauteur. */
 .dq-ref-plus {
   flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
