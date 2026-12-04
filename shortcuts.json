@@ -1,5 +1,5 @@
 {
-  "rev": 1796348454972,
+  "rev": 1796396336000,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -75,7 +75,7 @@
       "since": 1793030196023
     },
     {
-      "name": "Gabarits Laser",
+      "name": "Trotec Maker",
       "url": "https://laser.myolda.com/",
       "icon": "bolt",
       "color": "rouge",
