@@ -143,13 +143,13 @@ function precharger() {
 // Une étape est faite quand on l'a touchée (même pour garder le choix proposé) ; une pastille faite passe au vert.
 // Sans aucun logo posé (vêtement vierge, choisi à l'étape 2), l'étape 6 n'a rien à demander : elle est faite.
 const ETAPES = {
-  1: 'Choisissez le vêtement, dans la liste à gauche.',
+  1: 'Choisissez le vêtement à gauche (« + » pour en mettre plusieurs).',
   2: 'Touchez l’endroit du logo sur le vêtement (Devant ou Dos).',
   3: 'Choisissez la couleur, sous le vêtement.',
   4: 'Indiquez la quantité, à droite.',
   5: 'Choisissez le délai.',
   6: 'Logo : du client ou OLDA, puis son état.',
-  7: 'Tout est prêt : copiez pour EBP.',
+  7: 'Tout est prêt : copiez pour EBP (ou « + » pour un autre vêtement).',
 };
 const texteEtape = (n) => (n === 1 && enTiroir.matches ? 'Choisissez le vêtement : touchez la référence en haut.' : ETAPES[n]);
 const etapeFaite = (n, l = L()) => (n <= 4 ? l.faits.has(n) : n === 6 ? E.faits.has(6) || (posees() === 0 && E.lignes.every((x) => x.faits.has(2))) : n === 7 ? E.copie === JSON.stringify(contenu()) : E.faits.has(n));
@@ -308,11 +308,23 @@ function dessinerListe() {
   $('#dq-liste').innerHTML = types.map((t) => `<div class="olda-nav__groupe">${esc(PLURIEL[t] || t)}</div>` + liste.filter((p) => (p.type || 'Autre') === t).map((p) => {
     const img = vignetteUrl(p.colors?.[0]?.vignette);
     const ref = p.refSupplier || p.name || 'Modèle';
-    return `<button type="button" class="olda-element" data-pid="${esc(p.id)}" aria-current="${p.id === L()?.pid}">
+    // Toucher la carte : ce vêtement pour la référence qu'on règle. « + » : un vêtement DE PLUS dans le devis.
+    return `<div class="dq-el" data-el="${esc(p.id)}"><button type="button" class="olda-element" data-pid="${esc(p.id)}" aria-current="${p.id === L()?.pid}">
       <span class="olda-element__vignette">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : silhouette(forme(p))}</span>
       <span class="olda-element__texte"><span class="olda-element__titre">${p.refInternal ? `<span class="olda-element__num">${esc(p.refInternal)}</span>` : ''}<span>${esc(ref)}</span></span>
-      <span class="olda-element__note" data-note>${esc(notePrix(p))}</span></span></button>`;
+      <span class="olda-element__note" data-note>${esc(notePrix(p))}</span></span></button>
+      <button type="button" class="dq-el__plus" data-ajout="${esc(p.id)}" aria-label="Ajouter ${esc(ref)} au devis" title="Ajouter au devis (une référence de plus)"><span class="olda-i olda-i--plus" aria-hidden="true"></span><i class="dq-el__nb" hidden></i></button></div>`;
   }).join('')).join('') + '<p class="dq-hors">Pochettes, totes, casquettes et broderie : sur devis, avec l’atelier.</p>';
+}
+// Combien de références du devis portent chaque vêtement : un chiffre sur son « + ».
+function majComptesListe() {
+  const c = {};
+  for (const l of E.lignes) if (l.pid) c[l.pid] = (c[l.pid] || 0) + 1;
+  for (const el of document.querySelectorAll('#dq-liste [data-el]')) {
+    const nb = el.querySelector('.dq-el__nb'), k = c[el.dataset.el] || 0;
+    nb.hidden = !k; nb.textContent = k;
+    el.classList.toggle('est-au-devis', !!k);
+  }
 }
 function majNotesListe() {
   for (const b of document.querySelectorAll('#dq-liste [data-pid]')) {
@@ -451,7 +463,7 @@ function planifier(o = {}) {
     if (f.liste) majNotesListe();
     if (f.delais) dessinerDelais();
     if (f.tout) { dessinerListe(); dessinerScene(); dessinerCouleurs(); dessinerDelais(); }
-    majZones(); dessinerEtats(); dessinerPrix(); dessinerStatut(); dessinerEtapes();
+    majZones(); dessinerEtats(); dessinerPrix(); dessinerStatut(); dessinerEtapes(); majComptesListe();
     garder();
   });
 }
@@ -536,6 +548,21 @@ function ajouter() {
   const l = L();
   E.lignes.splice(E.active + 1, 0, nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set(l.zones), n: l.n, neuf: true }));
   activer(E.active + 1);
+}
+// « + » sur un vêtement de la liste : une référence de plus, avec ce vêtement (les emplacements et la
+// quantité de celle qu'on règle, à confirmer : ses étapes 2 à 4 restent à faire). Tant que le devis n'a
+// qu'une référence dont le vêtement n'est pas encore choisi, « + » la remplit au lieu d'en ajouter une.
+function ajouterProduit(id) {
+  const p = E.produits.find((x) => x.id === id);
+  if (!p) return;
+  if (E.lignes.length === 1 && !L().faits.has(1)) { L().faits.add(1); choisirProduit(id); return; }
+  if (E.lignes.length >= MAX_LIGNES) { window.oldaMessages?.toast(`${MAX_LIGNES} références au plus dans un devis.`, { erreur: true }); return; }
+  const l = L();
+  E.lignes.push(nouvelleLigne({ pid: id, couleur: p.colors?.[0]?.slug || null, zones: new Set(l.zones), n: l.n, neuf: true, faits: new Set([1]) }));
+  E.active = E.lignes.length - 1;
+  choisirProduit(id);
+  requestAnimationFrame(() => $('#dq-refs .dq-ref:last-child')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+  window.oldaMessages?.toast(`${p.refSupplier || p.name} ajouté : ${pluriel(E.lignes.length, 'référence')} dans le devis.`);
 }
 function retirer(i) {
   if (E.lignes.length < 2 || !E.lignes[i]) return;
@@ -642,7 +669,12 @@ function brancher() {
   enTiroir.addEventListener('change', () => tiroir(false));
   // La tablette tourne : la référence qu'on règle revient au milieu de sa rangée.
   addEventListener('resize', () => { activeVue = -1; planifier(); });
-  $('#dq-liste').addEventListener('click', (e) => { const b = e.target.closest('[data-pid]'); if (b) { L().faits.add(1); choisirProduit(b.dataset.pid); tiroir(false); } });
+  $('#dq-liste').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-ajout]');
+    if (a) { ajouterProduit(a.dataset.ajout); tiroir(false); return; }
+    const b = e.target.closest('[data-pid]');
+    if (b) { L().faits.add(1); choisirProduit(b.dataset.pid); tiroir(false); }
+  });
   $('#dq-rayons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rayon]');
     if (!b) return;

@@ -284,6 +284,27 @@
 /* Le titre d'un groupe s'aligne sur les vignettes des cartes (leur marge intérieure : 10). */
 #dq-liste .olda-nav__groupe { padding: 8px 10px 0; }
 #dq-liste .olda-nav__groupe:first-child { padding-top: 0; }
+/* UN VÊTEMENT DE LA LISTE : la carte (choisir pour la référence qu'on règle) et son « + » (l'ajouter au
+   devis, une référence de plus). Le chiffre sur le « + » : combien de références du devis le portent. */
+.dq-el { position: relative; flex: none; }
+.dq-el .olda-element { width: 100%; padding-right: 60px; }
+.dq-el__plus {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%); box-sizing: border-box;
+  width: 44px; height: 44px; margin: 0; padding: 0; border: 1px dashed var(--line-strong); border-radius: 50%;
+  background: var(--surface); color: var(--duck); cursor: pointer; display: grid; place-items: center;
+  transition: background-color .15s, border-color .15s, transform .2s var(--spring);
+}
+.dq-el__plus .olda-i { --taille: 20px; }
+.dq-el__plus:active { background: var(--duck-voile); transform: translateY(-50%) scale(.92); }
+.dq-el__plus:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .dq-el__plus:hover { border-color: var(--duck); background: var(--hover); } }
+.dq-el.est-au-devis .dq-el__plus { border-style: solid; border-color: var(--duck); }
+.dq-el__nb {
+  position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px;
+  display: grid; place-items: center; background: var(--duck); color: #fff; font: 700 var(--fs-mini)/1 var(--font); font-style: normal;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.dq-el__nb[hidden] { display: none; }
 .dq-vide { margin: auto; padding: 24px 8px; text-align: center; color: var(--faint); font-size: var(--fs-note); }
 .dq-vide b { display: block; margin-bottom: 6px; color: var(--ink); font-size: var(--fs-texte); }
 .dq-vide a { color: var(--duck); font-weight: 600; }
