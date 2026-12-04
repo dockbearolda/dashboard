@@ -1,5 +1,5 @@
 {
-  "rev": 1796346752835,
+  "rev": 1796348454972,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -26,7 +26,7 @@
     },
     {
       "name": "Logo Maker",
-      "url": "https://logo-maker.dockbear.workers.dev/",
+      "url": "https://logo.myolda.com/",
       "icon": "brush",
       "color": "ardoise"
     },
@@ -46,7 +46,7 @@
     },
     {
       "name": "Pressage",
-      "url": "https://pressage.dockbear.workers.dev/",
+      "url": "https://pressage.myolda.com/",
       "icon": "press",
       "color": "orange",
       "since": 1793618018484
@@ -63,13 +63,13 @@
     },
     {
       "name": "Chiffrage",
-      "url": "https://chiffrage-olda.dockbear.workers.dev/",
+      "url": "https://chiffrage.myolda.com/",
       "icon": "lock",
       "color": "jaune"
     },
     {
       "name": "Tarif Laser",
-      "url": "https://tarif-laser.dockbear.workers.dev/",
+      "url": "https://tarif-laser.myolda.com/",
       "icon": "euro",
       "color": "rouge",
       "since": 1793030196023
@@ -83,7 +83,7 @@
     },
     {
       "name": "Consommables",
-      "url": "https://consommables-olda.dockbear.workers.dev/",
+      "url": "https://consommables.myolda.com/",
       "icon": "box",
       "color": "turquoise",
       "since": 1793901116418
