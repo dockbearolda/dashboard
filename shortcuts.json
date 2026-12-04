@@ -1,5 +1,5 @@
 {
-  "rev": 1796344493033,
+  "rev": 1796346752835,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -15,7 +15,7 @@
       "since": 1796344493033
     },
     {
-      "name": "Collection OLDA",
+      "name": "Collections",
       "url": "https://olda.myolda.com/catalogue/",
       "icon": "book",
       "color": "indigo",
@@ -25,13 +25,13 @@
       ]
     },
     {
-      "name": "Logo maker",
+      "name": "Logo Maker",
       "url": "https://logo-maker.dockbear.workers.dev/",
       "icon": "brush",
       "color": "ardoise"
     },
     {
-      "name": "Stock textile",
+      "name": "Stock",
       "url": "https://bat.myolda.com/stock",
       "icon": "shirt",
       "color": "menthe",
@@ -43,12 +43,6 @@
       "icon": "ruler",
       "color": "ardoise",
       "since": 1795402053445
-    },
-    {
-      "name": "Design",
-      "url": "https://design-olda.dockbear.workers.dev/",
-      "icon": "pen",
-      "color": "rose"
     },
     {
       "name": "Pressage",
@@ -81,25 +75,11 @@
       "since": 1793030196023
     },
     {
-      "name": "Trotec Maker",
+      "name": "Gabarits Laser",
       "url": "https://laser.myolda.com/",
       "icon": "bolt",
       "color": "rouge",
       "since": 1795574801805
-    },
-    {
-      "name": "Planche OLDA",
-      "url": "https://laser.myolda.com/olda",
-      "icon": "bolt",
-      "color": "orange",
-      "since": 1796225316415
-    },
-    {
-      "name": "Stock",
-      "url": "https://stock-olda.dockbear.workers.dev/",
-      "icon": "box",
-      "color": "orange",
-      "since": 1794312634885
     },
     {
       "name": "Consommables",
