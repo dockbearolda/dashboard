@@ -279,7 +279,7 @@ function articleSerie(art, p, n, choisies, { t, tt, tgca, logos }) {
   if (!p) { art.note = 'Produit à choisir'; return { provisoire: true }; }
   if (!(n > 0)) { art.note = 'Quantités à saisir'; return { provisoire: true }; }
   const ref = String(p.refSupplier || p.name || '').trim();
-  const ligne = (libelle, unite, { note = '' } = {}) => art.lignes.push({ libelle, unite, total: unite == null ? null : unite * n, note });
+  const ligne = (libelle, unite, { note = '', zone = null } = {}) => art.lignes.push({ libelle, unite, total: unite == null ? null : unite * n, note, zone });
   if (horsGrille(p)) { ligne(`${ref} — hors grille`, null, { note: 'sur devis' }); return { provisoire: true }; }
   const v = reventeTextile(ref, t, tt, tgca);
   const tp = v.prix;
@@ -303,15 +303,15 @@ function articleSerie(art, p, n, choisies, { t, tt, tgca, logos }) {
     const olda = logos[id] === 'olda';
     if (petit) {
       const manche = f === 'sideLeft' || f === 'sideRight';
-      ligne(manche ? (f === 'sideLeft' ? 'Manche gauche' : 'Manche droite') : f === 'back' ? 'Petit logo dos' : ZONES[id].nom, heart);
+      ligne(manche ? (f === 'sideLeft' ? 'Manche gauche' : 'Manche droite') : f === 'back' ? 'Petit logo dos' : ZONES[id].nom, heart, { zone: id });
       marques += heart;
       if (!olda && f === 'front' && !frontPerso) frontPerso = 'heart';
     } else if (f === 'front') {
-      ligne('Grand avant', large);
+      ligne('Grand avant', large, { zone: id });
       marques += large;
       if (!olda && !frontPerso) frontPerso = 'large';
     } else {
-      ligne(olda ? 'Grand dos OLDA' : 'Grand dos personnel', olda ? collection : back);
+      ligne(olda ? 'Grand dos OLDA' : 'Grand dos personnel', olda ? collection : back, { zone: id });
       marques += olda ? collection : back;
       if (!olda) backPerso = true;
     }
