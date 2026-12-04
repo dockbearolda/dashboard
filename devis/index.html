@@ -37,7 +37,7 @@
         <p class="olda-cote__titre">Vêtement</p>
         <p class="olda-cote__note" id="dq-note-liste">Chargement…</p>
       </div>
-      <div class="dq-rayons" id="dq-rayons" role="tablist" aria-label="Rayon"></div>
+      <div class="dq-seg dq-rayons" id="dq-rayons" role="tablist" aria-label="Rayon"></div>
       <div class="olda-cote__corps" id="dq-liste"></div>
     </aside>
 
@@ -49,17 +49,20 @@
         <button type="button" class="dq-ref-plus" id="dq-ajouter" title="Ajouter une autre référence au devis" aria-label="Ajouter une référence"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-ref-plus__lib">Référence</span></button>
       </div>
       <div class="dq-scene-zone"><div class="dq-scene" id="dq-scene"></div></div>
-      <!-- Sous le vêtement : sa face (Devant / Dos) et sa couleur. -->
-      <div class="dq-vue-couleurs">
-        <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
-          <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
-          <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
+      <!-- LA CARTE DU BAS : la face (Devant / Dos), la couleur, et le prix selon la quantité. Même haut que
+           le total à droite, même bas que ses boutons. -->
+      <section class="dq-bas" aria-label="Face, couleur et prix selon la quantité">
+        <div class="dq-vue-couleurs">
+          <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
+            <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
+            <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
+          </div>
+          <div class="dq-couleurs" id="dq-couleurs"></div>
         </div>
-        <div class="dq-couleurs" id="dq-couleurs"></div>
-      </div>
-      <section class="dq-echelle" aria-label="Prix selon la quantité">
-        <p class="dq-echelle__titre" id="dq-echelle-titre">Prix la pièce, selon la quantité</p>
-        <div class="dq-echelle__grille" id="dq-echelle"></div>
+        <div class="dq-echelle">
+          <p class="dq-echelle__titre" id="dq-echelle-titre">Prix la pièce, selon la quantité</p>
+          <div class="dq-echelle__grille" id="dq-echelle"></div>
+        </div>
       </section>
     </main>
 
@@ -97,9 +100,9 @@
         <button type="button" class="dq-total" id="dq-total" aria-haspopup="dialog" title="Voir le détail du prix">
           <span class="dq-total__lib" id="dq-total-lib">Total TTC</span>
           <b class="dq-total__montant" id="dq-total-montant">—</b>
+          <!-- Le résumé (références, pièces, ce qui s'ajoute) ; ou, s'il y en a une, la raison d'un prix provisoire. -->
           <span class="dq-total__sous" id="dq-total-sous"></span>
         </button>
-        <p class="dq-alerte" id="dq-alerte" hidden></p>
         <div class="dq-actions">
           <button type="button" class="olda-btn olda-btn--secondaire" id="dq-nouveau" title="Remettre l’écran à zéro pour le client suivant">Nouveau</button>
           <button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button>

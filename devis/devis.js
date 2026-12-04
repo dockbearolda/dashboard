@@ -324,23 +324,20 @@ function dessinerPrix() {
     sous = (plusieurs ? `${pluriel(E.lignes.length, 'référence')} · ${pluriel(R.pieces, 'pièce')}` : `${pluriel(R.pieces, 'pièce')} · ${euros(Math.round(R.total / Math.max(1, R.pieces) * 100) / 100)} la pièce`)
       + (dont ? ` · dont ${dont}` : '') + (R.geste ? ` · geste − ${euros(R.geste)}` : '');
   }
+  // Ce qui mérite d'être dit à la vendeuse : dans la carte du total, à la place du résumé (le pied ne bouge pas).
+  let alerte = null;
+  if (R.horsGrille) alerte = 'Pochettes, totes, casquettes : sur devis, avec l’atelier.';
+  else if (R.graphiques.some((g) => g.etat === 'complex' && g.montant == null)) alerte = 'Logo à créer : la création se chiffre sur devis.';
+  else if (R.provisoire && E.lignes.some(produitDe)) alerte = R.enAttente ? 'Prix du textile en cours de vérification…' : 'Une ligne est sur devis : prix provisoire.';
+  else if (R.pro) alerte = 'Dès 100 pièces d’une série : devis professionnel.';
+
   const avant = $('#dq-total-montant').textContent;
   $('#dq-total-montant').textContent = montant;
   $('#dq-total-lib').textContent = lib;
-  $('#dq-total-sous').textContent = sous;
+  $('#dq-total-sous').textContent = alerte || sous;
   t.classList.toggle('est-provisoire', !!R.provisoire && !R.horsGrille);
+  t.classList.toggle('a-alerte', !!alerte);
   if (avant !== montant && avant !== '—') { t.classList.remove('dq-pop'); void t.offsetWidth; t.classList.add('dq-pop'); }
-
-  // Ce qui mérite d'être dit à la vendeuse (une seule ligne)
-  let al = null;
-  if (R.horsGrille) al = ['warn', 'Pochettes, totes, casquettes : le prix se donne sur devis, avec l’atelier.'];
-  else if (R.graphiques.some((g) => g.etat === 'complex' && g.montant == null)) al = ['warn', 'Logo à créer : la création se chiffre sur devis.'];
-  else if (R.provisoire && E.lignes.some(produitDe)) al = ['warn', 'Prix provisoire : une ligne est sur devis.'];
-  else if (R.pro) al = ['warn', 'À partir de 100 pièces d’une série : devis professionnel.'];
-  else if (R.enAttente) al = ['info', 'Prix du textile en cours de vérification…'];
-  const a = $('#dq-alerte');
-  a.hidden = !al;
-  if (al) { a.textContent = al[1]; a.classList.toggle('dq-alerte--info', al[0] === 'info'); }
 
   // Les notes
   const nz = L().zones.size;
@@ -351,7 +348,7 @@ function dessinerPrix() {
   const art = R.articles[E.active];
   const lignes = p && !art?.horsGrille ? echelle(entree(), ECHELLE, E.active) : [];
   $('#dq-echelle-titre').textContent = plusieurs && art ? `${art.titre} · prix la pièce, selon la quantité` : 'Prix la pièce, selon la quantité';
-  $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier" data-n="${l.n}" aria-current="${l.n === L().n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '≈ ' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
+  $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier${l.provisoire ? ' est-provisoire' : ''}" data-n="${l.n}" aria-current="${l.n === L().n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '<span class="dq-env">≈ </span>' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
 
   // Les badges Devant / Dos
   const sur = { front: 0, back: 0 };
