@@ -733,18 +733,28 @@ function dessinerDetail() {
   if (!R || !E.lignes.some(produitDe)) return;
   const ligne = (a, b, cl = '') => `<div class="dq-ligne ${cl}"><span>${a}</span><span>${b}</span></div>`;
   const montant = (l) => (l.total == null ? esc(l.note) : (l.total < 0 ? '− ' : '') + esc(euros(Math.abs(l.total))));
+  // TOUT ce que paie le client : chaque référence (vêtement, couleur, pièces), pour chaque emplacement le logo
+  // qui y est et son prix ; puis la préparation des logos, le délai, le geste, le total.
   let h = '<div class="dq-lignes">';
-  for (const a of R.articles) {
+  R.articles.forEach((a, i) => {
     h += ligne(`${esc(a.titre)} — ${pluriel(a.n, 'pièce')}`, a.unit != null ? esc(euros(a.net)) : '', 'dq-ligne--titre');
-    for (const l of a.lignes) h += ligne(`${esc(l.libelle)}${l.unite != null && a.n > 1 ? ` <i>× ${a.n}</i>` : ''}`, montant(l), (l.total != null && l.total < 0 ? 'dq-ligne--moins ' : '') + (l.total == null ? 'dq-ligne--devis' : ''));
+    for (const l of a.lignes) {
+      const type = l.zone ? E.lignes[i]?.zones.get(l.zone) : null;
+      const logo = type ? ` <i>· ${esc(type === 'olda' ? 'logo OLDA' : 'logo ' + LOGOS[type].nom.toLowerCase())}</i>` : '';
+      const fois = l.unite != null && a.n > 1 ? ` <i>· ${esc(euros(l.unite))} × ${a.n}</i>` : '';
+      h += ligne(`${esc(l.libelle)}${logo}${fois}`, montant(l), (l.total != null && l.total < 0 ? 'dq-ligne--moins ' : '') + (l.total == null ? 'dq-ligne--devis' : ''));
+    }
     if (a.note) h += ligne(esc(a.note), '', 'dq-ligne--devis');
-  }
+    if (a.unit != null && a.n > 1) h += ligne(`Soit ${esc(euros(Math.round(a.net / a.n * 100) / 100))} la pièce, textile et marquage`, '', 'dq-ligne--sous');
+  });
   if (R.graphiques.length) {
     h += ligne('Préparation graphique', '', 'dq-ligne--titre');
     for (const g of R.graphiques) h += ligne(`${esc(g.nom)} <i>· ${esc(ETATS[g.etat].toLowerCase())}</i>`, g.montant == null ? 'sur devis' : esc(euros(g.montant)), g.montant == null ? 'dq-ligne--devis' : '');
   }
+  h += ligne('Pour toute la commande', '', 'dq-ligne--titre');
   if (R.geste) h += ligne('Geste commercial', `− ${esc(euros(R.geste))}`, 'dq-ligne--moins');
-  if (R.supplement) h += ligne(`Délai ${esc(DELAIS(E.T)[R.delai][0])}`, esc(euros(R.supplement)));
+  const [delaiNom, delaiAide] = DELAIS(E.T)[R.delai];
+  h += ligne(`Délai ${esc(delaiNom.toLowerCase())} <i>· ${esc(delaiAide)}</i>`, R.supplement ? esc(euros(R.supplement)) : 'inclus');
   if (R.arrondi > 0) h += ligne('Arrondi commande', esc(euros(R.arrondi)));
   h += ligne(R.provisoire ? 'Sous-total provisoire TTC' : 'Total TTC', esc(euros(R.total)), 'dq-ligne--total');
   h += '</div>';

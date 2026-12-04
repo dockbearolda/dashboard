@@ -407,18 +407,24 @@
 /* LE TOTAL : « TOTAL TTC » et le prix sur la première ligne ; dessous, le résumé ou la raison d'un prix
    provisoire (deux lignes au plus). Un toucher = le détail. */
 .dq-total {
+  position: relative;
   box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: 'lib montant' 'sous sous'; align-items: center; column-gap: 12px; row-gap: 4px;
   width: 100%; height: var(--dq-total-h); margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--duck-voile); color: var(--ink); text-align: left; cursor: pointer; font: inherit;
   transition: background-color .15s, transform .2s var(--spring);
 }
+/* Un chevron au coin : le total s'ouvre (le récapitulatif de la commande) ; on le voit sans le chercher. */
+.dq-total::after {
+  content: '›'; position: absolute; right: 12px; bottom: 8px; width: 26px; height: 26px; display: grid; place-items: center; padding-bottom: 3px; box-sizing: border-box;
+  border-radius: 50%; background: var(--duck); color: #fff; font: 700 var(--fs-titre)/1 var(--font);
+}
 .dq-total:active { background: var(--press); transform: scale(.99); }
 .dq-total:focus-visible { outline: none; box-shadow: var(--ring); }
 .dq-total__lib { grid-area: lib; align-self: center; font: 600 var(--fs-mini)/1.2 var(--font); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .dq-total__montant { grid-area: montant; font: 700 var(--dq-total)/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .dq-total__sous {
-  grid-area: sous; align-self: start; font: 500 var(--fs-note)/1.3 var(--font); color: var(--muted);
+  grid-area: sous; align-self: start; padding-right: 34px; font: 500 var(--fs-note)/1.3 var(--font); color: var(--muted);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .dq-total.dq-pop .dq-total__montant { animation: dq-pop .24s var(--spring); }
@@ -448,6 +454,7 @@
 .dq-ligne span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .dq-ligne span:last-child { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dq-ligne--titre { padding-top: 16px; border-bottom: 0; font-weight: 700; }
+.dq-ligne--sous { padding: 6px 0 2px; border-bottom: 0; font-size: var(--fs-note); color: var(--muted); }
 .dq-ligne--moins span:last-child { color: var(--ok); }
 .dq-ligne--devis span:last-child { color: var(--warn); }
 .dq-ligne--total { padding-top: 14px; border-bottom: 0; font-size: var(--fs-titre); font-weight: 700; }
