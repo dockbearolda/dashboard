@@ -200,7 +200,8 @@
   height: calc(var(--dq-total-h) + var(--dq-g) + var(--dq-h)); padding: 12px;
   background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-.dq-vue-couleurs { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dq-vue-couleurs { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dq-vue-couleurs > .dq-num[data-etape="3"] { margin-left: 4px; }
 .dq-seg--vue { flex: none; min-width: 200px; }
 .dq-couleurs { flex: 1; min-width: 0; display: flex; align-items: center; height: var(--dq-h); }
 .dq-couleurs__rang {
@@ -237,10 +238,48 @@
 .dq-palier[aria-current="true"] .dq-palier__n { color: rgba(255, 255, 255, .8); }
 .dq-palier.est-provisoire:not([aria-current="true"]) .dq-palier__prix { color: var(--warn); }
 
+/* ========================================================== LES ÉTAPES
+   Une pastille numérotée devant chaque réglage, dans l'ordre de l'écran (1 à gauche, 2-3 sous le
+   vêtement, 4-5-6 à droite, 7 sur « Copier »). À faire : le numéro, au trait ; maintenant : ardoise
+   pleine, qui respire ; faite : verte, une coche. Le guide (dans la barre) dit l'étape en une phrase. */
+.dq-num {
+  flex: none; box-sizing: border-box; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--muted);
+  font: 700 var(--fs-mini)/1 var(--font); font-style: normal; letter-spacing: 0; text-transform: none;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+.dq-num.est-courant { border-color: var(--duck); background: var(--duck); color: #fff; animation: dq-appel 1.8s ease-in-out infinite; }
+.dq-num.est-fait { border-color: var(--ok); background: var(--ok); color: #fff; }
+@keyframes dq-appel { 0%, 100% { box-shadow: 0 0 0 0 rgba(74, 98, 116, .35); } 50% { box-shadow: 0 0 0 6px rgba(74, 98, 116, 0); } }
+.dq-num--coin.est-courant { animation: dq-appel 1.8s ease-in-out infinite; }
+.dq-titre-etape { display: flex; align-items: center; gap: 8px; }
+.dq-titre-etape > .dq-num { margin: -6px 0; }   /* la pastille ne grandit pas le titre : la grille ne bouge pas */
+.dq-guide {
+  flex: 1 1 auto; min-width: 0; contain: inline-size;   /* la phrase se coupe, elle n'élargit jamais la barre */
+  margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  font: 500 var(--fs-note)/1.3 var(--font); color: var(--muted);
+}
+.dq-guide span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dq-guide b { font-weight: 700; color: var(--ink); }
+
 /* ========================================================== LA GAUCHE : le vêtement */
-.dq-rayons { flex: none; margin: var(--dq-m) var(--dq-m) 0; }
-.dq-rayons > button { padding: 0 2px; }
+/* LES RAYONS : des tuiles, deux par ligne (comme les états du logo) — un segmenté ne tient pas
+   « Homme Femme Enfant Bébé » dans une colonne de 230. Un nombre impair : la dernière prend la ligne. */
+.dq-etape-rang { flex: none; display: grid; gap: 8px; margin: var(--dq-m) var(--dq-m) 0; }
+.dq-etape-lib { display: none; margin: 0; }
+.dq-rayons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .dq-rayons:empty { display: none; }
+.dq-rayons > button {
+  box-sizing: border-box; min-width: 0; height: 44px; margin: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--dq-r);
+  background: var(--surface); color: var(--ink); font: 600 var(--fs-note)/1 var(--font); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background-color .15s, border-color .15s, color .15s, transform .2s var(--spring);
+}
+.dq-rayons > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.dq-rayons > button[aria-selected="true"] { border-color: var(--duck); background: var(--duck); color: #fff; }
+.dq-rayons > button:active { transform: scale(.97); }
+.dq-rayons > button:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .dq-rayons > button:not([aria-selected="true"]):hover { background: var(--hover); } }
 #dq-liste { gap: 8px; padding: var(--dq-g) var(--dq-m) var(--dq-m); -webkit-overflow-scrolling: touch; }
 /* Le titre d'un groupe s'aligne sur les vignettes des cartes (leur marge intérieure : 10). */
 #dq-liste .olda-nav__groupe { padding: 8px 10px 0; }
@@ -321,6 +360,8 @@
 .dq-total.a-alerte { border-color: var(--warn-line); background: var(--warn-bg); }
 .dq-total.a-alerte .dq-total__sous { color: var(--warn); font-weight: 600; }
 .dq-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.dq-copier { position: relative; display: grid; min-width: 0; }
+.dq-num--coin { position: absolute; top: -9px; right: -9px; pointer-events: none; box-shadow: 0 0 0 2px var(--surface); }
 .dq-actions .olda-btn { min-width: 0; height: var(--dq-h); padding: 0 20px; overflow: hidden; text-overflow: ellipsis; }
 
 /* LE DÉTAIL (fenêtre) : une feuille de verre (arrondi 24 de la charte). */
@@ -383,11 +424,13 @@
 @media (max-height: 760px) and (min-width: 600px) {
   .dq { --dq-m: 16px; --dq-g: 8px; --dq-total-h: 92px; --dq-total: 36px; } /* charte-ok : le prix, écran bas */
   .dq-trois .olda-cote__tete { display: none; }
+  .dq-etape-lib { display: flex; }
   .dq-haut { height: auto; padding-top: var(--dq-m); border-bottom: 0; }
   .dq-scene-zone { margin-top: var(--dq-m); }
   /* La quantité sur une ligne ; le délai se lit dans ses pilules (Standard, Express, Jour J). */
   .dq-bloc--qte { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
-  .dq-bloc--delai .olda-intertitre { display: none; }
+  .dq-bloc--delai { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+  .dq-bloc--delai .olda-intertitre span { display: none; }
   .dq-total { padding: 8px 14px; row-gap: 2px; }
   .dq-bas { padding: 10px; gap: 8px; }
   .dq-echelle { gap: 6px; }

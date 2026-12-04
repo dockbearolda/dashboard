@@ -27,11 +27,13 @@ const E = {
   rayon: 'HOMME', vue: 'front',
   lignes: [], active: 0,                // les références du devis ; `active` = celle qu'on règle
   olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0,
+  faits: new Set(), copie: null,        // les étapes 5 et 6 faites (pour tout le devis) ; ce qui a été copié pour EBP
 };
-const ARRIERE = () => ({ vue: 'front', active: 0, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0 });
+const ARRIERE = () => ({ vue: 'front', active: 0, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0, faits: new Set(), copie: null });
 const MAX_LIGNES = 12;
 let numLigne = 0;
-const nouvelleLigne = (o = {}) => ({ id: 'r' + (++numLigne), pid: null, couleur: null, zones: new Set(['coeur']), n: 1, ...o });
+// Une référence neuve : aucun emplacement d'avance (c'est l'étape 2), ses étapes 1 à 4 restent à faire.
+const nouvelleLigne = (o = {}) => ({ id: 'r' + (++numLigne), pid: null, couleur: null, zones: new Set(), n: 1, faits: new Set(), ...o });
 const L = () => E.lignes[E.active];
 
 const RAYONS = [['HOMME', 'Homme'], ['FEMME', 'Femme'], ['ENFANT', 'Enfant'], ['BEBE', 'Bébé']];
@@ -133,6 +135,44 @@ function precharger() {
   const p = produit();
   if (p) demanderTT(p.refSupplier, { devant: true });
   for (const x of E.produits) if (!horsGrille(x)) demanderTT(x.refSupplier);
+}
+
+// ------------------------------------------------------------------ les étapes
+// Sept étapes numérotées, dans l'ordre de l'écran : un débutant suit les numéros, sans rien oublier.
+// 1 à 4 se font pour chaque référence ; 5 et 6 pour tout le devis ; 7, c'est copier.
+// Une étape est faite quand on l'a touchée (même pour garder le choix proposé) ; une pastille faite passe au vert.
+// Sans aucun logo posé (vêtement vierge, choisi à l'étape 2), l'étape 6 n'a rien à demander : elle est faite.
+const ETAPES = {
+  1: 'Choisissez le vêtement, dans la liste à gauche.',
+  2: 'Touchez l’endroit du logo sur le vêtement (Devant ou Dos).',
+  3: 'Choisissez la couleur, sous le vêtement.',
+  4: 'Indiquez la quantité, à droite.',
+  5: 'Choisissez le délai.',
+  6: 'Logo : du client ou OLDA, puis son état.',
+  7: 'Tout est prêt : copiez pour EBP.',
+};
+const texteEtape = (n) => (n === 1 && enTiroir.matches ? 'Choisissez le vêtement : touchez la référence en haut.' : ETAPES[n]);
+const etapeFaite = (n, l = L()) => (n <= 4 ? l.faits.has(n) : n === 6 ? E.faits.has(6) || (posees() === 0 && E.lignes.every((x) => x.faits.has(2))) : n === 7 ? E.copie === JSON.stringify(contenu()) : E.faits.has(n));
+// La prochaine étape : d'abord la référence qu'on règle, puis les autres, puis le devis. null = tout est fait et copié.
+function etapeCourante() {
+  for (const n of [1, 2, 3, 4]) if (!etapeFaite(n)) return { n, ligne: null };
+  const i = E.lignes.findIndex((l) => [1, 2, 3, 4].some((n) => !etapeFaite(n, l)));
+  if (i >= 0) return { n: [1, 2, 3, 4].find((n) => !etapeFaite(n, E.lignes[i])), ligne: i };
+  for (const n of [5, 6, 7]) if (!etapeFaite(n)) return { n, ligne: null };
+  return null;
+}
+function dessinerEtapes() {
+  const c = etapeCourante();
+  for (const b of document.querySelectorAll('.dq-num[data-etape]')) {
+    const n = +b.dataset.etape, fait = etapeFaite(n);
+    b.textContent = fait ? '✓' : n;
+    b.classList.toggle('est-fait', fait);
+    b.classList.toggle('est-courant', !fait && c?.n === n && c.ligne == null);
+  }
+  const g = $('#dq-guide');
+  if (!c) { g.innerHTML = '<i class="dq-num est-fait">✓</i><span>Copié. Collez dans EBP, puis « Nouveau » pour le client suivant.</span>'; return; }
+  const ref = c.ligne != null ? `Référence ${c.ligne + 1} · ` : '';
+  g.innerHTML = `<i class="dq-num est-courant">${c.n}</i><span><b>${ref}Étape ${c.n} sur 7.</b> ${esc(texteEtape(c.n))}</span>`;
 }
 
 // ------------------------------------------------------------------ le calcul
@@ -411,31 +451,36 @@ function planifier(o = {}) {
     if (f.liste) majNotesListe();
     if (f.delais) dessinerDelais();
     if (f.tout) { dessinerListe(); dessinerScene(); dessinerCouleurs(); dessinerDelais(); }
-    majZones(); dessinerEtats(); dessinerPrix(); dessinerStatut();
+    majZones(); dessinerEtats(); dessinerPrix(); dessinerStatut(); dessinerEtapes();
     garder();
   });
 }
 
 // La séance tient dans l'onglet : recharger la page ne fait pas perdre le devis.
 const CLE_SEANCE = 'olda-devis-seance-v2';
+// Ce qui fait le devis (sans les étapes) : sert aussi à savoir si ce qui a été copié est toujours à jour.
+const contenu = () => ({
+  lignes: E.lignes.map((l) => ({ pid: l.pid, couleur: l.couleur, zones: [...l.zones], n: l.n })),
+  olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste,
+});
 function garder() {
   try {
-    sessionStorage.setItem(CLE_SEANCE, JSON.stringify({
-      lignes: E.lignes.map((l) => ({ pid: l.pid, couleur: l.couleur, zones: [...l.zones], n: l.n })), active: E.active,
-      vue: E.vue, rayon: E.rayon, olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste,
-    }));
+    const c = contenu();
+    c.lignes.forEach((x, i) => { x.faits = [...E.lignes[i].faits]; });
+    sessionStorage.setItem(CLE_SEANCE, JSON.stringify({ ...c, active: E.active, vue: E.vue, rayon: E.rayon, faits: [...E.faits], copie: E.copie }));
   } catch { /* ignoré */ }
 }
 function restaurer() {
   try {
     const s = JSON.parse(sessionStorage.getItem(CLE_SEANCE) || 'null');
     const lignes = (s?.lignes || []).filter((l) => E.produits.some((p) => p.id === l.pid))
-      .map((l) => nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set((l.zones || []).filter((z) => ZONES[z])), n: Math.max(1, Math.min(999, +l.n || 1)) }));
+      .map((l) => nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set((l.zones || []).filter((z) => ZONES[z])), n: Math.max(1, Math.min(999, +l.n || 1)), faits: new Set(l.faits || []) }));
     if (!lignes.length) return false;
     Object.assign(E, {
       lignes, active: Math.max(0, Math.min(lignes.length - 1, +s.active || 0)),
       vue: s.vue === 'back' ? 'back' : 'front', rayon: s.rayon || E.rayon, olda: !!s.olda, etat: ETATS[s.etat] ? s.etat : 'ready',
       nbLogos: Math.max(1, +s.nbLogos || 1), delai: ['std', 'express', 'today'].includes(s.delai) ? s.delai : 'std', geste: Math.max(0, +s.geste || 0),
+      faits: new Set(s.faits || []), copie: typeof s.copie === 'string' ? s.copie : null,
     });
     borneLogos();
     return true;
@@ -465,6 +510,7 @@ function choisirProduit(id) {
   redessinerReference();
 }
 function basculerZone(id) {
+  L().faits.add(2);
   const z = L().zones;
   if (z.has(id)) z.delete(id);
   else {
@@ -476,7 +522,7 @@ function basculerZone(id) {
   borneLogos();
   planifier();
 }
-const poserQte = (n) => { L().n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); planifier(); };
+const poserQte = (n) => { L().n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); L().faits.add(4); planifier(); };
 
 function activer(i) {
   if (i === E.active || !E.lignes[i]) return;
@@ -516,8 +562,15 @@ function nouveau() {
   $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
-async function copier() {
+async function copier({ quandMeme = false } = {}) {
   if (!R || R.vide || R.horsGrille) { window.oldaMessages?.toast('Rien à copier : le prix n’est pas encore calculé.', { erreur: true }); return; }
+  // Une étape oubliée : on le dit, et on laisse copier quand même (la vendeuse sait ce qu'elle fait).
+  const reste = etapeCourante();
+  if (!quandMeme && reste && reste.n < 7) {
+    window.oldaMessages?.toast(`Étape ${reste.n} pas encore faite${reste.ligne != null ? ` (référence ${reste.ligne + 1})` : ''} : ${texteEtape(reste.n).replace(/^./, (x) => x.toLowerCase())}`,
+      { action: { label: 'Copier quand même', onClick: () => copier({ quandMeme: true }) } });
+    return;
+  }
   const texte = texteEbp(R);
   try { await navigator.clipboard.writeText(texte); }
   catch {
@@ -528,6 +581,8 @@ async function copier() {
     c.remove();
     if (!ok) { window.oldaMessages?.toast('Copie impossible : le presse-papiers est refusé.', { erreur: true }); return; }
   }
+  E.copie = JSON.stringify(contenu());
+  planifier();
   window.oldaMessages?.toast('Détail copié — collez-le dans EBP.');
 }
 
@@ -587,7 +642,7 @@ function brancher() {
   enTiroir.addEventListener('change', () => tiroir(false));
   // La tablette tourne : la référence qu'on règle revient au milieu de sa rangée.
   addEventListener('resize', () => { activeVue = -1; planifier(); });
-  $('#dq-liste').addEventListener('click', (e) => { const b = e.target.closest('[data-pid]'); if (b) { choisirProduit(b.dataset.pid); tiroir(false); } });
+  $('#dq-liste').addEventListener('click', (e) => { const b = e.target.closest('[data-pid]'); if (b) { L().faits.add(1); choisirProduit(b.dataset.pid); tiroir(false); } });
   $('#dq-rayons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rayon]');
     if (!b) return;
@@ -606,6 +661,7 @@ function brancher() {
     const b = e.target.closest('[data-couleur]');
     if (!b) return;
     L().couleur = b.dataset.couleur;
+    L().faits.add(3);
     for (const x of document.querySelectorAll('.dq-pastille')) x.setAttribute('aria-pressed', String(x === b));
     const hex = couleur()?.hex || '#d6dde3';
     $('.dq-tissu')?.setAttribute('fill', hex);
@@ -621,17 +677,18 @@ function brancher() {
     const q = e.target.closest('[data-qte]');
     if (q) { poserQte(L().n + +q.dataset.qte); return; }
     const o = e.target.closest('[data-olda]');
-    if (o) { E.olda = o.dataset.olda === '1'; planifier(); return; }
+    if (o) { E.olda = o.dataset.olda === '1'; E.faits.add(6); planifier(); return; }
     const d = e.target.closest('[data-d]');
-    if (d) { E.delai = d.dataset.d; for (const x of $('#dq-delais').children) x.setAttribute('aria-checked', String(x === d)); planifier(); return; }
+    if (d) { E.delai = d.dataset.d; E.faits.add(5); for (const x of $('#dq-delais').children) x.setAttribute('aria-checked', String(x === d)); planifier(); return; }
     const s = e.target.closest('[data-etat]');
-    if (s) { E.etat = s.dataset.etat; planifier(); return; }
+    if (s) { E.etat = s.dataset.etat; E.faits.add(6); planifier(); return; }
     const l = e.target.closest('[data-logos]');
-    if (l) { E.nbLogos = Math.max(1, Math.min(posees(), E.nbLogos + +l.dataset.logos)); planifier(); }
+    if (l) { E.faits.add(6); E.nbLogos = Math.max(1, Math.min(posees(), E.nbLogos + +l.dataset.logos)); planifier(); }
   });
   const qte = $('#dq-qte');
   qte.addEventListener('focus', () => qte.select());
   qte.addEventListener('input', () => {
+    L().faits.add(4);
     const v = qte.value.replace(/\D/g, '').slice(0, 3);
     if (qte.value !== v) qte.value = v;
     if (v) { L().n = Math.max(1, +v); planifier(); }
@@ -652,8 +709,8 @@ function brancher() {
 
   $('#dq-total').addEventListener('click', ouvrirDetail);
   $('#dq-nouveau').addEventListener('click', nouveau);
-  $('#dq-copier').addEventListener('click', copier);
-  $('#dq-detail-copier').addEventListener('click', copier);
+  $('#dq-copier').addEventListener('click', () => copier());
+  $('#dq-detail-copier').addEventListener('click', () => copier());
   const d = $('#dq-detail');
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-fermer]')) d.close(); });
 

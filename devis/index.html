@@ -23,6 +23,8 @@
     <div class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/" title="Retour au Dashboard"><b>OLDA</b></a><span>Devis rapide</span></div>
     <span class="ob-filet" aria-hidden="true"></span>
     <span class="olda-pastille dq-statut" id="dq-statut" role="status" hidden></span>
+    <!-- LE GUIDE : l'étape à faire maintenant, en une phrase, dans la barre (toute la largeur, sur tous les écrans). -->
+    <p class="dq-guide" id="dq-guide" aria-live="polite"></p>
     <div class="ob-bout">
       <button type="button" class="ob-outil ob-grand" aria-label="Agrandir" title="Agrandir" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
@@ -34,10 +36,14 @@
     <!-- GAUCHE : le vêtement. Un doigt, un modèle. -->
     <aside class="olda-cote olda-cote--gauche" id="dq-cote-vetement" aria-label="Vêtement">
       <div class="olda-cote__tete">
-        <p class="olda-cote__titre">Vêtement</p>
+        <p class="olda-cote__titre dq-titre-etape"><i class="dq-num" data-etape="1" aria-hidden="true">1</i>Vêtement</p>
         <p class="olda-cote__note" id="dq-note-liste">Chargement…</p>
       </div>
-      <div class="dq-seg dq-rayons" id="dq-rayons" role="tablist" aria-label="Rayon"></div>
+      <!-- ÉTAPE 1 : le vêtement. Sa pastille est dans la tête de la colonne ; sur un écran bas (tête effacée), au-dessus des rayons. -->
+      <div class="dq-etape-rang">
+        <p class="olda-intertitre dq-titre-etape dq-etape-lib"><i class="dq-num" data-etape="1" aria-hidden="true">1</i><span>Vêtement</span></p>
+        <div class="dq-rayons" id="dq-rayons" role="tablist" aria-label="Rayon"></div>
+      </div>
       <div class="olda-cote__corps" id="dq-liste"></div>
     </aside>
 
@@ -53,10 +59,13 @@
            le total à droite, même bas que ses boutons. -->
       <section class="dq-bas" aria-label="Face, couleur et prix selon la quantité">
         <div class="dq-vue-couleurs">
+          <!-- ÉTAPE 2 : où va le logo (Devant / Dos, puis un doigt sur le vêtement). ÉTAPE 3 : la couleur. -->
+          <i class="dq-num" data-etape="2" aria-hidden="true">2</i>
           <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
             <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
             <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
           </div>
+          <i class="dq-num" data-etape="3" aria-hidden="true">3</i>
           <div class="dq-couleurs" id="dq-couleurs"></div>
         </div>
         <div class="dq-echelle">
@@ -74,7 +83,7 @@
       </div>
       <div class="olda-cote__corps dq-reglages" id="dq-reglages">
         <section class="dq-bloc dq-bloc--qte">
-          <h2 class="olda-intertitre">Quantité</h2>
+          <h2 class="olda-intertitre dq-titre-etape"><i class="dq-num" data-etape="4" aria-hidden="true">4</i><span>Quantité</span></h2>
           <div class="dq-pas">
             <button type="button" class="dq-pas__btn" data-qte="-1" aria-label="Une pièce de moins">−</button>
             <input class="dq-pas__champ" id="dq-qte" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="1" aria-label="Nombre de pièces" />
@@ -82,12 +91,12 @@
           </div>
         </section>
         <section class="dq-bloc dq-bloc--delai">
-          <h2 class="olda-intertitre">Délai</h2>
+          <h2 class="olda-intertitre dq-titre-etape"><i class="dq-num" data-etape="5" aria-hidden="true">5</i><span>Délai</span></h2>
           <div class="dq-seg dq-seg--deux" id="dq-delais" role="radiogroup" aria-label="Délai"></div>
         </section>
         <section class="dq-bloc dq-bloc--logo">
           <div class="dq-bloc__tete">
-            <h2 class="olda-intertitre">Logo</h2>
+            <h2 class="olda-intertitre dq-titre-etape"><i class="dq-num" data-etape="6" aria-hidden="true">6</i><span>Logo</span></h2>
             <div class="dq-seg dq-seg--mini" id="dq-origine" role="radiogroup" aria-label="Origine du logo">
               <button type="button" role="radio" data-olda="0" aria-checked="true">Du client</button>
               <button type="button" role="radio" data-olda="1" aria-checked="false">OLDA</button>
@@ -105,7 +114,8 @@
         </button>
         <div class="dq-actions">
           <button type="button" class="olda-btn olda-btn--secondaire" id="dq-nouveau" title="Remettre l’écran à zéro pour le client suivant">Nouveau</button>
-          <button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button>
+          <!-- ÉTAPE 7 : copier. La pastille est posée sur le coin du bouton (elle ne lui prend pas de place). -->
+          <span class="dq-copier"><button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button><i class="dq-num dq-num--coin" data-etape="7" aria-hidden="true">7</i></span>
         </div>
       </div>
     </aside>
