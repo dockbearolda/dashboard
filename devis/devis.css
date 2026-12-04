@@ -119,7 +119,7 @@
 .dq-ref-plus:disabled { opacity: .4; }
 @media (hover: hover) { .dq-ref-plus:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
 
-/* LE SEGMENTÉ : Devant / Dos, rayons, délai, Du client / OLDA. 52 px en tout (pilules de 44 + 4 autour). */
+/* LE SEGMENTÉ : le délai. 52 px en tout (pilules de 44 + 4 autour). */
 .dq-seg {
   box-sizing: border-box; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px;
   height: var(--dq-h); padding: 4px; border-radius: 999px; background: var(--duck-voile);
@@ -135,20 +135,25 @@
 /* Deux lignes (le délai et son supplément), dans la même pilule de 44. */
 .dq-seg--deux > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 6px; }
 .dq-seg--deux > button small { font: 500 var(--fs-mini)/1 var(--font); opacity: .8; }
-/* Un point sur l'onglet : il y a un logo de l'autre côté, on ne l'oublie pas. */
-.dq-badge {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 8px; padding: 0 6px; border-radius: 999px;
-  background: var(--duck); color: #fff; font: 700 var(--fs-mini)/1 var(--font); font-style: normal;
-}
-.dq-seg > button[aria-selected="true"] .dq-badge { background: #fff; color: var(--duck); }
-.dq-badge[hidden] { display: none; }
 
-/* LE VÊTEMENT : un dessin à plat, aux dimensions exactes de sa zone — les points
-   de logo sont des boutons posés dessus, en pourcentage : ils ne bougent jamais. */
+/* LE VÊTEMENT : le devant et le dos côte à côte, chacun un dessin à plat aux dimensions exactes de sa zone —
+   les points de logo sont des boutons posés dessus, en pourcentage : ils ne bougent jamais.
+   Chaque face prend la moitié de la largeur, ou toute la hauteur moins sa légende (la plus petite des deux). */
 .dq-scene-zone { position: relative; min-height: 0; container-type: size; }
+.dq-num--scene { position: absolute; z-index: 1; bottom: 2px; left: 0; }
 .dq-scene {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(100cqw, calc(100cqh * 400 / 440)); aspect-ratio: 400 / 440;
+  --ecart: clamp(12px, 3cqw, 32px); --legende: 28px;
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--ecart);
+}
+.dq-face {
+  flex: none; margin: 0; display: grid; justify-items: center; gap: 8px;
+  width: min(calc((100cqw - var(--ecart)) / 2), calc((100cqh - var(--legende) - 8px) * 400 / 440));
+}
+.dq-face__vet { position: relative; width: 100%; aspect-ratio: 400 / 440; container-type: inline-size; }
+/* « Devant » / « Dos » : écrit sous chaque vêtement, on ne cherche pas de quel côté on est. */
+.dq-face__nom {
+  box-sizing: border-box; height: var(--legende); padding: 0 16px; display: inline-flex; align-items: center; border-radius: 999px;
+  background: var(--duck-voile); color: var(--duck); font: 700 var(--fs-note)/1 var(--font); letter-spacing: .04em; text-transform: uppercase;
 }
 .dq-vet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 18px 24px rgba(74, 98, 116, .16)); }
 .dq-vet .dq-tissu { transition: fill .25s; }
@@ -174,6 +179,9 @@
 .dq-zone .olda-i { --taille: 22px; }
 .dq-zone[aria-pressed="true"] { border: 2px solid var(--duck); background: var(--duck); color: #fff; box-shadow: 0 6px 16px rgba(74, 98, 116, .38); }
 .dq-zone--grand[aria-pressed="true"] { background: rgba(74, 98, 116, .9); }
+/* Un logo à créer se chiffre sur devis : la couleur d'alerte, comme le total. */
+.dq-zone[data-logo="complex"][aria-pressed="true"] { border-color: var(--warn); background: var(--warn); }
+.dq-zone--grand[data-logo="complex"][aria-pressed="true"] { background: var(--warn); }
 /* L'ÉTIQUETTE : le nom de l'emplacement et son prix. Toutes de la même largeur et de la même hauteur,
    centrées sur leur emplacement : dessous (cœur, anti-cœur, grand logo), au-dessus (manches, petit dos). */
 .dq-zone__nom {
@@ -185,16 +193,24 @@
 }
 .dq-zone__nom b { font: 700 var(--fs-note)/1.1 var(--font); color: var(--duck); }
 .dq-zone[aria-pressed="true"] .dq-zone__nom { background: var(--ink); border-color: var(--ink); color: #fff; }
+.dq-zone[aria-pressed="true"] .dq-zone__nom b { font-size: var(--fs-mini); }   /* le logo choisi (« Qualité OK ») tient sur l'étiquette */
 .dq-zone[aria-pressed="true"] .dq-zone__nom b { color: #fff; }
 .dq-zone--haut .dq-zone__nom { top: auto; bottom: calc(100% + 6px); }
 .dq-zone--grand .olda-i { position: absolute; top: 10px; right: 10px; --taille: 20px; }
 .dq-zone--grand:not([aria-pressed="true"]) .olda-i { color: var(--duck-focus); }
 .dq-zone--grand[aria-pressed="true"] .dq-zone__nom { background: #fff; border-color: #fff; color: var(--ink); }
 .dq-zone--grand[aria-pressed="true"] .dq-zone__nom b { color: var(--duck); }
-/* Un petit vêtement (écran bas) : les étiquettes se resserrent, toujours toutes pareilles. */
-@container (max-height: 360px) {
-  .dq-zone__nom { width: 72px; height: 36px; }
+/* Un petit vêtement (tablette dans le cadre du Dashboard, portrait) : les points et les étiquettes se resserrent,
+   toujours tous pareils. La largeur dont on parle est celle du vêtement lui-même. */
+@container (max-width: 310px) {
+  .dq-zone--point { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .dq-zone__nom { width: 78px; height: 36px; padding: 0 3px; }
+  /* Cœur et anti-cœur ne sont qu'à 60 px l'un de l'autre : leurs étiquettes partent chacune de son côté. */
+  .dq-zone[data-zone="anticoeur"] .dq-zone__nom { left: auto; right: 0; transform: none; }
+  .dq-zone[data-zone="coeur"] .dq-zone__nom { left: 0; transform: none; }
 }
+/* L'emplacement dont la bulle est ouverte. */
+.dq-zone.est-ouvert { box-shadow: var(--ring); }
 
 /* LA CARTE DU BAS : Devant / Dos et les couleurs, puis le prix selon la quantité. Son haut est celui
    du total (à droite), son bas celui des boutons Nouveau / Copier. */
@@ -204,8 +220,6 @@
   background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 .dq-vue-couleurs { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.dq-vue-couleurs > .dq-num[data-etape="3"] { margin-left: 4px; }
-.dq-seg--vue { flex: none; min-width: 200px; }
 .dq-couleurs { flex: 1; min-width: 0; display: flex; align-items: center; height: var(--dq-h); }
 .dq-couleurs__rang {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 4px; overflow-x: auto; overscroll-behavior-x: contain;
@@ -242,8 +256,8 @@
 .dq-palier.est-provisoire:not([aria-current="true"]) .dq-palier__prix { color: var(--warn); }
 
 /* ========================================================== LES ÉTAPES
-   Une pastille numérotée devant chaque réglage, dans l'ordre de l'écran (1 à gauche, 2-3 sous le
-   vêtement, 4-5-6 à droite, 7 sur « Copier »). À faire : le numéro, au trait ; maintenant : ardoise
+   Une pastille numérotée devant chaque réglage, dans l'ordre de l'écran (1 à gauche, 2 sur le vêtement,
+   3 dessous, 4-5 à droite, 6 sur « Copier »). À faire : le numéro, au trait ; maintenant : ardoise
    pleine, qui respire ; faite : verte, une coche. Le guide (dans la barre) dit l'étape en une phrase. */
 .dq-num {
   flex: none; box-sizing: border-box; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
@@ -333,8 +347,15 @@
 }
 .dq-pas__champ:focus { outline: none; border-color: var(--duck-focus); box-shadow: var(--ring); }
 
-/* L'état du logo : quatre tuiles, deux par ligne. */
+/* Les logos posés (colonne de droite : le récap) et l'état du logo (tuiles de la bulle). */
 .dq-etats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dq-logos { grid-column: 1 / -1; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dq-logo {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--dq-r); background: var(--surface); font: 500 var(--fs-note)/1.2 var(--font); color: var(--muted);
+}
+.dq-logo b { font-weight: 700; color: var(--ink); text-align: right; }
+.dq-logo.est-client b { color: var(--duck); }
 .dq-etat {
   height: var(--dq-h); padding: 0 12px; text-align: left; cursor: pointer; font: inherit;
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
@@ -351,13 +372,35 @@
 .dq-multi .dq-pas__btn { width: 44px; height: 44px; font-size: var(--fs-titre); }
 .dq-multi output { text-align: center; font: 700 var(--fs-texte)/1 var(--font); color: var(--ink); }
 
-/* Un bloc dont le réglage tient sur la ligne du titre (Logo : du client / OLDA ; le geste). */
+/* Un bloc dont le réglage tient sur la ligne du titre (le geste). */
 .dq-bloc__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.dq-seg--mini { flex: 0 1 200px; }
-.dq-seg--mini > button { padding: 0 12px; }
 .dq-geste { position: relative; display: block; flex: none; width: 128px; }
 .dq-geste .olda-champ { padding-right: 36px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dq-geste span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); font-weight: 600; pointer-events: none; }
+
+/* LA BULLE D'UN EMPLACEMENT : une carte de verre posée à côté de l'emplacement touché (arrondi 22 des bulles de
+   la charte). Le voile, transparent, prend le toucher « dehors » : il ferme, il ne fait rien d'autre. */
+.dq-bulle-voile { position: fixed; z-index: 38; inset: 0; background: transparent; }
+.dq-bulle-voile[hidden], .dq-bulle[hidden] { display: none; }
+.dq-bulle {
+  position: fixed; z-index: 40; box-sizing: border-box; width: min(320px, calc(100vw - 20px)); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px);
+  overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; padding: 12px 16px 16px;
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-pop); color: var(--ink);
+  animation: dq-bulle .22s var(--spring);
+}
+@keyframes dq-bulle { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.dq-bulle__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.dq-bulle__qui { min-width: 0; }
+.dq-bulle__titre { margin: 0; font: 600 var(--fs-titre)/1.2 var(--font); }
+.dq-bulle__sous { margin: 2px 0 0; font: 500 var(--fs-note)/1.3 var(--font); color: var(--muted); }
+.dq-bulle__corps { display: grid; gap: 8px; }
+.dq-bulle__corps .dq-etat { width: 100%; min-width: 0; }
+.dq-bulle__rubrique { margin: 4px 0 0; }
+.dq-bulle__grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dq-bulle__grille .dq-etat { padding: 0 10px; }
+.dq-bulle__note { margin: 0; font: 400 var(--fs-mini)/1.35 var(--font); color: var(--faint); }
+.dq-bulle__retirer { width: 100%; height: var(--dq-h); }
 
 /* LE PIED : le total, puis Nouveau / Copier pour EBP. Sa hauteur ne bouge jamais. */
 .olda-cote__pied.dq-pied { gap: var(--dq-g); padding: var(--dq-m); }
@@ -431,8 +474,6 @@
   .dq-env { display: none; }   /* « ≈ » ne tient plus dans la tuile : le prix provisoire se lit à sa couleur */
   .dq-long { display: none; }
   .dq-court { display: inline; }
-  .dq-seg--vue { min-width: 0; }
-  .dq-seg--vue > button { padding: 0 12px; }
   /* « + » seul, et le nom de la couleur sur la seule référence qu'on règle (les autres gardent le point) :
      la place va aux totaux des références. */
   .dq-ref-plus { width: var(--dq-h); padding: 0; }
@@ -501,7 +542,7 @@
   .dq-palier { height: var(--dq-h); }
   .dq-reglages { display: grid; grid-template-columns: 1fr 1fr; align-items: start; column-gap: var(--dq-m); overflow: visible; }
   .dq-bloc--logo { grid-column: 1 / -1; }
-  .dq-bloc--logo .dq-etats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dq-bloc--logo .dq-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .olda-cote__pied.dq-pied { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; column-gap: var(--dq-m); }
   /* Une demi-largeur : le libellé au-dessus du prix, pas écrasé à côté. */
   .dq-pied .dq-total { height: auto; min-height: var(--dq-total-h); grid-template-columns: minmax(0, 1fr); grid-template-areas: 'lib' 'montant' 'sous'; }

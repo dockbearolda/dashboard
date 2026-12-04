@@ -5,8 +5,10 @@
 // relais /olda-bat/ du Dashboard (même adresse que la page : le cookie Cloudflare Access suit).
 // Le calcul est celui du BAT (moteur.js) : le prix dit au comptoir est celui du BAT.
 //
-// Trois gestes : choisir le vêtement (gauche), toucher l'endroit du logo (centre), régler la
-// quantité (droite). Le prix, lui, est toujours là, en bas à droite.
+// Trois gestes : choisir le vêtement (gauche), toucher l'endroit du logo (centre : le devant et le dos
+// sont là tous les deux), régler la quantité (droite). Le prix, lui, est toujours là, en bas à droite.
+// Toucher un emplacement ouvre une bulle : le logo de CET emplacement (OLDA, ou du client : déjà chez nous,
+// bonne qualité, à retoucher, à créer). Chaque emplacement a le sien.
 // Un client en demande souvent plusieurs : chaque référence (vêtement, couleur, emplacements, quantité)
 // a sa pastille au-dessus du vêtement, avec son total ; le logo, le délai et le geste valent pour tout le devis.
 
@@ -24,16 +26,17 @@ const ECHELLE = [1, 2, 5, 10, 20, 30, 50];
 const E = {
   produits: [], T: lireTarifs(), tgca: 4,
   connecte: null, misAJour: 0,          // null = pas encore su ; true = à jour ; false = hors ligne (derniers tarifs)
-  rayon: 'HOMME', vue: 'front',
+  rayon: 'HOMME',
   lignes: [], active: 0,                // les références du devis ; `active` = celle qu'on règle
-  olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0,
-  faits: new Set(), copie: null,        // les étapes 5 et 6 faites (pour tout le devis) ; ce qui a été copié pour EBP
+  nbLogos: 1, delai: 'std', geste: 0,
+  faits: new Set(), copie: null,        // l'étape 5 faite (pour tout le devis) ; ce qui a été copié pour EBP
 };
-const ARRIERE = () => ({ vue: 'front', active: 0, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0, faits: new Set(), copie: null });
+const ARRIERE = () => ({ active: 0, nbLogos: 1, delai: 'std', geste: 0, faits: new Set(), copie: null });
 const MAX_LIGNES = 12;
 let numLigne = 0;
 // Une référence neuve : aucun emplacement d'avance (c'est l'étape 2), ses étapes 1 à 4 restent à faire.
-const nouvelleLigne = (o = {}) => ({ id: 'r' + (++numLigne), pid: null, couleur: null, zones: new Set(), n: 1, faits: new Set(), ...o });
+// `zones` : emplacement → logo qui y va ('olda' ou l'état du fichier du client : existing, ready, simple, complex).
+const nouvelleLigne = (o = {}) => ({ id: 'r' + (++numLigne), pid: null, couleur: null, zones: new Map(), n: 1, faits: new Set(), ...o });
 const L = () => E.lignes[E.active];
 
 const RAYONS = [['HOMME', 'Homme'], ['FEMME', 'Femme'], ['ENFANT', 'Enfant'], ['BEBE', 'Bébé']];
@@ -46,9 +49,15 @@ const produit = () => produitDe(L());
 const forme = (p) => (p?.sleeveType === 'long' ? 'sweat' : p?.sleeveType === 'sleeveless' ? 'debardeur' : 'tee');
 const couleurDe = (l) => { const p = produitDe(l); return p?.colors?.find((c) => c.slug === l.couleur) || p?.colors?.[0] || null; };
 const couleur = () => couleurDe(L());
-// Les logos posés dans tout le devis : la préparation se compte une fois par logo différent, au plus un par emplacement.
-const posees = () => E.lignes.reduce((s, l) => s + (produitDe(l) ? l.zones.size : 0), 0);
-const borneLogos = () => { E.nbLogos = Math.max(1, Math.min(E.nbLogos, posees())); };
+// Les logos du CLIENT posés dans tout le devis (ceux d'OLDA n'ont rien à préparer) : la préparation se compte
+// une fois par logo différent : au moins un par état de fichier, au plus un par emplacement.
+function logosClient() {
+  const etats = new Set();
+  let n = 0;
+  for (const l of E.lignes) if (produitDe(l)) for (const t of l.zones.values()) if (t !== 'olda') { etats.add(t); n++; }
+  return { n, etats: etats.size };
+}
+const borneLogos = () => { const { n, etats } = logosClient(); E.nbLogos = n ? Math.max(etats, Math.min(E.nbLogos, n)) : 1; };
 
 // ------------------------------------------------------------------ l'API
 async function lire(chemin) {
@@ -138,27 +147,26 @@ function precharger() {
 }
 
 // ------------------------------------------------------------------ les étapes
-// Sept étapes numérotées, dans l'ordre de l'écran : un débutant suit les numéros, sans rien oublier.
-// 1 à 4 se font pour chaque référence ; 5 et 6 pour tout le devis ; 7, c'est copier.
+// Six étapes numérotées, dans l'ordre de l'écran : un débutant suit les numéros, sans rien oublier.
+// 1 à 4 se font pour chaque référence ; 5 pour tout le devis ; 6, c'est copier.
 // Une étape est faite quand on l'a touchée (même pour garder le choix proposé) ; une pastille faite passe au vert.
-// Sans aucun logo posé (vêtement vierge, choisi à l'étape 2), l'étape 6 n'a rien à demander : elle est faite.
+// L'étape 2 couvre l'emplacement ET son logo : la bulle de l'emplacement pose les deux d'un geste.
 const ETAPES = {
   1: 'Choisissez le vêtement à gauche (« + » pour en mettre plusieurs).',
-  2: 'Touchez l’endroit du logo sur le vêtement (encore une fois pour l’enlever).',
+  2: 'Touchez l’endroit du logo, devant ou dos : une bulle propose le logo (OLDA ou du client).',
   3: 'Choisissez la couleur, sous le vêtement.',
   4: 'Indiquez la quantité, à droite.',
   5: 'Choisissez le délai.',
-  6: 'Logo : du client ou OLDA, puis son état.',
-  7: 'Tout est prêt : copiez pour EBP (ou « + » pour un autre vêtement).',
+  6: 'Tout est prêt : copiez pour EBP (ou « + » pour un autre vêtement).',
 };
 const texteEtape = (n) => (n === 1 && enTiroir.matches ? 'Choisissez le vêtement : touchez la référence en haut.' : ETAPES[n]);
-const etapeFaite = (n, l = L()) => (n <= 4 ? l.faits.has(n) : n === 6 ? E.faits.has(6) || (posees() === 0 && E.lignes.every((x) => x.faits.has(2))) : n === 7 ? E.copie === JSON.stringify(contenu()) : E.faits.has(n));
+const etapeFaite = (n, l = L()) => (n <= 4 ? l.faits.has(n) : n === 6 ? E.copie === JSON.stringify(contenu()) : E.faits.has(n));
 // La prochaine étape : d'abord la référence qu'on règle, puis les autres, puis le devis. null = tout est fait et copié.
 function etapeCourante() {
   for (const n of [1, 2, 3, 4]) if (!etapeFaite(n)) return { n, ligne: null };
   const i = E.lignes.findIndex((l) => [1, 2, 3, 4].some((n) => !etapeFaite(n, l)));
   if (i >= 0) return { n: [1, 2, 3, 4].find((n) => !etapeFaite(n, E.lignes[i])), ligne: i };
-  for (const n of [5, 6, 7]) if (!etapeFaite(n)) return { n, ligne: null };
+  for (const n of [5, 6]) if (!etapeFaite(n)) return { n, ligne: null };
   return null;
 }
 function dessinerEtapes() {
@@ -172,16 +180,16 @@ function dessinerEtapes() {
   const g = $('#dq-guide');
   if (!c) { g.innerHTML = '<i class="dq-num est-fait">✓</i><span>Copié. Collez dans EBP, puis « Nouveau » pour le client suivant.</span>'; return; }
   const ref = c.ligne != null ? `Référence ${c.ligne + 1} · ` : '';
-  g.innerHTML = `<i class="dq-num est-courant">${c.n}</i><span><b>${ref}Étape ${c.n} sur 7.</b> ${esc(texteEtape(c.n))}</span>`;
+  g.innerHTML = `<i class="dq-num est-courant">${c.n}</i><span><b>${ref}Étape ${c.n} sur 6.</b> ${esc(texteEtape(c.n))}</span>`;
 }
 
 // ------------------------------------------------------------------ le calcul
 const entree = () => ({
   lignes: E.lignes.map((l) => {
     const p = produitDe(l);
-    return { id: l.id, produit: p, couleur: couleurDe(l)?.label || '', n: l.n, zones: [...l.zones], tt: ttDe(p?.refSupplier) };
+    return { id: l.id, produit: p, couleur: couleurDe(l)?.label || '', n: l.n, zones: [...l.zones.keys()], logos: Object.fromEntries(l.zones), tt: ttDe(p?.refSupplier) };
   }),
-  olda: E.olda, nbLogos: E.nbLogos, etat: E.etat, delai: E.delai, geste: E.geste, tarifs: E.T, tgca: E.tgca,
+  nbLogos: E.nbLogos, delai: E.delai, geste: E.geste, tarifs: E.T, tgca: E.tgca,
 });
 let R = null;
 
@@ -229,48 +237,142 @@ const silhouette = (f) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SILHOUE
 
 const sombre = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 90; };
 
-function dessinerScene() {
-  const p = produit();
-  const hote = $('#dq-scene');
-  if (!p) { hote.innerHTML = ''; return; }
-  const f = FORMES[forme(p)];
-  const dos = E.vue === 'back';
-  const zones = f.zones[E.vue] || {};
-  const c = couleur();
-  const hex = c?.hex || '#d6dde3';
-  const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
-  hote.classList.toggle('dq-scene--sombre', sombre(hex));
-  const boutons = Object.entries(zones).sort(([, a], [, b]) => b.length - a.length).map(([id, g]) => {
+// Le devant et le dos sont toujours là, côte à côte : pas d'onglet à changer pour poser un logo derrière.
+const FACES = [['front', 'Devant'], ['back', 'Dos']];
+function dessinerFace(f, p, hex, trait, vue, nomFace) {
+  const dos = vue === 'back';
+  const boutons = Object.entries(f.zones[vue] || {}).sort(([, a], [, b]) => b.length - a.length).map(([id, g]) => {
     const grand = g.length === 4;
     const pos = grand ? `left:${(g[0] / 4).toFixed(2)}%;top:${(g[1] / 4.4).toFixed(2)}%;width:${(g[2] / 4).toFixed(2)}%;height:${(g[3] / 4.4).toFixed(2)}%` : `left:${(g[0] / 4).toFixed(2)}%;top:${(g[1] / 4.4).toFixed(2)}%`;
     // Sur le vêtement, une manche se dit « Manche » (même prix des deux côtés) ; son étiquette passe au-dessus.
     const manche = ZONES[id].face === 'sideLeft' || ZONES[id].face === 'sideRight';
-    return `<button type="button" class="dq-zone ${grand ? 'dq-zone--grand' : 'dq-zone--point'}${manche || id === 'nuque' ? ' dq-zone--haut' : ''}" data-zone="${id}" aria-pressed="false" style="${pos}" aria-label="${esc(ZONES[id].nom)}"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-zone__nom">${esc(manche ? 'Manche' : ZONES[id].nom)}<b data-prix></b></span></button>`;
+    return `<button type="button" class="dq-zone ${grand ? 'dq-zone--grand' : 'dq-zone--point'}${manche || id === 'nuque' ? ' dq-zone--haut' : ''}" data-zone="${id}" aria-pressed="false" aria-haspopup="dialog" style="${pos}" aria-label="${esc(ZONES[id].nom)}"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-zone__nom">${esc(manche ? 'Manche' : ZONES[id].nom)}<b data-prix></b></span></button>`;
   }).join('');
-  hote.innerHTML = `
-    <svg class="dq-vet" viewBox="0 0 400 440" role="img" aria-label="${esc(p.type || 'Vêtement')} vu ${dos ? 'de dos' : 'de face'}">
-      <path class="dq-tissu" d="${f.corps(dos)}" fill="${esc(hex)}"/>
-      <path d="${f.corps(dos)}" fill="url(#dq-ombre)"/>
-      <path class="dq-trait" d="${f.corps(dos)}" style="stroke:${trait}"/>
-      ${f.col(dos) ? `<path class="dq-pli" d="${f.col(dos)}" style="stroke:${trait}"/>` : ''}
-      ${f.plis.map((d) => `<path class="dq-pli" d="${d}" style="stroke:${trait}"/>`).join('')}
-      <defs><linearGradient id="dq-ombre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>
-    </svg>${boutons}`;
+  return `<figure class="dq-face dq-face--${vue}">
+    <div class="dq-face__vet">
+      <svg class="dq-vet" viewBox="0 0 400 440" role="img" aria-label="${esc(p.type || 'Vêtement')} vu ${dos ? 'de dos' : 'de face'}">
+        <path class="dq-tissu" d="${f.corps(dos)}" fill="${esc(hex)}"/>
+        <path d="${f.corps(dos)}" fill="url(#dq-ombre-${vue})"/>
+        <path class="dq-trait" d="${f.corps(dos)}" style="stroke:${trait}"/>
+        ${f.col(dos) ? `<path class="dq-pli" d="${f.col(dos)}" style="stroke:${trait}"/>` : ''}
+        ${f.plis.map((d) => `<path class="dq-pli" d="${d}" style="stroke:${trait}"/>`).join('')}
+        <defs><linearGradient id="dq-ombre-${vue}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>
+      </svg>${boutons}
+    </div>
+    <figcaption class="dq-face__nom">${nomFace}</figcaption>
+  </figure>`;
+}
+function dessinerScene() {
+  const p = produit();
+  const hote = $('#dq-scene');
+  fermerBulle({ rendreFocus: false });
+  if (!p) { hote.innerHTML = ''; return; }
+  const f = FORMES[forme(p)];
+  const hex = couleur()?.hex || '#d6dde3';
+  const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
+  hote.classList.toggle('dq-scene--sombre', sombre(hex));
+  hote.innerHTML = FACES.map(([vue, nom]) => dessinerFace(f, p, hex, trait, vue, nom)).join('');
   majZones();
 }
-// L'état et le prix de chaque emplacement : sans refaire le dessin.
+// L'état et le prix de chaque emplacement : sans refaire le dessin. Posé : le logo qu'on y a mis ; vide : son prix.
 function majZones() {
   const p = produit();
   for (const b of document.querySelectorAll('.dq-zone')) {
     const id = b.dataset.zone;
-    const on = L().zones.has(id);
-    b.setAttribute('aria-pressed', String(on));
-    b.querySelector('.olda-i').className = 'olda-i ' + (on ? 'olda-i--valider' : 'olda-i--plus');
-    const prix = p ? prixZone(id, p, E.T, E.olda) : null;
-    const el = b.querySelector('[data-prix]');
-    el.textContent = prix == null ? 'devis' : euros(prix);
-    b.classList.toggle('dq-zone--efface', !on && (id === 'coeur' || id === 'anticoeur') && L().zones.has('grandAvant'));
+    const type = L().zones.get(id) || null;
+    b.setAttribute('aria-pressed', String(!!type));
+    b.dataset.logo = type || '';
+    b.querySelector('.olda-i').className = 'olda-i ' + (type ? 'olda-i--valider' : 'olda-i--plus');
+    const prix = p ? prixZone(id, p, E.T, type === 'olda') : null;
+    b.querySelector('[data-prix]').textContent = type ? LOGOS[type].court : prix == null ? 'devis' : euros(prix);
+    b.setAttribute('aria-label', `${ZONES[id].nom}${type ? ` : ${LOGOS[type].nom}` : ' : choisir le logo'}`);
+    b.classList.toggle('dq-zone--efface', !type && (id === 'coeur' || id === 'anticoeur') && L().zones.get('grandAvant') != null);
   }
+}
+
+// ------------------------------------------------------------------ la bulle d'un emplacement
+// Toucher un emplacement ouvre une bulle à côté : le logo de CET emplacement, et rien d'autre.
+// OLDA (la collection, rien à préparer), ou un logo du client : déjà chez nous, de bonne qualité,
+// à retoucher, à créer (sur devis). Le choix se fait d'un toucher ; « Retirer » enlève le logo.
+const LOGOS = {
+  olda:     { nom: 'Logo OLDA',      court: 'OLDA',       aide: 'De la collection · rien à préparer' },
+  existing: { nom: 'Déjà chez nous', court: 'Chez nous',  aide: () => euros(E.T.existing) },
+  ready:    { nom: 'Bonne qualité',  court: 'Qualité OK', aide: () => euros(E.T.ready) },
+  simple:   { nom: 'À retoucher',    court: 'Retouche',   aide: () => euros(E.T.simple) },
+  complex:  { nom: 'À créer',        court: 'À créer',    aide: 'Sur devis' },
+};
+const CLIENT = ['existing', 'ready', 'simple', 'complex'];
+const aideLogo = (k) => (typeof LOGOS[k].aide === 'function' ? LOGOS[k].aide() : LOGOS[k].aide);
+const bulle = { zone: null, bouton: null };
+
+function ouvrirBulle(id, bouton) {
+  const p = produit();
+  if (!p || !ZONES[id]) return;
+  L().faits.add(2);
+  bulle.zone = id; bulle.bouton = bouton;
+  const type = L().zones.get(id) || null;
+  const prix = prixZone(id, p, E.T, false);
+  const olda = prixZone(id, p, E.T, true);
+  const plus = prix != null && olda != null && olda > prix ? ` · + ${euros(olda - prix)} en OLDA` : '';
+  const tuile = (k, sous) => `<button type="button" class="dq-etat" role="radio" data-logo="${k}" aria-checked="${type === k}"><b>${esc(LOGOS[k].nom)}</b><span>${esc(sous)}</span></button>`;
+  const el = $('#dq-bulle');
+  el.innerHTML = `
+    <div class="dq-bulle__tete">
+      <div class="dq-bulle__qui"><p class="dq-bulle__titre" id="dq-bulle-titre">${esc(ZONES[id].nom)}</p><p class="dq-bulle__sous">${prix == null ? 'Emplacement sur devis' : `${ZONES[id].petit ? 'Petit logo' : 'Grand logo'} · ${esc(euros(prix))}`}${esc(plus)}</p></div>
+      <button type="button" class="olda-rond" data-fermer aria-label="Fermer" title="Fermer"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button>
+    </div>
+    <div class="dq-bulle__corps" role="radiogroup" aria-labelledby="dq-bulle-titre">
+      ${tuile('olda', aideLogo('olda'))}
+      <p class="olda-intertitre dq-bulle__rubrique">Logo du client</p>
+      <div class="dq-bulle__grille">${CLIENT.map((k) => tuile(k, aideLogo(k))).join('')}</div>
+    </div>
+    <p class="dq-bulle__note">La préparation du logo est comptée une fois par logo, pas par emplacement.</p>
+    ${type ? '<button type="button" class="olda-btn olda-btn--secondaire dq-bulle__retirer" data-retirer>Retirer le logo</button>' : ''}`;
+  el.hidden = false; $('#dq-bulle-voile').hidden = false;
+  bouton.classList.add('est-ouvert');
+  placerBulle();
+  (el.querySelector('[aria-checked="true"]') || el.querySelector('[data-logo]')).focus({ preventScroll: true });
+}
+// À côté de l'emplacement, du côté où il y a de la place ; jamais hors de l'écran.
+function placerBulle() {
+  const el = $('#dq-bulle'), b = bulle.bouton;
+  if (el.hidden || !b?.isConnected) return;
+  const m = 10, g = 14, vw = innerWidth, vh = innerHeight;
+  const a = b.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const droite = a.left + a.width / 2 < vw / 2;
+  let x = droite ? a.right + g : a.left - g - w;
+  if (x < m || x + w > vw - m) x = Math.max(m, Math.min(vw - w - m, droite ? a.left - w - g : a.right + g));
+  if (x < m || x + w > vw - m) x = Math.max(m, Math.min(vw - w - m, a.left + a.width / 2 - w / 2));
+  const y = Math.max(m, Math.min(vh - h - m, a.top + a.height / 2 - h / 2));
+  el.style.left = Math.round(x) + 'px';
+  el.style.top = Math.round(y) + 'px';
+}
+function fermerBulle({ rendreFocus = true } = {}) {
+  const el = $('#dq-bulle');
+  if (!el || el.hidden) return;
+  el.hidden = true; $('#dq-bulle-voile').hidden = true;
+  bulle.bouton?.classList.remove('est-ouvert');
+  if (rendreFocus && bulle.bouton?.isConnected) bulle.bouton.focus({ preventScroll: true });
+  bulle.zone = null; bulle.bouton = null;
+}
+function poserLogo(id, type) {
+  const z = L().zones;
+  if (!z.has(id)) {
+    // Le grand logo couvre le devant : il remplace les petits, et inversement.
+    if (id === 'grandAvant') { z.delete('coeur'); z.delete('anticoeur'); }
+    if (id === 'coeur' || id === 'anticoeur') z.delete('grandAvant');
+  }
+  z.set(id, type);
+  L().faits.add(2);
+  borneLogos();
+  planifier();
+}
+function retirerLogo(id) {
+  L().zones.delete(id);
+  L().faits.add(2);
+  borneLogos();
+  planifier();
 }
 
 function dessinerCouleurs() {
@@ -345,16 +447,19 @@ document.addEventListener('error', (e) => {
 function dessinerDelais() {
   $('#dq-delais').innerHTML = Object.entries(DELAIS(E.T)).map(([k, [nom, aide]]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${E.delai === k}">${nom}<small>${esc(aide)}</small></button>`).join('');
 }
+// Colonne de droite : ce qu'on a posé sur la référence qu'on règle (le choix se fait sur le vêtement, dans la bulle
+// de l'emplacement) ; et, s'il y a plusieurs logos du client, combien sont différents.
+const ORDRE_ZONES = ['front', 'sideLeft', 'sideRight', 'back'];
 function dessinerEtats() {
   const hote = $('#dq-etats');
-  for (const b of $('#dq-origine').children) b.setAttribute('aria-checked', String((b.dataset.olda === '1') === E.olda));
-  if (E.olda) { hote.innerHTML = '<p class="dq-note">Logo de la collection OLDA : rien à préparer.</p>'; return; }
-  const nb = posees();
-  if (!nb) { hote.innerHTML = '<p class="dq-note">Touchez un emplacement sur le vêtement pour poser un logo.</p>'; return; }
-  const t = E.T;
-  const prix = { existing: t.existing, ready: t.ready, simple: t.simple, complex: null };
-  hote.innerHTML = Object.entries(ETATS).map(([k, nom]) => `<button type="button" class="dq-etat" role="radio" data-etat="${k}" aria-checked="${E.etat === k}"><b>${nom}</b><span>${prix[k] == null ? 'sur devis' : euros(prix[k])}</span></button>`).join('')
-    + (nb > 1 ? `<div class="dq-multi"><span>Logos différents</span><div class="dq-pas"><button type="button" class="dq-pas__btn" data-logos="-1" aria-label="Un logo de moins"${E.nbLogos <= 1 ? ' disabled' : ''}>−</button><output aria-live="polite">${E.nbLogos}</output><button type="button" class="dq-pas__btn" data-logos="1" aria-label="Un logo de plus"${E.nbLogos >= nb ? ' disabled' : ''}>+</button></div></div>` : '');
+  const l = L();
+  const posees = [...l.zones].sort(([a], [b]) => ORDRE_ZONES.indexOf(ZONES[a].face) - ORDRE_ZONES.indexOf(ZONES[b].face));
+  const { n, etats } = logosClient();
+  let h = '';
+  if (!posees.length) h = `<p class="dq-note">${E.lignes.some((x) => x.zones.size) ? 'Aucun logo sur cette référence.' : 'Touchez un emplacement sur le vêtement : une bulle propose le logo.'}</p>`;
+  else h = `<ul class="dq-logos">${posees.map(([id, t]) => `<li class="dq-logo${t === 'olda' ? '' : ' est-client'}"><span>${esc(ZONES[id].nom)}</span><b>${esc(LOGOS[t].nom)}</b></li>`).join('')}</ul>`;
+  if (n > etats) h += `<div class="dq-multi"><span>Logos différents</span><div class="dq-pas"><button type="button" class="dq-pas__btn" data-logos="-1" aria-label="Un logo de moins"${E.nbLogos <= etats ? ' disabled' : ''}>−</button><output aria-live="polite">${E.nbLogos}</output><button type="button" class="dq-pas__btn" data-logos="1" aria-label="Un logo de plus"${E.nbLogos >= n ? ' disabled' : ''}>+</button></div></div>`;
+  hote.innerHTML = h;
 }
 
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -402,15 +507,6 @@ function dessinerPrix() {
   $('#dq-echelle-titre').textContent = plusieurs && art ? `${art.titre} · prix la pièce, selon la quantité` : 'Prix la pièce, selon la quantité';
   $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier${l.provisoire ? ' est-provisoire' : ''}" data-n="${l.n}" aria-current="${l.n === L().n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '<span class="dq-env">≈ </span>' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
 
-  // Les badges Devant / Dos
-  const sur = { front: 0, back: 0 };
-  for (const z of L().zones) sur[ZONES[z].face === 'back' ? 'back' : 'front']++;
-  for (const b of document.querySelectorAll('[data-vue]')) {
-    const i = b.querySelector('.dq-badge');
-    const n = sur[b.dataset.vue];
-    i.hidden = !n; i.textContent = n;
-    b.setAttribute('aria-selected', String(b.dataset.vue === E.vue));
-  }
   const exact = document.activeElement?.id === 'dq-qte';
   if (!exact) $('#dq-qte').value = L().n;
   $('[data-qte="-1"]').disabled = L().n <= 1;
@@ -473,24 +569,30 @@ const CLE_SEANCE = 'olda-devis-seance-v2';
 // Ce qui fait le devis (sans les étapes) : sert aussi à savoir si ce qui a été copié est toujours à jour.
 const contenu = () => ({
   lignes: E.lignes.map((l) => ({ pid: l.pid, couleur: l.couleur, zones: [...l.zones], n: l.n })),
-  olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste,
+  nbLogos: E.nbLogos, delai: E.delai, geste: E.geste,
 });
 function garder() {
   try {
     const c = contenu();
     c.lignes.forEach((x, i) => { x.faits = [...E.lignes[i].faits]; });
-    sessionStorage.setItem(CLE_SEANCE, JSON.stringify({ ...c, active: E.active, vue: E.vue, rayon: E.rayon, faits: [...E.faits], copie: E.copie }));
+    sessionStorage.setItem(CLE_SEANCE, JSON.stringify({ ...c, active: E.active, rayon: E.rayon, faits: [...E.faits], copie: E.copie }));
   } catch { /* ignoré */ }
+}
+// Les emplacements d'une séance : [emplacement, logo] ; l'ancienne forme (un emplacement seul, avec un logo
+// pour tout le devis) est reprise telle quelle.
+function lireZones(zs, s) {
+  const dEfaut = s.olda ? 'olda' : ETATS[s.etat] ? s.etat : 'ready';
+  return new Map((zs || []).map((z) => (Array.isArray(z) ? z : [z, dEfaut])).filter(([id, t]) => ZONES[id] && (t === 'olda' || ETATS[t])));
 }
 function restaurer() {
   try {
     const s = JSON.parse(sessionStorage.getItem(CLE_SEANCE) || 'null');
     const lignes = (s?.lignes || []).filter((l) => E.produits.some((p) => p.id === l.pid))
-      .map((l) => nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set((l.zones || []).filter((z) => ZONES[z])), n: Math.max(1, Math.min(999, +l.n || 1)), faits: new Set(l.faits || []) }));
+      .map((l) => nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: lireZones(l.zones, s), n: Math.max(1, Math.min(999, +l.n || 1)), faits: new Set(l.faits || []) }));
     if (!lignes.length) return false;
     Object.assign(E, {
       lignes, active: Math.max(0, Math.min(lignes.length - 1, +s.active || 0)),
-      vue: s.vue === 'back' ? 'back' : 'front', rayon: s.rayon || E.rayon, olda: !!s.olda, etat: ETATS[s.etat] ? s.etat : 'ready',
+      rayon: s.rayon || E.rayon,
       nbLogos: Math.max(1, +s.nbLogos || 1), delai: ['std', 'express', 'today'].includes(s.delai) ? s.delai : 'std', geste: Math.max(0, +s.geste || 0),
       faits: new Set(s.faits || []), copie: typeof s.copie === 'string' ? s.copie : null,
     });
@@ -516,23 +618,10 @@ function choisirProduit(id) {
   if (!p.colors?.some((c) => c.slug === l.couleur)) l.couleur = p.colors?.[0]?.slug || null;
   // Les emplacements qui n'existent pas sur ce vêtement (une manche sur un débardeur) s'effacent.
   const dispo = new Set(Object.values(FORMES[forme(p)].zones).flatMap((z) => Object.keys(z)));
-  for (const z of [...l.zones]) if (!dispo.has(z)) l.zones.delete(z);
+  for (const z of [...l.zones.keys()]) if (!dispo.has(z)) l.zones.delete(z);
   borneLogos();
   demanderTT(p.refSupplier, { devant: true });
   redessinerReference();
-}
-function basculerZone(id) {
-  L().faits.add(2);
-  const z = L().zones;
-  if (z.has(id)) z.delete(id);
-  else {
-    z.add(id);
-    // Le grand logo couvre le devant : il remplace les petits, et inversement.
-    if (id === 'grandAvant') { z.delete('coeur'); z.delete('anticoeur'); }
-    if (id === 'coeur' || id === 'anticoeur') z.delete('grandAvant');
-  }
-  borneLogos();
-  planifier();
 }
 const poserQte = (n) => { L().n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); L().faits.add(4); planifier(); };
 
@@ -546,7 +635,7 @@ function activer(i) {
 function ajouter() {
   if (E.lignes.length >= MAX_LIGNES) return;
   const l = L();
-  const neuve = nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set(l.zones), n: l.n, neuf: true });
+  const neuve = nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Map(l.zones), n: l.n, neuf: true });
   const avant = E.active;
   E.lignes.splice(E.active + 1, 0, neuve);
   activer(E.active + 1);
@@ -575,7 +664,7 @@ function ajouterProduit(id) {
   if (E.lignes.length === 1 && !L().faits.has(1)) { L().faits.add(1); choisirProduit(id); return; }
   if (E.lignes.length >= MAX_LIGNES) { window.oldaMessages?.toast(`${MAX_LIGNES} références au plus dans un devis.`, { erreur: true }); return; }
   const l = L();
-  const neuve = nouvelleLigne({ pid: id, couleur: p.colors?.[0]?.slug || null, zones: new Set(l.zones), n: l.n, neuf: true, faits: new Set([1]) });
+  const neuve = nouvelleLigne({ pid: id, couleur: p.colors?.[0]?.slug || null, zones: new Map(l.zones), n: l.n, neuf: true, faits: new Set([1]) });
   const avant = E.active;
   E.lignes.push(neuve);
   E.active = E.lignes.length - 1;
@@ -598,6 +687,7 @@ function retirer(i) {
 }
 
 function nouveau() {
+  fermerBulle({ rendreFocus: false });
   Object.assign(E, ARRIERE());
   const d = E.produits.find((p) => p.refSupplier === 'NS300') || E.produits.find((p) => rayonDe(p) === 'HOMME' && p.type === 'T-shirt') || E.produits[0];
   E.lignes = [nouvelleLigne(d ? { pid: d.id, couleur: d.colors?.[0]?.slug || null } : {})];
@@ -612,7 +702,7 @@ async function copier({ quandMeme = false } = {}) {
   if (!R || R.vide || R.horsGrille) { window.oldaMessages?.toast('Rien à copier : le prix n’est pas encore calculé.', { erreur: true }); return; }
   // Une étape oubliée : on le dit, et on laisse copier quand même (la vendeuse sait ce qu'elle fait).
   const reste = etapeCourante();
-  if (!quandMeme && reste && reste.n < 7) {
+  if (!quandMeme && reste && reste.n < 6) {
     window.oldaMessages?.toast(`Étape ${reste.n} pas encore faite${reste.ligne != null ? ` (référence ${reste.ligne + 1})` : ''} : ${texteEtape(reste.n).replace(/^./, (x) => x.toLowerCase())}`,
       { action: { label: 'Copier quand même', onClick: () => copier({ quandMeme: true }) } });
     return;
@@ -687,7 +777,7 @@ function brancher() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('dq-tiroir')) tiroir(false); });
   enTiroir.addEventListener('change', () => tiroir(false));
   // La tablette tourne : la référence qu'on règle revient au milieu de sa rangée.
-  addEventListener('resize', () => { activeVue = -1; planifier(); });
+  addEventListener('resize', () => { activeVue = -1; planifier(); placerBulle(); });
   $('#dq-liste').addEventListener('click', (e) => {
     const a = e.target.closest('[data-ajout]');
     if (a) { ajouterProduit(a.dataset.ajout); tiroir(false); return; }
@@ -701,13 +791,17 @@ function brancher() {
     dessinerListe();
     $('#dq-liste').scrollTop = 0;
   });
-  $('#dq-scene').addEventListener('click', (e) => { const b = e.target.closest('[data-zone]'); if (b) basculerZone(b.dataset.zone); });
-  document.querySelector('.dq-seg--vue').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-vue]');
-    if (!b || b.dataset.vue === E.vue) return;
-    E.vue = b.dataset.vue;
-    dessinerScene(); planifier();
+  $('#dq-scene').addEventListener('click', (e) => { const b = e.target.closest('[data-zone]'); if (b) ouvrirBulle(b.dataset.zone, b); });
+  // La bulle : un toucher sur un logo le pose et la referme ; « Retirer » l'enlève ; le voile, « × » et Échap la ferment.
+  $('#dq-bulle').addEventListener('click', (e) => {
+    const id = bulle.zone;
+    if (e.target.closest('[data-fermer]')) { fermerBulle(); return; }
+    if (e.target.closest('[data-retirer]')) { fermerBulle(); retirerLogo(id); return; }
+    const t = e.target.closest('[data-logo]');
+    if (t) { fermerBulle(); poserLogo(id, t.dataset.logo); }
   });
+  $('#dq-bulle-voile').addEventListener('click', () => fermerBulle());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#dq-bulle').hidden) { e.stopPropagation(); fermerBulle(); } }, true);
   $('#dq-couleurs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-couleur]');
     if (!b) return;
@@ -715,7 +809,7 @@ function brancher() {
     L().faits.add(3);
     for (const x of document.querySelectorAll('.dq-pastille')) x.setAttribute('aria-pressed', String(x === b));
     const hex = couleur()?.hex || '#d6dde3';
-    $('.dq-tissu')?.setAttribute('fill', hex);
+    for (const x of document.querySelectorAll('.dq-tissu')) x.setAttribute('fill', hex);
     const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
     for (const x of document.querySelectorAll('.dq-trait, .dq-pli')) x.style.stroke = trait;
     $('#dq-scene').classList.toggle('dq-scene--sombre', sombre(hex));
@@ -727,14 +821,10 @@ function brancher() {
   $('#dq-reglages').addEventListener('click', (e) => {
     const q = e.target.closest('[data-qte]');
     if (q) { poserQte(L().n + +q.dataset.qte); return; }
-    const o = e.target.closest('[data-olda]');
-    if (o) { E.olda = o.dataset.olda === '1'; E.faits.add(6); planifier(); return; }
     const d = e.target.closest('[data-d]');
     if (d) { E.delai = d.dataset.d; E.faits.add(5); for (const x of $('#dq-delais').children) x.setAttribute('aria-checked', String(x === d)); planifier(); return; }
-    const s = e.target.closest('[data-etat]');
-    if (s) { E.etat = s.dataset.etat; E.faits.add(6); planifier(); return; }
     const l = e.target.closest('[data-logos]');
-    if (l) { E.faits.add(6); E.nbLogos = Math.max(1, Math.min(posees(), E.nbLogos + +l.dataset.logos)); planifier(); }
+    if (l) { E.nbLogos += +l.dataset.logos; borneLogos(); planifier(); }
   });
   const qte = $('#dq-qte');
   qte.addEventListener('focus', () => qte.select());
