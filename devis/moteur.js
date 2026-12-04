@@ -157,6 +157,9 @@ function prixSerie(textile, marques, n, t) {
   return { unit, base, ...palier(n, t) };
 }
 
+// Le logo d'un emplacement : ce que la référence en dit, sinon l'ancienne forme (olda / etat pour tous).
+const typeLogo = (dit, olda, etat) => (dit === 'olda' || ETATS[dit] ? dit : olda ? 'olda' : ETATS[etat] ? etat : 'ready');
+
 // `entree` : {
 //   lignes  : les références du devis, chacune {
 //     id, produit : { refSupplier, category, type, name, sleeveType } — une fiche du catalogue de BAT Studio
@@ -164,9 +167,12 @@ function prixSerie(textile, marques, n, t) {
 //     tt : ce que TopTex a répondu pour cette référence
 //   }
 //   (une seule référence : `produit`, `n`, `zones`, `tt` directement dans `entree`)
-//   olda    : true = logo de la collection OLDA (rien à préparer), sinon un logo du client
-//   nbLogos : combien de logos différents dans tout le devis (la préparation est facturée une fois par logo)
-//   etat    : 'existing' | 'ready' | 'simple' | 'complex' — l'état du fichier du client
+//   Chaque référence dit, PAR EMPLACEMENT, quel logo y va (`logos`, 04/12/2026) :
+//     logos : { coeur: 'olda', grandDos: 'ready', … } — 'olda' = logo de la collection (rien à préparer) ;
+//             sinon un logo du client, dans l'état de son fichier : 'existing' | 'ready' | 'simple' | 'complex'
+//   nbLogos : combien de logos différents parmi ceux du client (la préparation est facturée une fois par logo) :
+//             au moins un par état, au plus un par emplacement
+//   olda, etat : l'ancienne forme, pour tous les emplacements à la fois — sert quand `logos` ne dit rien
 //   montantCreation : le montant validé par l'atelier quand le logo est « à créer »
 //   delai   : 'std' | 'express' | 'today'
 //   geste   : remise commerciale en euros
@@ -180,8 +186,8 @@ export function calculer(entree) {
   const lignes = Array.isArray(entree.lignes) ? entree.lignes : [{ produit: entree.produit, n: entree.n, zones: entree.zones, tt: entree.tt }];
   let provisoire = false, pro = false, enAttente = false;
   const articles = [], series = [];
-  let posees = 0;
-  const toutes = new Set();
+  const parEtat = {};          // les emplacements du client, par état de fichier, dans tout le devis
+  const persoIds = new Set();  // les emplacements (différents) qui portent un logo du client
 
   for (const l of lignes) {
     const p = l.produit || null;
@@ -190,30 +196,43 @@ export function calculer(entree) {
     const art = { id: l.id, titre: [ref || 'Article', l.couleur].filter(Boolean).join(' '), n, lignes: [], goods: 0, remise: 0, unit: null, net: 0, note: '', horsGrille: !!p && horsGrille(p), cumul: 0 };
     articles.push(art);
     const choisies = new Set((l.zones || []).filter((z) => ZONES[z]));
+    const logos = {};
+    for (const z of choisies) logos[z] = typeLogo(l.logos?.[z], olda, etat);
     // Un logo posé se prépare, même sur un article hors grille (comme le BAT ; le total reste « sur devis »).
-    if (p && n > 0) { posees += choisies.size; for (const z of choisies) toutes.add(z); }
-    const s = articleSerie(art, p, n, choisies, { t, tt: l.tt, tgca, olda });
+    if (p && n > 0) for (const z of choisies) if (logos[z] !== 'olda') { parEtat[logos[z]] = (parEtat[logos[z]] || 0) + 1; persoIds.add(z); }
+    const s = articleSerie(art, p, n, choisies, { t, tt: l.tt, tgca, logos });
     provisoire ||= s.provisoire; enAttente ||= s.enAttente;
-    if (s.serie) series.push({ ...s.serie, cle: `${refKey(ref)}|${[...choisies].sort().join(',')}`, art });
+    if (s.serie) series.push({ ...s.serie, cle: `${refKey(ref)}|${[...choisies].sort().map((z) => `${z}:${logos[z]}`).join(',')}`, art });
   }
 
   // LA PRÉPARATION GRAPHIQUE : une fois par logo pour tout le devis ; le premier de chaque sorte au plein tarif.
+  // Chaque état de fichier a au moins un logo ; les logos « différents » en plus vont, dans l'ordre, aux états
+  // qui ont plusieurs emplacements.
   const graphiques = [];
-  const k = !olda && posees ? Math.max(1, Math.min(Math.floor(+nbLogos) || 1, posees)) : 0;
+  const etats = Object.keys(ETATS).filter((e) => parEtat[e]);
+  const posees = etats.reduce((s, e) => s + parEtat[e], 0);
+  const k = posees ? Math.max(etats.length, Math.min(Math.floor(+nbLogos) || 1, posees)) : 0;
   if (k) {
+    const nb = Object.fromEntries(etats.map((e) => [e, 1]));
+    for (let reste = k - etats.length, avance = true; reste > 0 && avance;) {
+      avance = false;
+      for (const e of etats) if (reste > 0 && nb[e] < parEtat[e]) { nb[e]++; reste--; avance = true; }
+    }
     const tarifEtat = { existing: [t.existing, t.existingExtra], ready: [t.ready, t.readyExtra], simple: [t.simple, t.simpleExtra] };
-    for (let i = 0; i < k; i++) {
-      const g = { nom: k > 1 ? `Logo ${i + 1}` : 'Logo', etat, montant: null };
-      if (etat === 'complex') {
-        const m = +montantCreation;
-        // « À créer » : un seul montant validé par l'atelier, pour l'ensemble des logos à créer.
-        g.montant = i === 0 && Number.isFinite(m) && m > 0 ? m : (i === 0 ? null : 0);
-        if (i === 0 && g.montant == null) provisoire = true;
-      } else {
-        const [premier, suivant] = tarifEtat[etat] || tarifEtat.ready;
-        g.montant = i === 0 ? premier : suivant;
+    for (const e of etats) {
+      for (let i = 0; i < nb[e]; i++) {
+        const g = { nom: k > 1 ? `Logo ${graphiques.length + 1}` : 'Logo', etat: e, montant: null };
+        if (e === 'complex') {
+          const m = +montantCreation;
+          // « À créer » : un seul montant validé par l'atelier, pour l'ensemble des logos à créer.
+          g.montant = i === 0 && Number.isFinite(m) && m > 0 ? m : (i === 0 ? null : 0);
+          if (i === 0 && g.montant == null) provisoire = true;
+        } else {
+          const [premier, suivant] = tarifEtat[e];
+          g.montant = i === 0 ? premier : suivant;
+        }
+        graphiques.push(g);
       }
-      graphiques.push(g);
     }
   }
 
@@ -221,7 +240,7 @@ export function calculer(entree) {
   // logos s'additionnent, quelle que soit la couleur du vêtement. Au comptoir, « les mêmes logos » = les
   // mêmes emplacements ; si la vendeuse a dit plus de logos différents qu'il n'y a d'emplacements, les
   // références n'ont pas toutes le même logo : chacune garde sa remise.
-  const memesLogos = olda || k <= toutes.size;
+  const memesLogos = k <= persoIds.size;
   const parSerie = new Map();
   for (const s of series) { if (!memesLogos) s.cle += '|' + articles.indexOf(s.art); parSerie.set(s.cle, (parSerie.get(s.cle) || 0) + s.art.n); }
   for (const { art, tp, marques, cle } of series) {
@@ -255,7 +274,7 @@ export function calculer(entree) {
 }
 
 // Une référence : son textile et ses marquages, ligne par ligne ; `serie` = ce qu'il faut pour la remise.
-function articleSerie(art, p, n, choisies, { t, tt, tgca, olda }) {
+function articleSerie(art, p, n, choisies, { t, tt, tgca, logos }) {
   let provisoire = false, enAttente = false;
   if (!p) { art.note = 'Produit à choisir'; return { provisoire: true }; }
   if (!(n > 0)) { art.note = 'Quantités à saisir'; return { provisoire: true }; }
@@ -281,6 +300,7 @@ function articleSerie(art, p, n, choisies, { t, tt, tgca, olda }) {
   const ordonnees = [...choisies].sort((a, b) => ORDRE_FACES.indexOf(ZONES[a].face) - ORDRE_FACES.indexOf(ZONES[b].face));
   for (const id of ordonnees) {
     const { face: f, petit } = ZONES[id];
+    const olda = logos[id] === 'olda';
     if (petit) {
       const manche = f === 'sideLeft' || f === 'sideRight';
       ligne(manche ? (f === 'sideLeft' ? 'Manche gauche' : 'Manche droite') : f === 'back' ? 'Petit logo dos' : ZONES[id].nom, heart);

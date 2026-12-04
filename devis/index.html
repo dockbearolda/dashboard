@@ -54,17 +54,15 @@
         <div class="dq-refs" id="dq-refs" role="tablist" aria-label="Références du devis"></div>
         <button type="button" class="dq-ref-plus" id="dq-ajouter" title="Ajouter une autre référence au devis" aria-label="Ajouter une référence"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-ref-plus__lib">Référence</span></button>
       </div>
-      <div class="dq-scene-zone"><div class="dq-scene" id="dq-scene"></div></div>
-      <!-- LA CARTE DU BAS : la face (Devant / Dos), la couleur, et le prix selon la quantité. Même haut que
-           le total à droite, même bas que ses boutons. -->
-      <section class="dq-bas" aria-label="Face, couleur et prix selon la quantité">
+      <!-- ÉTAPE 2 : le devant ET le dos, côte à côte ; un doigt sur un emplacement ouvre sa bulle (le logo de cet emplacement). -->
+      <div class="dq-scene-zone">
+        <i class="dq-num dq-num--scene" data-etape="2" aria-hidden="true">2</i>
+        <div class="dq-scene" id="dq-scene"></div>
+      </div>
+      <!-- LA CARTE DU BAS : la couleur, et le prix selon la quantité. Même haut que le total à droite, même bas que ses boutons. -->
+      <section class="dq-bas" aria-label="Couleur et prix selon la quantité">
         <div class="dq-vue-couleurs">
-          <!-- ÉTAPE 2 : où va le logo (Devant / Dos, puis un doigt sur le vêtement). ÉTAPE 3 : la couleur. -->
-          <i class="dq-num" data-etape="2" aria-hidden="true">2</i>
-          <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
-            <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
-            <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
-          </div>
+          <!-- ÉTAPE 3 : la couleur. -->
           <i class="dq-num" data-etape="3" aria-hidden="true">3</i>
           <div class="dq-couleurs" id="dq-couleurs"></div>
         </div>
@@ -94,14 +92,9 @@
           <h2 class="olda-intertitre dq-titre-etape"><i class="dq-num" data-etape="5" aria-hidden="true">5</i><span>Délai</span></h2>
           <div class="dq-seg dq-seg--deux" id="dq-delais" role="radiogroup" aria-label="Délai"></div>
         </section>
+        <!-- Le logo se choisit sur le vêtement, emplacement par emplacement : ici, seulement ce qui a été posé. -->
         <section class="dq-bloc dq-bloc--logo">
-          <div class="dq-bloc__tete">
-            <h2 class="olda-intertitre dq-titre-etape"><i class="dq-num" data-etape="6" aria-hidden="true">6</i><span>Logo</span></h2>
-            <div class="dq-seg dq-seg--mini" id="dq-origine" role="radiogroup" aria-label="Origine du logo">
-              <button type="button" role="radio" data-olda="0" aria-checked="true">Du client</button>
-              <button type="button" role="radio" data-olda="1" aria-checked="false">OLDA</button>
-            </div>
-          </div>
+          <h2 class="olda-intertitre">Logos posés</h2>
           <div id="dq-etats" class="dq-etats"></div>
         </section>
       </div>
@@ -114,8 +107,8 @@
         </button>
         <div class="dq-actions">
           <button type="button" class="olda-btn olda-btn--secondaire" id="dq-nouveau" title="Remettre l’écran à zéro pour le client suivant">Nouveau</button>
-          <!-- ÉTAPE 7 : copier. La pastille est posée sur le coin du bouton (elle ne lui prend pas de place). -->
-          <span class="dq-copier"><button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button><i class="dq-num dq-num--coin" data-etape="7" aria-hidden="true">7</i></span>
+          <!-- ÉTAPE 6 : copier. La pastille est posée sur le coin du bouton (elle ne lui prend pas de place). -->
+          <span class="dq-copier"><button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button><i class="dq-num dq-num--coin" data-etape="6" aria-hidden="true">6</i></span>
         </div>
       </div>
     </aside>
@@ -124,6 +117,11 @@
          Dans .olda-trois, comme le tiroir : même empilement, le tiroir reste au-dessus. -->
     <div class="dq-voile" id="dq-voile" aria-hidden="true"></div>
   </div>
+
+  <!-- LA BULLE D'UN EMPLACEMENT : le logo de cet emplacement (OLDA, ou du client : déjà chez nous, bonne qualité,
+       à retoucher, à créer). Posée à côté de l'emplacement touché ; le voile (transparent) la ferme d'un toucher dehors. -->
+  <div class="dq-bulle-voile" id="dq-bulle-voile" hidden></div>
+  <div class="dq-bulle" id="dq-bulle" role="dialog" aria-labelledby="dq-bulle-titre" hidden></div>
 
   <!-- LE DÉTAIL : pour expliquer le prix au client, ligne par ligne. -->
   <dialog class="dq-detail" id="dq-detail" aria-label="Détail du prix">
