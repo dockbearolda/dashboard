@@ -1,8 +1,8 @@
 /* LA FICHE D'UN CLIENT (27/11/2026, Charlie : « je tape un client, je vois instantanément
    ses projets, les liens envoyés, une petite coche verte s'il a validé — simple et efficace ;
    rangés textile puis Trotec »). Une seule fiche pour les trois recherches : le Dashboard (en
-   haut), BAT Studio et Gabarits Laser. Les données : BAT Studio /api/clients/fiches
-   (server/fiches.mjs), qui lit aussi Gabarits Laser.
+   haut), BAT Studio et Trotec Maker. Les données : BAT Studio /api/clients/fiches
+   (server/fiches.mjs), qui lit aussi Trotec Maker.
 
    Chargé par chaque appli : <script src="https://olda.myolda.com/fiches.js" defer></script>
    window.oldaFiches :
@@ -150,7 +150,7 @@
     window.open(url, '_blank', 'noopener');
   }
   // LE CLIENT (27/11/2026, Charlie : « quand je clique sur le client ou le projet, ça ferme la recherche ») :
-  // sa page dans BAT Studio (?client=) s'il a du textile, sinon Gabarits Laser. Ouvrir ferme la recherche (opts.fermer).
+  // sa page dans BAT Studio (?client=) s'il a du textile, sinon Trotec Maker. Ouvrir ferme la recherche (opts.fermer).
   function urlClient(f) {
     const t = f.textile.find((l) => l.ouvrir), g = f.trotec.find((l) => l.ouvrir && /\/\?cmd=/.test(l.ouvrir));
     try {
@@ -163,7 +163,7 @@
 
   // SUPPRIMER D'UNE CROIX (27/11/2026, Charlie : « supprimer définitivement un client, ou uniquement son
   // projet, via une croix ») : une confirmation (c'est définitif), puis BAT Studio /api/clients/supprimer
-  // (textile, stock, et le Trotec chez Gabarits Laser). La fiche se redessine tout de suite.
+  // (textile, stock, et le Trotec chez Trotec Maker). La fiche se redessine tout de suite.
   async function demander(o) {
     if (window.oldaMessages?.confirmer) return window.oldaMessages.confirmer(o);
     return window.confirm(`${o.titre}\n\n${o.texte}`);   // charte-ok : secours si messages.js n'a pas chargé
