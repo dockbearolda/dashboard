@@ -31,16 +31,61 @@
 }
 /* Une rangée qui glisse (les couleurs) ne doit jamais élargir la colonne. */
 .dq-centre > * { min-width: 0; }
-.dq-haut { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
-.dq-produit {
-  justify-self: start; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
-  font: 600 var(--fs-texte)/1.25 var(--font); color: var(--ink); overflow-wrap: anywhere;
-}
-.dq-produit:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-champ); }
+.dq-haut { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dq-haut .dq-refs { flex: 0 1 auto; }
+/* Sous le vêtement : Devant / Dos, puis les couleurs qui glissent. */
+.dq-vue-couleurs { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.dq-vue-couleurs .dq-seg--vue { flex: none; }
+.dq-vue-couleurs .dq-couleurs { flex: 1; min-width: 0; }
 .dq-changer { display: none; }
 .dq-voile { display: none; }
 .dq-court { display: none; }
-.dq-produit small { display: block; margin-top: 2px; font: 400 var(--fs-note)/1.3 var(--font); color: var(--muted); }
+
+/* LES RÉFÉRENCES DU DEVIS : une pastille par référence (vêtement, couleur, quantité, SON TOTAL), celle qu'on
+   règle en ardoise ; « + Référence » au bout. Elles glissent de côté quand le client en veut beaucoup. */
+.dq-refs {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+}
+.dq-refs::-webkit-scrollbar { display: none; }
+.dq-ref {
+  flex: none; display: flex; align-items: stretch; scroll-snap-align: center;
+  border: 1px solid var(--line); border-radius: var(--radius-champ); background: var(--surface);
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.dq-ref.est-active { border-color: var(--duck); background: var(--duck); color: #fff; box-shadow: 0 4px 12px rgba(74, 98, 116, .28); }
+.dq-ref--neuf { animation: dq-arrive .28s var(--spring); }
+@keyframes dq-arrive { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.dq-ref__btn {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 14px; margin: 0;
+  border: 0; border-radius: inherit; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit;
+}
+.dq-ref__btn:active { transform: scale(.97); }
+.dq-ref__btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.dq-ref__nom { display: flex; align-items: center; gap: 6px; font: 600 var(--fs-note)/1.15 var(--font); white-space: nowrap; color: var(--ink); }
+.dq-ref__nom small { font: 500 var(--fs-mini)/1.15 var(--font); color: var(--muted); }
+.dq-ref__point { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); border: 1px solid rgba(32, 41, 48, .25); }
+.dq-ref__prix { font: 500 var(--fs-mini)/1.15 var(--font); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dq-ref__prix b { font-size: var(--fs-texte); font-weight: 700; color: var(--ink); }
+.dq-ref.est-active :is(.dq-ref__nom, .dq-ref__prix b) { color: #fff; }
+.dq-ref.est-active :is(.dq-ref__nom small, .dq-ref__prix) { color: rgba(255, 255, 255, .78); }
+.dq-ref.est-active .dq-ref__point { border-color: rgba(255, 255, 255, .7); }
+.dq-ref__retirer {
+  flex: none; width: 44px; margin: 0; padding: 0; border: 0; border-left: 1px solid rgba(255, 255, 255, .22); border-radius: 0 var(--radius-champ) var(--radius-champ) 0;
+  background: none; color: rgba(255, 255, 255, .85); cursor: pointer; display: grid; place-items: center;
+}
+.dq-ref__retirer .olda-i { --taille: 18px; }
+.dq-ref__retirer:active { background: rgba(255, 255, 255, .12); }
+.dq-ref__retirer:focus-visible { outline: none; box-shadow: var(--ring); }
+.dq-ref-plus {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 52px; min-width: 52px; margin: 0; padding: 0 16px 0 12px;
+  border: 1.5px dashed var(--duck-focus); border-radius: var(--radius-champ); background: transparent; color: var(--duck); cursor: pointer;
+  font: 600 var(--fs-note)/1 var(--font); white-space: nowrap; transition: background-color .15s, transform .2s var(--spring);
+}
+.dq-ref-plus .olda-i { --taille: 20px; }
+.dq-ref-plus:active { background: var(--duck-voile); transform: scale(.96); }
+.dq-ref-plus:focus-visible { outline: none; box-shadow: var(--ring); }
+.dq-ref-plus:disabled { opacity: .4; }
 
 /* L'état de la connexion à BAT Studio, dans la barre : à jour, ou hors ligne (derniers tarifs vus). */
 .dq-statut { margin-left: 4px; }
@@ -111,8 +156,7 @@
 .dq-zone__nom b { font-size: var(--fs-note); font-weight: 700; color: var(--duck); }
 .dq-zone[aria-pressed="true"] .dq-zone__nom { background: var(--ink); border-color: var(--ink); color: #fff; }
 .dq-zone[aria-pressed="true"] .dq-zone__nom b { color: #fff; }
-/* Le grand logo : son étiquette est dedans, en bas (le haut est aux points du cœur). */
-.dq-zone--grand .dq-zone__nom { top: auto; bottom: 10px; }
+/* Le grand logo : son étiquette sous le cadre (le haut du cadre est aux points du cœur, leurs étiquettes dedans). */
 /* La manche : l'étiquette au-dessus, dans le vide, loin de l'anti-cœur. */
 .dq-zone--haut .dq-zone__nom { top: auto; bottom: calc(100% + 6px); }
 .dq-zone--grand .olda-i { position: absolute; top: 10px; right: 10px; --taille: 20px; }
@@ -121,8 +165,7 @@
 .dq-zone--grand[aria-pressed="true"] .dq-zone__nom b { color: var(--duck); }
 
 /* Les couleurs : un point à toucher, le nom de celle qui est choisie. */
-.dq-couleurs { display: flex; align-items: center; gap: 14px; min-height: 52px; }
-.dq-couleurs__nom { flex: none; width: 150px; font: 600 var(--fs-note)/1.25 var(--font); color: var(--muted); overflow-wrap: anywhere; }
+.dq-couleurs { display: flex; align-items: center; min-height: 52px; }
 .dq-couleurs__rang {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; padding: 4px 0; overflow-x: auto; overscroll-behavior-x: contain;
   scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
@@ -274,7 +317,6 @@
 @media (max-width: 1280px) {
   .dq-centre { padding: 12px 20px 16px; gap: 10px; }
   .dq-seg--vue { min-width: 200px; }
-  .dq-couleurs__nom { width: 112px; }
   .dq-reglages { gap: 14px; padding: 16px; }
   .olda-cote__pied.dq-pied { padding: 12px 16px 14px; }
   :root { --dq-total: 40px; }
@@ -299,10 +341,13 @@
   .dq-palier__prix { font-size: var(--fs-note); }
   .dq-long { display: none; }
   .dq-court { display: inline; }
-  .dq-couleurs__nom { width: 88px; }
   .dq-seg--vue { min-width: 0; }
-  .dq-haut { grid-template-columns: minmax(0, 1fr) auto; }
-  .dq-haut__vide { display: none; }
+  .dq-seg--vue > button { padding: 0 12px; }
+  /* « + » seul, et le nom de la couleur sur la seule référence qu'on règle (les autres gardent le point) :
+     la place va aux totaux des références. */
+  .dq-ref-plus { padding: 0; justify-content: center; }
+  .dq-ref-plus__lib { display: none; }
+  .dq-ref:not(.est-active) .dq-ref__nom small { display: none; }
 }
 
 /* ÉTROIT ET BAS (le cadre du Dashboard en portrait, ≈ 770 × 700) : le canvas et la commande côte à côte,
@@ -323,8 +368,8 @@
   .dq-voile { display: block; position: fixed; z-index: 29; inset: 60px 0 0; background: rgba(32, 41, 48, .28); opacity: 0; pointer-events: none; transition: opacity .2s; }
   .dq.dq-tiroir .dq-voile { opacity: 1; pointer-events: auto; }
   .dq-changer {
-    display: inline-flex; align-items: center; height: 28px; margin-right: 8px; padding: 0 12px; border-radius: 999px; vertical-align: middle;
-    background: var(--duck); color: #fff; font: 600 var(--fs-mini)/1 var(--font);
+    display: inline-flex; align-items: center; height: 20px; margin-right: 2px; padding: 0 8px; border-radius: 999px;
+    background: #fff; color: var(--duck); font: 700 var(--fs-mini)/1 var(--font);
   }
 }
 @media (max-height: 760px) and (min-width: 600px) {
@@ -340,6 +385,7 @@
   .dq-total { padding: 8px 12px; }
   .dq-actions .olda-btn { min-height: 46px; }
   .dq-centre { gap: 8px; padding-top: 10px; padding-bottom: 12px; }
+  .dq-ref__btn, .dq-ref-plus { min-height: 48px; }
   .dq-palier { min-height: 50px; }
   .dq-echelle { padding: 8px 10px 10px; }
   .dq-echelle__titre { margin-bottom: 6px; }
@@ -368,9 +414,6 @@
   .dq-pied .dq-alerte { grid-column: 1 / -1; grid-row: 2; }
   .dq-pied .dq-actions { grid-template-columns: 1fr; }
   .dq-centre { padding: 12px 20px 14px; }
-  .dq-haut { grid-template-columns: minmax(0, 1fr) auto; }
-  .dq-haut__vide { display: none; }
-  .dq-couleurs__nom { width: 96px; }
   .dq-palier__prix { font-size: var(--fs-note); }
   .dq-detail { width: min(520px, calc(100vw - 48px)); }
 }
