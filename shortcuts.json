@@ -1,11 +1,18 @@
 {
-  "rev": 1796302153417,
+  "rev": 1796344493033,
   "shortcuts": [
     {
       "name": "BAT Studio",
       "url": "https://bat.myolda.com/",
       "icon": "check",
       "color": "vert"
+    },
+    {
+      "name": "Devis rapide",
+      "url": "https://olda.myolda.com/devis/",
+      "icon": "euro",
+      "color": "marine",
+      "since": 1796344493033
     },
     {
       "name": "Collection OLDA",

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<!-- Tablette Samsung (Galaxy Tab A9+ 11", 1280 × 800 en paysage) : pas de zoom, la page ne défile pas. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6f8" />
+<title>OLDA · Devis rapide</title>
+<link rel="icon" href="../favicon.svg" />
+<!-- LA CHARTE DU DASHBOARD : les jetons, les composants, Inter — rien n'est redéclaré ici. -->
+<link rel="stylesheet" href="../olda.css" />
+<link rel="stylesheet" href="../olda-composants.css" />
+<link rel="stylesheet" href="../fonts/inter.css" />
+<link rel="stylesheet" href="devis.css" />
+<script src="../messages.js" defer></script>
+<script src="../barre.js" defer></script>
+<script type="module" src="devis.js"></script>
+</head>
+<body class="olda-coque dq">
+  <div class="olda-aurore" aria-hidden="true"></div>
+
+  <header class="ob-barre">
+    <div class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/" title="Retour au Dashboard"><b>OLDA</b></a><span>Devis rapide</span></div>
+    <span class="ob-filet" aria-hidden="true"></span>
+    <span class="olda-pastille dq-statut" id="dq-statut" role="status" hidden></span>
+    <div class="ob-bout">
+      <button type="button" class="ob-outil ob-grand" aria-label="Agrandir" title="Agrandir" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="olda-trois dq-trois">
+    <!-- GAUCHE : le vêtement. Un doigt, un modèle. -->
+    <aside class="olda-cote olda-cote--gauche" id="dq-cote-vetement" aria-label="Vêtement">
+      <div class="olda-cote__tete">
+        <p class="olda-cote__titre">Vêtement</p>
+        <p class="olda-cote__note" id="dq-note-liste">Chargement…</p>
+      </div>
+      <div class="dq-rayons" id="dq-rayons" role="tablist" aria-label="Rayon"></div>
+      <div class="olda-cote__corps" id="dq-liste"></div>
+    </aside>
+
+    <!-- CENTRE : le vêtement en grand. On touche l'endroit du logo ; le prix suit. -->
+    <main class="olda-centre dq-centre" id="dq-centre">
+      <div class="dq-haut">
+        <button type="button" class="dq-produit" id="dq-produit" aria-controls="dq-cote-vetement" title="Changer de vêtement"></button>
+        <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
+          <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
+          <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
+        </div>
+        <span class="dq-haut__vide" aria-hidden="true"></span>
+      </div>
+      <div class="dq-scene-zone"><div class="dq-scene" id="dq-scene"></div></div>
+      <div class="dq-couleurs" id="dq-couleurs"></div>
+      <section class="dq-echelle" aria-label="Prix selon la quantité">
+        <p class="dq-echelle__titre">Prix la pièce, selon la quantité</p>
+        <div class="dq-echelle__grille" id="dq-echelle"></div>
+      </section>
+    </main>
+
+    <!-- DROITE : la commande (quantité, logo, délai) et le total, toujours en bas. -->
+    <aside class="olda-cote olda-cote--droite" aria-label="Commande">
+      <div class="olda-cote__tete">
+        <p class="olda-cote__titre">Commande</p>
+        <p class="olda-cote__note" id="dq-note-commande"></p>
+      </div>
+      <div class="olda-cote__corps dq-reglages" id="dq-reglages">
+        <section class="dq-bloc dq-bloc--qte">
+          <h2 class="olda-intertitre">Quantité</h2>
+          <div class="dq-pas">
+            <button type="button" class="dq-pas__btn" data-qte="-1" aria-label="Une pièce de moins">−</button>
+            <input class="dq-pas__champ" id="dq-qte" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="1" aria-label="Nombre de pièces" />
+            <button type="button" class="dq-pas__btn" data-qte="1" aria-label="Une pièce de plus">+</button>
+          </div>
+        </section>
+        <section class="dq-bloc dq-bloc--delai">
+          <h2 class="olda-intertitre">Délai</h2>
+          <div class="dq-seg dq-seg--deux" id="dq-delais" role="radiogroup" aria-label="Délai"></div>
+        </section>
+        <section class="dq-bloc dq-bloc--logo">
+          <div class="dq-bloc__tete">
+            <h2 class="olda-intertitre">Logo</h2>
+            <div class="dq-seg dq-seg--mini" id="dq-origine" role="radiogroup" aria-label="Origine du logo">
+              <button type="button" role="radio" data-olda="0" aria-checked="true">Du client</button>
+              <button type="button" role="radio" data-olda="1" aria-checked="false">OLDA</button>
+            </div>
+          </div>
+          <div id="dq-etats" class="dq-etats"></div>
+        </section>
+      </div>
+      <div class="olda-cote__pied dq-pied">
+        <button type="button" class="dq-total" id="dq-total" aria-haspopup="dialog" title="Voir le détail du prix">
+          <span class="dq-total__lib" id="dq-total-lib">Total TTC</span>
+          <b class="dq-total__montant" id="dq-total-montant">—</b>
+          <span class="dq-total__sous" id="dq-total-sous"></span>
+        </button>
+        <p class="dq-alerte" id="dq-alerte" hidden></p>
+        <div class="dq-actions">
+          <button type="button" class="olda-btn olda-btn--secondaire" id="dq-nouveau" title="Remettre l’écran à zéro pour le client suivant">Nouveau</button>
+          <button type="button" class="olda-btn olda-btn--primaire" id="dq-copier">Copier pour EBP</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Le voile sous le tiroir des vêtements (écran étroit et bas : le cadre du Dashboard en portrait).
+         Dans .olda-trois, comme le tiroir : même empilement, le tiroir reste au-dessus. -->
+    <div class="dq-voile" id="dq-voile" aria-hidden="true"></div>
+  </div>
+
+  <!-- LE DÉTAIL : pour expliquer le prix au client, ligne par ligne. -->
+  <dialog class="dq-detail" id="dq-detail" aria-label="Détail du prix">
+    <div class="dq-detail__tete"><h2>Détail du prix</h2><button type="button" class="olda-rond" data-fermer aria-label="Fermer" title="Fermer"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button></div>
+    <div class="dq-detail__corps" id="dq-detail-corps"></div>
+    <div class="dq-detail__pied">
+      <!-- Le geste commercial : rare, il se donne ici, en regardant le détail avec le client. -->
+      <label class="dq-bloc__tete" for="dq-geste">
+        <span class="olda-intertitre">Geste commercial</span>
+        <span class="dq-geste"><input class="olda-champ" id="dq-geste" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" aria-label="Geste commercial en euros" /><span aria-hidden="true">€</span></span>
+      </label>
+      <button type="button" class="olda-btn olda-btn--primaire" id="dq-detail-copier"><span class="olda-i olda-i--copier" aria-hidden="true"></span>Copier pour EBP</button>
+    </div>
+  </dialog>
+</body>
+</html>

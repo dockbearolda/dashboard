@@ -1,0 +1,605 @@
+// DEVIS RAPIDE (03/12/2026) — l'écran de la tablette du comptoir.
+//
+// Toujours branché à BAT Studio : les tarifs (settings.json), le catalogue des vêtements
+// (catalogue.json) et le prix d'achat TopTex (/api/stock/prix) viennent de son API, par le
+// relais /olda-bat/ du Dashboard (même adresse que la page : le cookie Cloudflare Access suit).
+// Le calcul est celui du BAT (moteur.js) : le prix dit au comptoir est celui du BAT.
+//
+// Trois gestes : choisir le vêtement (gauche), toucher l'endroit du logo (centre), régler la
+// quantité (droite). Le prix, lui, est toujours là, en bas à droite.
+
+import {
+  ZONES, ETATS, DELAIS, calculer, echelle, euros, texteEbp, lireTarifs, lireTgca, prixZone, refKey,
+  reventeTextile, demandeTopTex, horsGrille,
+} from './moteur.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const API = location.origin + '/olda-bat';
+const ECHELLE = [1, 2, 5, 10, 20, 30, 50];
+
+// ------------------------------------------------------------------ l'état
+const E = {
+  produits: [], T: lireTarifs(), tgca: 4,
+  connecte: null, misAJour: 0,          // null = pas encore su ; true = à jour ; false = hors ligne (derniers tarifs)
+  rayon: 'HOMME', pid: null, couleur: null, vue: 'front',
+  zones: new Set(['coeur']), n: 1, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0,
+};
+const ARRIERE = () => ({ vue: 'front', zones: new Set(['coeur']), n: 1, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0 });
+
+const RAYONS = [['HOMME', 'Homme'], ['FEMME', 'Femme'], ['ENFANT', 'Enfant'], ['BEBE', 'Bébé']];
+const rayonDe = (p) => (['HOMME', 'FEMME', 'ENFANT', 'BEBE'].includes(p.category) ? p.category : 'AUTRE');
+const TYPES = ['T-shirt', 'Sweat', 'Débardeur'];
+const PLURIEL = { 'T-shirt': 'T-shirts', Sweat: 'Sweats', 'Débardeur': 'Débardeurs', Pochette: 'Pochettes', 'Tote bag': 'Totes' };
+
+const produit = () => E.produits.find((p) => p.id === E.pid) || null;
+const forme = (p) => (p?.sleeveType === 'long' ? 'sweat' : p?.sleeveType === 'sleeveless' ? 'debardeur' : 'tee');
+const couleur = () => produit()?.colors?.find((c) => c.slug === E.couleur) || produit()?.colors?.[0] || null;
+
+// ------------------------------------------------------------------ l'API
+async function lire(chemin) {
+  const r = await fetch(API + chemin, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { statut: r.status });
+  return r.json();
+}
+const CLE_DONNEES = 'olda-devis-donnees-v1';
+function alleger(c) {
+  return (c?.products || []).filter((p) => p && p.id).map((p) => ({
+    id: p.id, refSupplier: p.refSupplier || '', refInternal: p.refInternal || '', name: p.name || '', designation: p.designation || '',
+    category: p.category || '', type: p.type || '', sleeveType: p.sleeveType || '',
+    colors: (p.colors || []).map((k) => ({ slug: k.slug, label: k.label || k.slug, hex: k.hex || '', vignette: k.views?.front?.thumb || k.views?.front?.medium || '' })),
+  }));
+}
+function appliquer({ produits, tarifs, rentabilite }) {
+  if (produits) E.produits = produits;
+  E.T = lireTarifs(tarifs);
+  E.tgca = lireTgca(rentabilite);
+}
+function lireCache() {
+  try { return JSON.parse(localStorage.getItem(CLE_DONNEES) || 'null'); } catch { return null; }
+}
+function ecrireCache(o) {
+  try { localStorage.setItem(CLE_DONNEES, JSON.stringify({ ...o, ts: Date.now() })); } catch { /* plein ou refusé : tant pis */ }
+}
+// Le catalogue et les tarifs : le cache d'abord (l'écran s'ouvre tout de suite), puis l'API.
+async function charger({ catalogue = true } = {}) {
+  const cache = lireCache();
+  try {
+    const [c, s] = await Promise.all([
+      catalogue ? lire('/api/data/catalogue.json') : null,
+      lire('/api/data/settings.json').catch((e) => { if (e.statut === 404) return {}; throw e; }),
+    ]);
+    const produits = c ? alleger(c) : E.produits;
+    appliquer({ produits, tarifs: s?.tarifs, rentabilite: s?.rentabilite });
+    ecrireCache({ produits, tarifs: s?.tarifs, rentabilite: s?.rentabilite });
+    E.connecte = true; E.misAJour = Date.now();
+  } catch (e) {
+    if (e.statut === 401 || e.statut === 403 || (e.statut === 404 && !cache?.produits?.length && !E.produits.length)) throw e;
+    // Hors ligne (ou l'API ne répond pas) : les derniers tarifs vus, dits comme tels.
+    if (!E.produits.length && cache?.produits?.length) appliquer(cache);
+    if (!E.produits.length) throw e;
+    E.connecte = false;
+  }
+}
+
+// TopTex : l'achat et le poids d'une référence qui n'a pas de revente en grille. Trois à la fois,
+// celle du vêtement choisi d'abord ; gardés 12 h sur la tablette pour que le prix soit là tout de suite.
+const TT = new Map();
+const CLE_TT = 'olda-devis-toptex-v1';
+function lireTT() {
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(CLE_TT) || '{}'))) {
+      if (Date.now() - v.ts < 12 * 3600e3 && v.prix > 0) TT.set(k, { prix: v.prix, poids: v.poids ?? null, etat: 'ok', ts: v.ts });
+    }
+  } catch { /* cache illisible : on redemande */ }
+}
+function ecrireTT() {
+  try { localStorage.setItem(CLE_TT, JSON.stringify(Object.fromEntries([...TT].filter(([, v]) => v.etat === 'ok')))); } catch { /* idem */ }
+}
+const ttDe = (ref) => TT.get(refKey(ref)) || null;
+const fileTT = [];
+let enVol = 0;
+function demanderTT(ref, { devant = false } = {}) {
+  const k = refKey(ref);
+  if (!k || TT.has(k) || !demandeTopTex(ref, E.T)) return;
+  const cle = String(ref).trim().toUpperCase();
+  const x = { prix: null, poids: null, etat: 'attente', ts: 0 };
+  TT.set(k, x);
+  if (!/^[A-Z0-9._-]{2,30}$/.test(cle)) { x.etat = 'absent'; return; }
+  const tache = () => {
+    enVol++;
+    lire(`/api/stock/prix?ref=${encodeURIComponent(cle)}&poids=1`)
+      .then((j) => { x.prix = +j?.prix > 0 ? +j.prix : null; x.poids = +j?.poids > 0 ? +j.poids : null; x.etat = x.prix ? 'ok' : 'absent'; x.ts = Date.now(); })
+      .catch(() => { x.etat = 'absent'; })
+      .finally(() => { enVol--; ecrireTT(); suivant(); planifier({ liste: true }); });
+  };
+  if (devant) fileTT.unshift(tache); else fileTT.push(tache);
+  suivant();
+}
+function suivant() { while (enVol < 3 && fileTT.length) fileTT.shift()(); }
+function precharger() {
+  const p = produit();
+  if (p) demanderTT(p.refSupplier, { devant: true });
+  for (const x of E.produits) if (!horsGrille(x)) demanderTT(x.refSupplier);
+}
+
+// ------------------------------------------------------------------ le calcul
+const entree = (extra = {}) => ({
+  produit: produit(), n: E.n, zones: [...E.zones], olda: E.olda, nbLogos: E.nbLogos, etat: E.etat, delai: E.delai, geste: E.geste,
+  tarifs: E.T, tt: ttDe(produit()?.refSupplier), tgca: E.tgca, ...extra,
+});
+let R = null;
+
+// ------------------------------------------------------------------ le dessin des vêtements
+// Un dessin à plat (400 × 440), la couleur du coloris en remplissage. Les emplacements sont en
+// unités du dessin : [x, y] un point (petit logo), [x, y, largeur, hauteur] une zone (grand logo).
+const COL_AVANT = 'Q236 70 200 70 Q164 70 138 34';
+const COL_DOS = 'Q236 46 200 46 Q164 46 138 34';
+const FORMES = {
+  tee: {
+    corps: (dos) => `M138 34 L96 48 L22 92 L58 160 L98 138 L98 404 Q98 410 104 410 L296 410 Q302 410 302 404 L302 138 L342 160 L378 92 L304 48 L262 34 ${dos ? COL_DOS : COL_AVANT} Z`,
+    col: (dos) => (dos ? 'M147 38 Q170 54 200 54 Q230 54 253 38' : 'M147 38 Q170 62 200 62 Q230 62 253 38'),
+    plis: ['M30 106 L64 152', 'M370 106 L336 152', 'M98 392 L302 392'],
+    zones: {
+      front: { coeur: [256, 130], anticoeur: [144, 130], mancheG: [346, 108], mancheD: [54, 108], grandAvant: [126, 108, 148, 152] },
+      back: { nuque: [200, 84], grandDos: [122, 128, 156, 164] },
+    },
+  },
+  sweat: {
+    corps: (dos) => `M138 34 L100 46 L50 80 L12 316 L66 326 L98 170 L98 398 Q98 404 104 404 L296 404 Q302 404 302 398 L302 170 L334 326 L388 316 L350 80 L300 46 L262 34 ${dos ? COL_DOS : COL_AVANT} Z`,
+    col: (dos) => (dos ? 'M147 38 Q170 54 200 54 Q230 54 253 38' : 'M147 38 Q170 62 200 62 Q230 62 253 38'),
+    plis: ['M20 288 L72 298', 'M380 288 L328 298', 'M98 374 L302 374'],
+    zones: {
+      front: { coeur: [256, 130], anticoeur: [144, 130], mancheG: [352, 190], mancheD: [48, 190], grandAvant: [126, 108, 148, 152] },
+      back: { nuque: [200, 84], grandDos: [122, 128, 156, 164] },
+    },
+  },
+  debardeur: {
+    corps: (dos) => `M148 30 L126 30 Q122 96 98 128 L98 404 Q98 410 104 410 L296 410 Q302 410 302 404 L302 128 Q278 96 274 30 L252 30 ${dos ? 'Q236 62 200 62 Q164 62 148 30' : 'Q236 90 200 90 Q164 90 148 30'} Z`,
+    col: () => '',
+    plis: ['M98 392 L302 392'],
+    zones: {
+      front: { coeur: [252, 150], anticoeur: [148, 150], grandAvant: [126, 122, 148, 150] },
+      back: { nuque: [200, 100], grandDos: [122, 140, 156, 150] },
+    },
+  },
+};
+// Les silhouettes de la liste (sans photo, ou photo qui ne charge pas).
+const SILHOUETTES = {
+  tee: '<path d="M8 3 L3 6 L5 10 L7 9 V21 H17 V9 L19 10 L21 6 L16 3 Q14 6 12 6 Q10 6 8 3Z"/>',
+  sweat: '<path d="M8 3 L4 5 L2 18 L5 19 L7 10 V21 H17 V10 L19 19 L22 18 L20 5 L16 3 Q14 6 12 6 Q10 6 8 3Z"/>',
+  debardeur: '<path d="M9 3 Q9 7 7 9 V21 H17 V9 Q15 7 15 3 Q14 6 12 6 Q10 6 9 3Z"/>',
+};
+const silhouette = (f) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SILHOUETTES[f] || SILHOUETTES.tee}</svg>`;
+
+const sombre = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 90; };
+
+function dessinerScene() {
+  const p = produit();
+  const hote = $('#dq-scene');
+  if (!p) { hote.innerHTML = ''; return; }
+  const f = FORMES[forme(p)];
+  const dos = E.vue === 'back';
+  const zones = f.zones[E.vue] || {};
+  const c = couleur();
+  const hex = c?.hex || '#d6dde3';
+  const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
+  hote.classList.toggle('dq-scene--sombre', sombre(hex));
+  const boutons = Object.entries(zones).sort(([, a], [, b]) => b.length - a.length).map(([id, g]) => {
+    const grand = g.length === 4;
+    const pos = grand ? `left:${(g[0] / 4).toFixed(2)}%;top:${(g[1] / 4.4).toFixed(2)}%;width:${(g[2] / 4).toFixed(2)}%;height:${(g[3] / 4.4).toFixed(2)}%` : `left:${(g[0] / 4).toFixed(2)}%;top:${(g[1] / 4.4).toFixed(2)}%`;
+    // Sur le vêtement, une manche se dit « Manche » (même prix des deux côtés) ; son étiquette passe au-dessus.
+    const manche = ZONES[id].face === 'sideLeft' || ZONES[id].face === 'sideRight';
+    return `<button type="button" class="dq-zone ${grand ? 'dq-zone--grand' : 'dq-zone--point'}${manche || id === 'nuque' ? ' dq-zone--haut' : ''}" data-zone="${id}" aria-pressed="false" style="${pos}" aria-label="${esc(ZONES[id].nom)}"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-zone__nom">${esc(manche ? 'Manche' : ZONES[id].nom)}<b data-prix></b></span></button>`;
+  }).join('');
+  hote.innerHTML = `
+    <svg class="dq-vet" viewBox="0 0 400 440" role="img" aria-label="${esc(p.type || 'Vêtement')} vu ${dos ? 'de dos' : 'de face'}">
+      <path class="dq-tissu" d="${f.corps(dos)}" fill="${esc(hex)}"/>
+      <path d="${f.corps(dos)}" fill="url(#dq-ombre)"/>
+      <path class="dq-trait" d="${f.corps(dos)}" style="stroke:${trait}"/>
+      ${f.col(dos) ? `<path class="dq-pli" d="${f.col(dos)}" style="stroke:${trait}"/>` : ''}
+      ${f.plis.map((d) => `<path class="dq-pli" d="${d}" style="stroke:${trait}"/>`).join('')}
+      <defs><linearGradient id="dq-ombre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>
+    </svg>${boutons}`;
+  majZones();
+}
+// L'état et le prix de chaque emplacement : sans refaire le dessin.
+function majZones() {
+  const p = produit();
+  for (const b of document.querySelectorAll('.dq-zone')) {
+    const id = b.dataset.zone;
+    const on = E.zones.has(id);
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('.olda-i').className = 'olda-i ' + (on ? 'olda-i--valider' : 'olda-i--plus');
+    const prix = p ? prixZone(id, p, E.T, E.olda) : null;
+    const el = b.querySelector('[data-prix]');
+    el.textContent = prix == null ? 'devis' : euros(prix);
+    b.classList.toggle('dq-zone--efface', !on && (id === 'coeur' || id === 'anticoeur') && E.zones.has('grandAvant'));
+  }
+}
+
+function dessinerCouleurs() {
+  const p = produit();
+  const hote = $('#dq-couleurs');
+  const cs = p?.colors || [];
+  if (!cs.length) { hote.innerHTML = ''; return; }
+  const c = couleur();
+  hote.innerHTML = `<div class="dq-couleurs__nom" id="dq-couleur-nom">${esc(c?.label || '')}</div>
+    <div class="dq-couleurs__rang" role="group" aria-label="Couleur">${cs.map((k) => `<button type="button" class="dq-pastille" data-couleur="${esc(k.slug)}" style="--c:${esc(k.hex || '#d6dde3')}" aria-pressed="${k.slug === c?.slug}" aria-label="${esc(k.label)}" title="${esc(k.label)}"></button>`).join('')}</div>`;
+  const rang = hote.querySelector('.dq-couleurs__rang'), on = rang.querySelector('[aria-pressed="true"]');
+  if (on) rang.scrollLeft += on.getBoundingClientRect().left - rang.getBoundingClientRect().left - (rang.clientWidth - on.offsetWidth) / 2;
+}
+
+// ------------------------------------------------------------------ la liste des vêtements
+const vignetteUrl = (rel) => (rel ? `${API}/catalogue/${rel.split('/').map(encodeURIComponent).join('/')}` : '');
+function notePrix(p) {
+  if (horsGrille(p)) return 'sur devis';
+  const v = reventeTextile(p.refSupplier, E.T, ttDe(p.refSupplier), E.tgca);
+  if (v.prix != null) return `textile ${euros(v.prix)}`;
+  return ttDe(p.refSupplier)?.etat === 'attente' || demandeTopTex(p.refSupplier, E.T) && !ttDe(p.refSupplier) ? 'textile …' : 'à renseigner';
+}
+function dessinerRayons() {
+  const comptes = {};
+  for (const p of E.produits) if (!horsGrille(p)) comptes[rayonDe(p)] = (comptes[rayonDe(p)] || 0) + 1;
+  if (!comptes[E.rayon]) E.rayon = RAYONS.find(([k]) => comptes[k])?.[0] || 'HOMME';
+  $('#dq-rayons').innerHTML = RAYONS.filter(([k]) => comptes[k]).map(([k, l]) => `<button type="button" role="tab" data-rayon="${k}" aria-selected="${k === E.rayon}">${l}</button>`).join('');
+}
+function dessinerListe() {
+  dessinerRayons();
+  const liste = E.produits.filter((p) => rayonDe(p) === E.rayon && !horsGrille(p));
+  const n = E.produits.filter((p) => !horsGrille(p)).length;
+  $('#dq-note-liste').textContent = `${n} modèle${n > 1 ? 's' : ''}`;
+  const types = [...new Set(liste.map((p) => p.type || 'Autre'))].sort((a, b) => (TYPES.indexOf(a) + 1 || 99) - (TYPES.indexOf(b) + 1 || 99) || a.localeCompare(b, 'fr'));
+  $('#dq-liste').innerHTML = types.map((t) => `<div class="olda-nav__groupe">${esc(PLURIEL[t] || t)}</div>` + liste.filter((p) => (p.type || 'Autre') === t).map((p) => {
+    const img = vignetteUrl(p.colors?.[0]?.vignette);
+    const ref = p.refSupplier || p.name || 'Modèle';
+    return `<button type="button" class="olda-element" data-pid="${esc(p.id)}" aria-current="${p.id === E.pid}">
+      <span class="olda-element__vignette">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : silhouette(forme(p))}</span>
+      <span class="olda-element__texte"><span class="olda-element__titre">${p.refInternal ? `<span class="olda-element__num">${esc(p.refInternal)}</span>` : ''}<span>${esc(ref)}</span></span>
+      <span class="olda-element__note" data-note>${esc(notePrix(p))}</span></span></button>`;
+  }).join('')).join('') + '<p class="dq-hors">Pochettes, totes, casquettes et broderie : sur devis, avec l’atelier.</p>';
+}
+function majNotesListe() {
+  for (const b of document.querySelectorAll('#dq-liste [data-pid]')) {
+    const p = E.produits.find((x) => x.id === b.dataset.pid);
+    const n = b.querySelector('[data-note]');
+    if (p && n) n.textContent = notePrix(p);
+  }
+}
+// Une photo qui ne charge pas : la silhouette, pas une image cassée.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest('.olda-element__vignette')) return;
+  const p = E.produits.find((x) => x.id === img.closest('[data-pid]')?.dataset.pid);
+  img.closest('.olda-element__vignette').innerHTML = silhouette(forme(p));
+}, true);
+
+// ------------------------------------------------------------------ la commande (colonne de droite)
+function dessinerDelais() {
+  $('#dq-delais').innerHTML = Object.entries(DELAIS(E.T)).map(([k, [nom, aide]]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${E.delai === k}">${nom}<small>${esc(aide)}</small></button>`).join('');
+}
+function dessinerEtats() {
+  const hote = $('#dq-etats');
+  for (const b of $('#dq-origine').children) b.setAttribute('aria-checked', String((b.dataset.olda === '1') === E.olda));
+  if (E.olda) { hote.innerHTML = '<p class="dq-note">Logo de la collection OLDA : rien à préparer.</p>'; return; }
+  if (!E.zones.size) { hote.innerHTML = '<p class="dq-note">Touchez un emplacement sur le vêtement pour poser un logo.</p>'; return; }
+  const t = E.T;
+  const prix = { existing: t.existing, ready: t.ready, simple: t.simple, complex: null };
+  hote.innerHTML = Object.entries(ETATS).map(([k, nom]) => `<button type="button" class="dq-etat" role="radio" data-etat="${k}" aria-checked="${E.etat === k}"><b>${nom}</b><span>${prix[k] == null ? 'sur devis' : euros(prix[k])}</span></button>`).join('')
+    + (E.zones.size > 1 ? `<div class="dq-multi"><span>Logos différents</span><div class="dq-pas"><button type="button" class="dq-pas__btn" data-logos="-1" aria-label="Un logo de moins"${E.nbLogos <= 1 ? ' disabled' : ''}>−</button><output aria-live="polite">${E.nbLogos}</output><button type="button" class="dq-pas__btn" data-logos="1" aria-label="Un logo de plus"${E.nbLogos >= E.zones.size ? ' disabled' : ''}>+</button></div></div>` : '');
+}
+
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+function dessinerPrix() {
+  const p = produit();
+  R = calculer(entree());
+  const t = $('#dq-total');
+  // Le chiffre
+  let montant, lib, sous;
+  if (!p) { montant = '—'; lib = 'Total TTC'; sous = 'Choisissez un vêtement'; }
+  else if (R.horsGrille) { montant = '—'; lib = 'Sur devis'; sous = 'Ce modèle ne se chiffre pas ici'; }
+  else {
+    montant = (R.provisoire ? '≈ ' : '') + euros(R.total);
+    lib = R.provisoire ? 'Sous-total provisoire' : 'Total TTC';
+    sous = `${pluriel(R.pieces, 'pièce')} · ${euros(Math.round(R.total / Math.max(1, R.pieces) * 100) / 100)} la pièce${R.geste ? ` · geste − ${euros(R.geste)}` : ''}`;
+  }
+  const avant = $('#dq-total-montant').textContent;
+  $('#dq-total-montant').textContent = montant;
+  $('#dq-total-lib').textContent = lib;
+  $('#dq-total-sous').textContent = sous;
+  t.classList.toggle('est-provisoire', !!R.provisoire && !R.horsGrille);
+  if (avant !== montant && avant !== '—') { t.classList.remove('dq-pop'); void t.offsetWidth; t.classList.add('dq-pop'); }
+
+  // Ce qui mérite d'être dit à la vendeuse (une seule ligne)
+  let al = null;
+  if (R.horsGrille) al = ['warn', 'Pochettes, totes, casquettes : le prix se donne sur devis, avec l’atelier.'];
+  else if (R.graphiques.some((g) => g.etat === 'complex' && g.montant == null)) al = ['warn', 'Logo à créer : la création se chiffre sur devis.'];
+  else if (R.provisoire && p) al = ['warn', 'Prix provisoire : une ligne est sur devis.'];
+  else if (R.pro) al = ['warn', 'À partir de 100 pièces d’une série : devis professionnel.'];
+  else if (R.enAttente) al = ['info', 'Prix du textile en cours de vérification…'];
+  const a = $('#dq-alerte');
+  a.hidden = !al;
+  if (al) { a.textContent = al[1]; a.classList.toggle('dq-alerte--info', al[0] === 'info'); }
+
+  // Les notes
+  const zs = [...E.zones].map((z) => ZONES[z].nom.toLowerCase());
+  $('#dq-note-commande').textContent = p ? `${p.refSupplier || p.name} · ${pluriel(E.n, 'pièce')}${zs.length ? ' · ' + zs.length + ' logo' + (zs.length > 1 ? 's' : '') : ' · sans logo'}` : '';
+  $('#dq-produit').innerHTML = p ? `<span class="dq-changer">Changer</span>${esc([p.refInternal, p.refSupplier].filter(Boolean).join(' ') || p.name)}<small>${esc(p.type || '')}${rayonDe(p) === 'AUTRE' ? '' : ' · ' + esc(RAYONS.find(([k]) => k === rayonDe(p))[1].toLowerCase())}${couleur() ? ' · ' + esc(couleur().label) : ''}</small>` : '';
+
+  // L'échelle des quantités
+  const lignes = p && !R.horsGrille ? echelle(entree(), ECHELLE) : [];
+  $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier" data-n="${l.n}" aria-current="${l.n === E.n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '≈ ' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
+
+  // Les badges Devant / Dos
+  const sur = { front: 0, back: 0 };
+  for (const z of E.zones) sur[ZONES[z].face === 'back' ? 'back' : 'front']++;
+  for (const b of document.querySelectorAll('[data-vue]')) {
+    const i = b.querySelector('.dq-badge');
+    const n = sur[b.dataset.vue];
+    i.hidden = !n; i.textContent = n;
+    b.setAttribute('aria-selected', String(b.dataset.vue === E.vue));
+  }
+  const exact = document.activeElement?.id === 'dq-qte';
+  if (!exact) $('#dq-qte').value = E.n;
+  $('[data-qte="-1"]').disabled = E.n <= 1;
+}
+
+function dessinerStatut() {
+  const s = $('#dq-statut');
+  if (!s) return;
+  s.hidden = E.connecte == null;
+  s.className = 'olda-pastille dq-statut ' + (E.connecte ? 'olda-pastille--ok' : 'olda-pastille--warn');
+  const heure = E.misAJour ? new Date(E.misAJour).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  s.textContent = E.connecte ? `Tarifs à jour${heure ? ' · ' + heure : ''}` : 'Hors ligne · derniers tarifs';
+}
+
+// ------------------------------------------------------------------ le rythme du dessin
+let attente = 0, aFaire = {};
+function planifier(o = {}) {
+  aFaire = { ...aFaire, ...o };
+  cancelAnimationFrame(attente);
+  attente = requestAnimationFrame(() => {
+    const f = aFaire; aFaire = {};
+    if (f.liste) majNotesListe();
+    if (f.delais) dessinerDelais();
+    if (f.tout) { dessinerListe(); dessinerScene(); dessinerCouleurs(); dessinerDelais(); }
+    majZones(); dessinerEtats(); dessinerPrix(); dessinerStatut();
+    garder();
+  });
+}
+
+// La séance tient dans l'onglet : recharger la page ne fait pas perdre le devis.
+const CLE_SEANCE = 'olda-devis-seance-v1';
+function garder() {
+  try { sessionStorage.setItem(CLE_SEANCE, JSON.stringify({ pid: E.pid, couleur: E.couleur, vue: E.vue, rayon: E.rayon, zones: [...E.zones], n: E.n, olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste })); } catch { /* ignoré */ }
+}
+function restaurer() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(CLE_SEANCE) || 'null');
+    if (!s || !E.produits.some((p) => p.id === s.pid)) return false;
+    Object.assign(E, { pid: s.pid, couleur: s.couleur, vue: s.vue === 'back' ? 'back' : 'front', rayon: s.rayon || E.rayon, zones: new Set((s.zones || []).filter((z) => ZONES[z])), n: Math.max(1, +s.n || 1), olda: !!s.olda, etat: ETATS[s.etat] ? s.etat : 'ready', nbLogos: Math.max(1, +s.nbLogos || 1), delai: ['std', 'express', 'today'].includes(s.delai) ? s.delai : 'std', geste: Math.max(0, +s.geste || 0) });
+    return true;
+  } catch { return false; }
+}
+
+// ------------------------------------------------------------------ les gestes
+function choisirProduit(id) {
+  const p = E.produits.find((x) => x.id === id);
+  if (!p) return;
+  E.pid = id;
+  E.rayon = rayonDe(p);
+  if (!p.colors?.some((c) => c.slug === E.couleur)) E.couleur = p.colors?.[0]?.slug || null;
+  // Les emplacements qui n'existent pas sur ce vêtement (une manche sur un débardeur) s'effacent.
+  const dispo = new Set(Object.values(FORMES[forme(p)].zones).flatMap((z) => Object.keys(z)));
+  for (const z of [...E.zones]) if (!dispo.has(z)) E.zones.delete(z);
+  E.nbLogos = Math.max(1, Math.min(E.nbLogos, E.zones.size));
+  demanderTT(p.refSupplier, { devant: true });
+  for (const b of document.querySelectorAll('#dq-liste [data-pid]')) b.setAttribute('aria-current', String(b.dataset.pid === id));
+  dessinerScene(); dessinerCouleurs();
+  planifier();
+}
+function basculerZone(id) {
+  const z = E.zones;
+  if (z.has(id)) z.delete(id);
+  else {
+    z.add(id);
+    // Le grand logo couvre le devant : il remplace les petits, et inversement.
+    if (id === 'grandAvant') { z.delete('coeur'); z.delete('anticoeur'); }
+    if (id === 'coeur' || id === 'anticoeur') z.delete('grandAvant');
+  }
+  E.nbLogos = Math.max(1, Math.min(E.nbLogos, z.size));
+  planifier();
+}
+const poserQte = (n) => { E.n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); planifier(); };
+
+function nouveau() {
+  Object.assign(E, ARRIERE());
+  const d = E.produits.find((p) => p.refSupplier === 'NS300') || E.produits.find((p) => rayonDe(p) === 'HOMME' && p.type === 'T-shirt') || E.produits[0];
+  if (d) { E.pid = d.id; E.rayon = rayonDe(d); E.couleur = d.colors?.[0]?.slug || null; }
+  $('#dq-geste').value = '';
+  planifier({ tout: true });
+  $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+
+async function copier() {
+  if (!R || R.vide || R.horsGrille) { window.oldaMessages?.toast('Rien à copier : le prix n’est pas encore calculé.', { erreur: true }); return; }
+  const texte = texteEbp(R);
+  try { await navigator.clipboard.writeText(texte); }
+  catch {
+    // Presse-papiers refusé : l'ancienne voie, par un champ caché.
+    const c = document.createElement('textarea');
+    c.value = texte; c.style.cssText = 'position:fixed;opacity:0;left:-999px'; document.body.appendChild(c); c.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { /* refusé */ }
+    c.remove();
+    if (!ok) { window.oldaMessages?.toast('Copie impossible : le presse-papiers est refusé.', { erreur: true }); return; }
+  }
+  window.oldaMessages?.toast('Détail copié — collez-le dans EBP.');
+}
+
+function ouvrirDetail() {
+  if (!R || !produit()) return;
+  $('#dq-geste').value = E.geste || '';
+  dessinerDetail();
+  const d = $('#dq-detail');
+  if (!d.open) d.showModal();
+}
+function dessinerDetail() {
+  if (!R || !produit()) return;
+  const ligne = (a, b, cl = '') => `<div class="dq-ligne ${cl}"><span>${a}</span><span>${b}</span></div>`;
+  const montant = (l) => (l.total == null ? esc(l.note) : (l.total < 0 ? '− ' : '') + esc(euros(Math.abs(l.total))));
+  let h = '<div class="dq-lignes">';
+  for (const a of R.articles) {
+    h += ligne(`${esc(a.titre)} — ${pluriel(a.n, 'pièce')}`, a.unit != null ? esc(euros(a.net)) : '', 'dq-ligne--titre');
+    for (const l of a.lignes) h += ligne(`${esc(l.libelle)}${l.unite != null && a.n > 1 ? ` <i>× ${a.n}</i>` : ''}`, montant(l), (l.total != null && l.total < 0 ? 'dq-ligne--moins ' : '') + (l.total == null ? 'dq-ligne--devis' : ''));
+    if (a.note) h += ligne(esc(a.note), '', 'dq-ligne--devis');
+  }
+  if (R.graphiques.length) {
+    h += ligne('Préparation graphique', '', 'dq-ligne--titre');
+    for (const g of R.graphiques) h += ligne(`${esc(g.nom)} <i>· ${esc(ETATS[g.etat].toLowerCase())}</i>`, g.montant == null ? 'sur devis' : esc(euros(g.montant)), g.montant == null ? 'dq-ligne--devis' : '');
+  }
+  if (R.geste) h += ligne('Geste commercial', `− ${esc(euros(R.geste))}`, 'dq-ligne--moins');
+  if (R.supplement) h += ligne(`Délai ${esc(DELAIS(E.T)[R.delai][0])}`, esc(euros(R.supplement)));
+  if (R.arrondi > 0) h += ligne('Arrondi commande', esc(euros(R.arrondi)));
+  h += ligne(R.provisoire ? 'Sous-total provisoire TTC' : 'Total TTC', esc(euros(R.total)), 'dq-ligne--total');
+  h += '</div>';
+  $('#dq-detail-corps').innerHTML = h;
+}
+
+// LE TIROIR DES VÊTEMENTS : sur un écran étroit et bas (le cadre du Dashboard en portrait), la colonne de
+// gauche glisse par-dessus le canvas ; on l'ouvre en touchant le nom du vêtement.
+const enTiroir = matchMedia('(max-width: 960px) and (max-height: 1000px) and (min-width: 600px)');
+function tiroir(ouvert) {
+  document.body.classList.toggle('dq-tiroir', ouvert);
+  $('#dq-produit').setAttribute('aria-expanded', String(ouvert));
+  if (ouvert) $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'center' });
+}
+
+// ------------------------------------------------------------------ les écouteurs
+function brancher() {
+  $('#dq-produit').addEventListener('click', () => {
+    if (enTiroir.matches) tiroir(!document.body.classList.contains('dq-tiroir'));
+    else $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  $('#dq-voile').addEventListener('click', () => tiroir(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('dq-tiroir')) tiroir(false); });
+  enTiroir.addEventListener('change', () => tiroir(false));
+  $('#dq-liste').addEventListener('click', (e) => { const b = e.target.closest('[data-pid]'); if (b) { choisirProduit(b.dataset.pid); tiroir(false); } });
+  $('#dq-rayons').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rayon]');
+    if (!b) return;
+    E.rayon = b.dataset.rayon;
+    dessinerListe();
+    $('#dq-liste').scrollTop = 0;
+  });
+  $('#dq-scene').addEventListener('click', (e) => { const b = e.target.closest('[data-zone]'); if (b) basculerZone(b.dataset.zone); });
+  document.querySelector('.dq-seg--vue').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vue]');
+    if (!b || b.dataset.vue === E.vue) return;
+    E.vue = b.dataset.vue;
+    dessinerScene(); planifier();
+  });
+  $('#dq-couleurs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-couleur]');
+    if (!b) return;
+    E.couleur = b.dataset.couleur;
+    for (const x of document.querySelectorAll('.dq-pastille')) x.setAttribute('aria-pressed', String(x === b));
+    $('#dq-couleur-nom').textContent = couleur()?.label || '';
+    const hex = couleur()?.hex || '#d6dde3';
+    $('.dq-tissu')?.setAttribute('fill', hex);
+    const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
+    for (const x of document.querySelectorAll('.dq-trait, .dq-pli')) x.style.stroke = trait;
+    $('#dq-scene').classList.toggle('dq-scene--sombre', sombre(hex));
+    planifier();
+  });
+  $('#dq-echelle').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) poserQte(b.dataset.n); });
+
+  // La quantité : les boutons, ou le clavier (chiffres seulement).
+  $('#dq-reglages').addEventListener('click', (e) => {
+    const q = e.target.closest('[data-qte]');
+    if (q) { poserQte(E.n + +q.dataset.qte); return; }
+    const o = e.target.closest('[data-olda]');
+    if (o) { E.olda = o.dataset.olda === '1'; planifier(); return; }
+    const d = e.target.closest('[data-d]');
+    if (d) { E.delai = d.dataset.d; for (const x of $('#dq-delais').children) x.setAttribute('aria-checked', String(x === d)); planifier(); return; }
+    const s = e.target.closest('[data-etat]');
+    if (s) { E.etat = s.dataset.etat; planifier(); return; }
+    const l = e.target.closest('[data-logos]');
+    if (l) { E.nbLogos = Math.max(1, Math.min(E.zones.size, E.nbLogos + +l.dataset.logos)); planifier(); }
+  });
+  const qte = $('#dq-qte');
+  qte.addEventListener('focus', () => qte.select());
+  qte.addEventListener('input', () => {
+    const v = qte.value.replace(/\D/g, '').slice(0, 3);
+    if (qte.value !== v) qte.value = v;
+    if (v) { E.n = Math.max(1, +v); planifier(); }
+  });
+  qte.addEventListener('blur', () => { if (!qte.value || +qte.value < 1) qte.value = E.n = 1; planifier(); });
+  qte.addEventListener('keydown', (e) => { if (e.key === 'Enter') qte.blur(); });
+  const geste = $('#dq-geste');
+  geste.addEventListener('focus', () => geste.select());
+  geste.addEventListener('input', () => {
+    const v = geste.value.replace(/\D/g, '').slice(0, 4);
+    if (geste.value !== v) geste.value = v;
+    E.geste = +v || 0;
+    R = calculer(entree());
+    dessinerDetail();
+    planifier();
+  });
+  geste.addEventListener('keydown', (e) => { if (e.key === 'Enter') geste.blur(); });
+
+  $('#dq-total').addEventListener('click', ouvrirDetail);
+  $('#dq-nouveau').addEventListener('click', nouveau);
+  $('#dq-copier').addEventListener('click', copier);
+  $('#dq-detail-copier').addEventListener('click', copier);
+  const d = $('#dq-detail');
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-fermer]')) d.close(); });
+
+  // Les tarifs restent à jour : toutes les 10 minutes, et au réveil de la tablette.
+  const rafraichir = () => charger({ catalogue: false }).then(() => planifier({ delais: true, liste: true })).catch(() => { E.connecte = false; planifier(); });
+  setInterval(() => { if (!document.hidden) rafraichir(); }, 10 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - E.misAJour > 60e3) rafraichir(); });
+  addEventListener('online', rafraichir);
+  addEventListener('offline', () => { E.connecte = false; planifier(); });
+}
+
+// ------------------------------------------------------------------ le démarrage
+function ecranErreur(e) {
+  const ferme = e?.statut === 401 || e?.statut === 403 || e?.statut === 404;
+  $('#dq-note-liste').textContent = '';
+  $('#dq-liste').innerHTML = ferme
+    ? '<p class="dq-vide"><b>BAT Studio ne répond pas ici</b>Ouvrez Devis rapide depuis le Dashboard : <a href="https://olda.myolda.com/devis/">olda.myolda.com</a>.</p>'
+    : '<p class="dq-vide"><b>Connexion impossible</b>Les tarifs de BAT Studio ne sont pas joignables.<br><br><button type="button" class="olda-btn olda-btn--secondaire" id="dq-reessayer">Réessayer</button></p>';
+  $('#dq-reessayer')?.addEventListener('click', demarrer);
+}
+
+async function demarrer() {
+  $('#dq-note-liste').textContent = 'Chargement…';
+  const cache = lireCache();
+  // Le cache d'abord : l'écran s'ouvre sur les derniers tarifs, l'API les remplace dans la foulée.
+  if (cache?.produits?.length && !E.produits.length) {
+    appliquer(cache);
+    lancer();
+  }
+  try {
+    await charger();
+    if (!$('#dq-liste [data-pid]')) lancer();
+    else if (!produit()) nouveau();
+    else { dessinerListe(); planifier({ tout: true }); }
+  } catch (e) {
+    if (!E.produits.length) { ecranErreur(e); return; }
+    E.connecte = false;
+  }
+  precharger();
+  planifier({ tout: true });
+}
+let lance = false;
+function lancer() {
+  if (lance) return;
+  lance = true;
+  if (!restaurer()) nouveau(); else planifier({ tout: true });
+  precharger();
+}
+
+lireTT();
+brancher();
+demarrer();
