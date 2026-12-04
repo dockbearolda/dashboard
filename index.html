@@ -652,7 +652,7 @@
       <p class="hint">Tes modifications sont déjà enregistrées sur cet appareil. Pour les envoyer sur le portail (téléphone, PC, collègues), il faut une seule fois un jeton GitHub. Il reste sur cet appareil.</p>
       <ol class="steps">
         <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton GitHub</a></li>
-        <li>Repository access → <b>Only select repositories</b> → <b>dockbearolda.github.io</b></li>
+        <li>Repository access → <b>Only select repositories</b> → <b>dashboard</b></li>
         <li>Permissions → <b>Contents</b> → <b>Read and write</b>, puis « Generate token »</li>
         <li>Colle-le ci-dessous</li>
       </ol>
@@ -675,7 +675,7 @@
 (() => {
   // Ouvert dans un cadre du Dashboard lui-même (bouton « ‹ Dashboard » d'une appli en onglet) : on prévient le Dashboard du dessus.
   try { if (top !== self && top.location.origin === location.origin) top.postMessage({ olda: 'dash-home' }, location.origin); } catch (_) {}
-  const REPO = 'dockbearolda/dockbearolda.github.io', FILE = 'shortcuts.json';
+  const REPO = 'dockbearolda/dashboard', FILE = 'shortcuts.json';
   const LS_DATA = 'olda_portal_v1', LS_TOKEN = 'olda_portal_token';
 
   // Pictogrammes et dégradés des apps : icones-apps.js (le même jeu que le menu « OLDA » des applis)

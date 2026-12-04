@@ -1,6 +1,6 @@
 /* La bulle de discussion de l'équipe OLDA : une ligne suffit pour la poser dans n'importe quelle appli.
  *
- *   <script src="https://dockbearolda.github.io/bulle.js" defer></script>
+ *   <script src="https://olda.myolda.com/bulle.js" defer></script>
  *
  * Trois bulles : la discussion, les Tâches (la blanche, le centre : les notifications de BAT Studio et du
  * planning, et les tâches que Loïc envoie depuis la discussion ; on y répond, on n'en sort pas) et la
@@ -1715,7 +1715,7 @@
   // ON RÉPOND, ON N'OUVRE PAS (25/11/2026, Charlie : « tout doit se gérer depuis le centre, ils n'ont plus qu'à
   // valider ou non ») : plus de « Ouvrir le planning / la presse / Ouvrir » ; les bulles du planning ouvrent
   // déjà les cartes. Restent seulement les boutons vers ce qui ne se fait qu'ailleurs : Créer le PRT, Refaire
-  // le BAT, Prendre les cotes, Trotec Maker.
+  // le BAT, Prendre les cotes, Gabarits Laser.
   function reponsesNotif(n){
     const vu = { label: 'Vu', cls: 'oui', fn: () => {} };
     switch (n.type) {
@@ -1726,7 +1726,7 @@
         ? [{ label: 'Oui, en production', cls: 'oui', fn: () => payerT(n, true) }, { label: 'Pas encore', cls: 'non', fn: () => payerT(n, false) }]
         : [];
       case 'bat-relance': return n.copie ? [{ label: 'Copier le lien', cls: 'go', fn: () => copierT(n) }] : [];
-      case 'laser-valide': return [{ label: 'Ouvrir Trotec Maker', cls: 'go', fn: ouvrirGabaritsT }, { label: 'Vu', cls: 'oui', fn: () => {} }];
+      case 'laser-valide': return [{ label: 'Ouvrir Gabarits Laser', cls: 'go', fn: ouvrirGabaritsT }, { label: 'Vu', cls: 'oui', fn: () => {} }];
       case 'laser-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: ouvrirGabaritsT }];
       case 'bat-valide': return [{ label: 'Prendre les cotes', cls: 'go', fn: () => ouvrirCotesT(n) }];
       case 'bat-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: () => ouvrirBatT(n.projetId ? `/?projet=${encodeURIComponent(n.projetId)}` : n.lien) }];

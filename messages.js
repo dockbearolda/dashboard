@@ -1,7 +1,7 @@
 /* Les messages OLDA : le même toast et la même fenêtre de confirmation dans toutes les applis
  * (Dashboard, planning, BAT Studio, Stock textile). Une ligne suffit pour les poser :
  *
- *   <script src="https://dockbearolda.github.io/messages.js"></script>
+ *   <script src="https://olda.myolda.com/messages.js"></script>
  *
  * Source unique : ce fichier, dans le dépôt du Dashboard (comme bulle.js et barre.js).
  * Tout vit dans un Shadow DOM : les styles de l'appli n'y entrent pas, rien n'en sort.
