@@ -41,20 +41,24 @@
       <div class="olda-cote__corps" id="dq-liste"></div>
     </aside>
 
-    <!-- CENTRE : le vêtement en grand. On touche l'endroit du logo ; le prix suit. -->
+    <!-- CENTRE : les références du devis, puis le vêtement en grand. On touche l'endroit du logo ; le prix suit. -->
     <main class="olda-centre dq-centre" id="dq-centre">
+      <!-- Les références du devis, toute la largeur : chacune son vêtement, sa couleur, sa quantité et SON TOTAL. -->
       <div class="dq-haut">
-        <button type="button" class="dq-produit" id="dq-produit" aria-controls="dq-cote-vetement" title="Changer de vêtement"></button>
+        <div class="dq-refs" id="dq-refs" role="tablist" aria-label="Références du devis"></div>
+        <button type="button" class="dq-ref-plus" id="dq-ajouter" title="Ajouter une autre référence au devis" aria-label="Ajouter une référence"><span class="olda-i olda-i--plus" aria-hidden="true"></span><span class="dq-ref-plus__lib">Référence</span></button>
+      </div>
+      <div class="dq-scene-zone"><div class="dq-scene" id="dq-scene"></div></div>
+      <!-- Sous le vêtement : sa face (Devant / Dos) et sa couleur. -->
+      <div class="dq-vue-couleurs">
         <div class="dq-seg dq-seg--vue" role="tablist" aria-label="Face du vêtement">
           <button type="button" role="tab" data-vue="front" aria-selected="true">Devant<i class="dq-badge" hidden></i></button>
           <button type="button" role="tab" data-vue="back" aria-selected="false">Dos<i class="dq-badge" hidden></i></button>
         </div>
-        <span class="dq-haut__vide" aria-hidden="true"></span>
+        <div class="dq-couleurs" id="dq-couleurs"></div>
       </div>
-      <div class="dq-scene-zone"><div class="dq-scene" id="dq-scene"></div></div>
-      <div class="dq-couleurs" id="dq-couleurs"></div>
       <section class="dq-echelle" aria-label="Prix selon la quantité">
-        <p class="dq-echelle__titre">Prix la pièce, selon la quantité</p>
+        <p class="dq-echelle__titre" id="dq-echelle-titre">Prix la pièce, selon la quantité</p>
         <div class="dq-echelle__grille" id="dq-echelle"></div>
       </section>
     </main>

@@ -7,6 +7,8 @@
 //
 // Trois gestes : choisir le vêtement (gauche), toucher l'endroit du logo (centre), régler la
 // quantité (droite). Le prix, lui, est toujours là, en bas à droite.
+// Un client en demande souvent plusieurs : chaque référence (vêtement, couleur, emplacements, quantité)
+// a sa pastille au-dessus du vêtement, avec son total ; le logo, le délai et le geste valent pour tout le devis.
 
 import {
   ZONES, ETATS, DELAIS, calculer, echelle, euros, texteEbp, lireTarifs, lireTgca, prixZone, refKey,
@@ -22,19 +24,29 @@ const ECHELLE = [1, 2, 5, 10, 20, 30, 50];
 const E = {
   produits: [], T: lireTarifs(), tgca: 4,
   connecte: null, misAJour: 0,          // null = pas encore su ; true = à jour ; false = hors ligne (derniers tarifs)
-  rayon: 'HOMME', pid: null, couleur: null, vue: 'front',
-  zones: new Set(['coeur']), n: 1, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0,
+  rayon: 'HOMME', vue: 'front',
+  lignes: [], active: 0,                // les références du devis ; `active` = celle qu'on règle
+  olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0,
 };
-const ARRIERE = () => ({ vue: 'front', zones: new Set(['coeur']), n: 1, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0 });
+const ARRIERE = () => ({ vue: 'front', active: 0, olda: false, etat: 'ready', nbLogos: 1, delai: 'std', geste: 0 });
+const MAX_LIGNES = 12;
+let numLigne = 0;
+const nouvelleLigne = (o = {}) => ({ id: 'r' + (++numLigne), pid: null, couleur: null, zones: new Set(['coeur']), n: 1, ...o });
+const L = () => E.lignes[E.active];
 
 const RAYONS = [['HOMME', 'Homme'], ['FEMME', 'Femme'], ['ENFANT', 'Enfant'], ['BEBE', 'Bébé']];
 const rayonDe = (p) => (['HOMME', 'FEMME', 'ENFANT', 'BEBE'].includes(p.category) ? p.category : 'AUTRE');
 const TYPES = ['T-shirt', 'Sweat', 'Débardeur'];
 const PLURIEL = { 'T-shirt': 'T-shirts', Sweat: 'Sweats', 'Débardeur': 'Débardeurs', Pochette: 'Pochettes', 'Tote bag': 'Totes' };
 
-const produit = () => E.produits.find((p) => p.id === E.pid) || null;
+const produitDe = (l) => E.produits.find((p) => p.id === l?.pid) || null;
+const produit = () => produitDe(L());
 const forme = (p) => (p?.sleeveType === 'long' ? 'sweat' : p?.sleeveType === 'sleeveless' ? 'debardeur' : 'tee');
-const couleur = () => produit()?.colors?.find((c) => c.slug === E.couleur) || produit()?.colors?.[0] || null;
+const couleurDe = (l) => { const p = produitDe(l); return p?.colors?.find((c) => c.slug === l.couleur) || p?.colors?.[0] || null; };
+const couleur = () => couleurDe(L());
+// Les logos posés dans tout le devis : la préparation se compte une fois par logo différent, au plus un par emplacement.
+const posees = () => E.lignes.reduce((s, l) => s + (produitDe(l) ? l.zones.size : 0), 0);
+const borneLogos = () => { E.nbLogos = Math.max(1, Math.min(E.nbLogos, posees())); };
 
 // ------------------------------------------------------------------ l'API
 async function lire(chemin) {
@@ -124,9 +136,12 @@ function precharger() {
 }
 
 // ------------------------------------------------------------------ le calcul
-const entree = (extra = {}) => ({
-  produit: produit(), n: E.n, zones: [...E.zones], olda: E.olda, nbLogos: E.nbLogos, etat: E.etat, delai: E.delai, geste: E.geste,
-  tarifs: E.T, tt: ttDe(produit()?.refSupplier), tgca: E.tgca, ...extra,
+const entree = () => ({
+  lignes: E.lignes.map((l) => {
+    const p = produitDe(l);
+    return { id: l.id, produit: p, couleur: couleurDe(l)?.label || '', n: l.n, zones: [...l.zones], tt: ttDe(p?.refSupplier) };
+  }),
+  olda: E.olda, nbLogos: E.nbLogos, etat: E.etat, delai: E.delai, geste: E.geste, tarifs: E.T, tgca: E.tgca,
 });
 let R = null;
 
@@ -208,13 +223,13 @@ function majZones() {
   const p = produit();
   for (const b of document.querySelectorAll('.dq-zone')) {
     const id = b.dataset.zone;
-    const on = E.zones.has(id);
+    const on = L().zones.has(id);
     b.setAttribute('aria-pressed', String(on));
     b.querySelector('.olda-i').className = 'olda-i ' + (on ? 'olda-i--valider' : 'olda-i--plus');
     const prix = p ? prixZone(id, p, E.T, E.olda) : null;
     const el = b.querySelector('[data-prix]');
     el.textContent = prix == null ? 'devis' : euros(prix);
-    b.classList.toggle('dq-zone--efface', !on && (id === 'coeur' || id === 'anticoeur') && E.zones.has('grandAvant'));
+    b.classList.toggle('dq-zone--efface', !on && (id === 'coeur' || id === 'anticoeur') && L().zones.has('grandAvant'));
   }
 }
 
@@ -224,8 +239,8 @@ function dessinerCouleurs() {
   const cs = p?.colors || [];
   if (!cs.length) { hote.innerHTML = ''; return; }
   const c = couleur();
-  hote.innerHTML = `<div class="dq-couleurs__nom" id="dq-couleur-nom">${esc(c?.label || '')}</div>
-    <div class="dq-couleurs__rang" role="group" aria-label="Couleur">${cs.map((k) => `<button type="button" class="dq-pastille" data-couleur="${esc(k.slug)}" style="--c:${esc(k.hex || '#d6dde3')}" aria-pressed="${k.slug === c?.slug}" aria-label="${esc(k.label)}" title="${esc(k.label)}"></button>`).join('')}</div>`;
+  // Le nom de la couleur choisie est écrit sur la pastille de la référence, au-dessus du vêtement.
+  hote.innerHTML = `<div class="dq-couleurs__rang" role="group" aria-label="Couleur">${cs.map((k) => `<button type="button" class="dq-pastille" data-couleur="${esc(k.slug)}" style="--c:${esc(k.hex || '#d6dde3')}" aria-pressed="${k.slug === c?.slug}" aria-label="${esc(k.label)}" title="${esc(k.label)}"></button>`).join('')}</div>`;
   const rang = hote.querySelector('.dq-couleurs__rang'), on = rang.querySelector('[aria-pressed="true"]');
   if (on) rang.scrollLeft += on.getBoundingClientRect().left - rang.getBoundingClientRect().left - (rang.clientWidth - on.offsetWidth) / 2;
 }
@@ -253,7 +268,7 @@ function dessinerListe() {
   $('#dq-liste').innerHTML = types.map((t) => `<div class="olda-nav__groupe">${esc(PLURIEL[t] || t)}</div>` + liste.filter((p) => (p.type || 'Autre') === t).map((p) => {
     const img = vignetteUrl(p.colors?.[0]?.vignette);
     const ref = p.refSupplier || p.name || 'Modèle';
-    return `<button type="button" class="olda-element" data-pid="${esc(p.id)}" aria-current="${p.id === E.pid}">
+    return `<button type="button" class="olda-element" data-pid="${esc(p.id)}" aria-current="${p.id === L()?.pid}">
       <span class="olda-element__vignette">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : silhouette(forme(p))}</span>
       <span class="olda-element__texte"><span class="olda-element__titre">${p.refInternal ? `<span class="olda-element__num">${esc(p.refInternal)}</span>` : ''}<span>${esc(ref)}</span></span>
       <span class="olda-element__note" data-note>${esc(notePrix(p))}</span></span></button>`;
@@ -282,26 +297,32 @@ function dessinerEtats() {
   const hote = $('#dq-etats');
   for (const b of $('#dq-origine').children) b.setAttribute('aria-checked', String((b.dataset.olda === '1') === E.olda));
   if (E.olda) { hote.innerHTML = '<p class="dq-note">Logo de la collection OLDA : rien à préparer.</p>'; return; }
-  if (!E.zones.size) { hote.innerHTML = '<p class="dq-note">Touchez un emplacement sur le vêtement pour poser un logo.</p>'; return; }
+  const nb = posees();
+  if (!nb) { hote.innerHTML = '<p class="dq-note">Touchez un emplacement sur le vêtement pour poser un logo.</p>'; return; }
   const t = E.T;
   const prix = { existing: t.existing, ready: t.ready, simple: t.simple, complex: null };
   hote.innerHTML = Object.entries(ETATS).map(([k, nom]) => `<button type="button" class="dq-etat" role="radio" data-etat="${k}" aria-checked="${E.etat === k}"><b>${nom}</b><span>${prix[k] == null ? 'sur devis' : euros(prix[k])}</span></button>`).join('')
-    + (E.zones.size > 1 ? `<div class="dq-multi"><span>Logos différents</span><div class="dq-pas"><button type="button" class="dq-pas__btn" data-logos="-1" aria-label="Un logo de moins"${E.nbLogos <= 1 ? ' disabled' : ''}>−</button><output aria-live="polite">${E.nbLogos}</output><button type="button" class="dq-pas__btn" data-logos="1" aria-label="Un logo de plus"${E.nbLogos >= E.zones.size ? ' disabled' : ''}>+</button></div></div>` : '');
+    + (nb > 1 ? `<div class="dq-multi"><span>Logos différents</span><div class="dq-pas"><button type="button" class="dq-pas__btn" data-logos="-1" aria-label="Un logo de moins"${E.nbLogos <= 1 ? ' disabled' : ''}>−</button><output aria-live="polite">${E.nbLogos}</output><button type="button" class="dq-pas__btn" data-logos="1" aria-label="Un logo de plus"${E.nbLogos >= nb ? ' disabled' : ''}>+</button></div></div>` : '');
 }
 
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const nomRef = (l) => { const p = produitDe(l); return p ? p.refSupplier || p.name || 'Modèle' : 'Vêtement'; };
 function dessinerPrix() {
   const p = produit();
   R = calculer(entree());
+  const plusieurs = E.lignes.length > 1;
   const t = $('#dq-total');
   // Le chiffre
   let montant, lib, sous;
-  if (!p) { montant = '—'; lib = 'Total TTC'; sous = 'Choisissez un vêtement'; }
-  else if (R.horsGrille) { montant = '—'; lib = 'Sur devis'; sous = 'Ce modèle ne se chiffre pas ici'; }
+  if (!E.lignes.some(produitDe)) { montant = '—'; lib = 'Total TTC'; sous = 'Choisissez un vêtement'; }
+  else if (R.horsGrille) { montant = '—'; lib = 'Sur devis'; sous = 'Un modèle ne se chiffre pas ici'; }
   else {
     montant = (R.provisoire ? '≈ ' : '') + euros(R.total);
     lib = R.provisoire ? 'Sous-total provisoire' : 'Total TTC';
-    sous = `${pluriel(R.pieces, 'pièce')} · ${euros(Math.round(R.total / Math.max(1, R.pieces) * 100) / 100)} la pièce${R.geste ? ` · geste − ${euros(R.geste)}` : ''}`;
+    // Ce qui s'ajoute aux totaux des références (qui sont au-dessus du vêtement) : dit ici, pour que le compte tombe juste.
+    const dont = [R.graphisme ? `logo ${euros(R.graphisme)}` : '', R.supplement ? `délai ${euros(R.supplement)}` : ''].filter(Boolean).join(', ');
+    sous = (plusieurs ? `${pluriel(E.lignes.length, 'référence')} · ${pluriel(R.pieces, 'pièce')}` : `${pluriel(R.pieces, 'pièce')} · ${euros(Math.round(R.total / Math.max(1, R.pieces) * 100) / 100)} la pièce`)
+      + (dont ? ` · dont ${dont}` : '') + (R.geste ? ` · geste − ${euros(R.geste)}` : '');
   }
   const avant = $('#dq-total-montant').textContent;
   $('#dq-total-montant').textContent = montant;
@@ -314,7 +335,7 @@ function dessinerPrix() {
   let al = null;
   if (R.horsGrille) al = ['warn', 'Pochettes, totes, casquettes : le prix se donne sur devis, avec l’atelier.'];
   else if (R.graphiques.some((g) => g.etat === 'complex' && g.montant == null)) al = ['warn', 'Logo à créer : la création se chiffre sur devis.'];
-  else if (R.provisoire && p) al = ['warn', 'Prix provisoire : une ligne est sur devis.'];
+  else if (R.provisoire && E.lignes.some(produitDe)) al = ['warn', 'Prix provisoire : une ligne est sur devis.'];
   else if (R.pro) al = ['warn', 'À partir de 100 pièces d’une série : devis professionnel.'];
   else if (R.enAttente) al = ['info', 'Prix du textile en cours de vérification…'];
   const a = $('#dq-alerte');
@@ -322,17 +343,19 @@ function dessinerPrix() {
   if (al) { a.textContent = al[1]; a.classList.toggle('dq-alerte--info', al[0] === 'info'); }
 
   // Les notes
-  const zs = [...E.zones].map((z) => ZONES[z].nom.toLowerCase());
-  $('#dq-note-commande').textContent = p ? `${p.refSupplier || p.name} · ${pluriel(E.n, 'pièce')}${zs.length ? ' · ' + zs.length + ' logo' + (zs.length > 1 ? 's' : '') : ' · sans logo'}` : '';
-  $('#dq-produit').innerHTML = p ? `<span class="dq-changer">Changer</span>${esc([p.refInternal, p.refSupplier].filter(Boolean).join(' ') || p.name)}<small>${esc(p.type || '')}${rayonDe(p) === 'AUTRE' ? '' : ' · ' + esc(RAYONS.find(([k]) => k === rayonDe(p))[1].toLowerCase())}${couleur() ? ' · ' + esc(couleur().label) : ''}</small>` : '';
+  const nz = L().zones.size;
+  $('#dq-note-commande').textContent = plusieurs ? `${pluriel(E.lignes.length, 'référence')} · ${pluriel(R.pieces, 'pièce')}`
+    : p ? `${p.refSupplier || p.name} · ${pluriel(L().n, 'pièce')}${nz ? ` · ${pluriel(nz, 'logo')}` : ' · sans logo'}` : '';
 
-  // L'échelle des quantités
-  const lignes = p && !R.horsGrille ? echelle(entree(), ECHELLE) : [];
-  $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier" data-n="${l.n}" aria-current="${l.n === E.n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '≈ ' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
+  // L'échelle des quantités : celle de la référence qu'on règle.
+  const art = R.articles[E.active];
+  const lignes = p && !art?.horsGrille ? echelle(entree(), ECHELLE, E.active) : [];
+  $('#dq-echelle-titre').textContent = plusieurs && art ? `${art.titre} · prix la pièce, selon la quantité` : 'Prix la pièce, selon la quantité';
+  $('#dq-echelle').innerHTML = (lignes.length ? lignes : ECHELLE.map((n) => ({ n, piece: null }))).map((l) => `<button type="button" class="dq-palier" data-n="${l.n}" aria-current="${l.n === L().n}"><span class="dq-palier__n">${l.n}<span class="dq-long"> pièce${l.n > 1 ? 's' : ''}</span><span class="dq-court"> pc${l.n > 1 ? 's' : ''}</span></span><span class="dq-palier__prix">${l.piece == null ? '—' : (l.provisoire ? '≈ ' : '') + euros(Math.round(l.piece * 100) / 100)}</span></button>`).join('');
 
   // Les badges Devant / Dos
   const sur = { front: 0, back: 0 };
-  for (const z of E.zones) sur[ZONES[z].face === 'back' ? 'back' : 'front']++;
+  for (const z of L().zones) sur[ZONES[z].face === 'back' ? 'back' : 'front']++;
   for (const b of document.querySelectorAll('[data-vue]')) {
     const i = b.querySelector('.dq-badge');
     const n = sur[b.dataset.vue];
@@ -340,8 +363,35 @@ function dessinerPrix() {
     b.setAttribute('aria-selected', String(b.dataset.vue === E.vue));
   }
   const exact = document.activeElement?.id === 'dq-qte';
-  if (!exact) $('#dq-qte').value = E.n;
-  $('[data-qte="-1"]').disabled = E.n <= 1;
+  if (!exact) $('#dq-qte').value = L().n;
+  $('[data-qte="-1"]').disabled = L().n <= 1;
+  dessinerRefs();
+}
+
+// LES RÉFÉRENCES DU DEVIS, au-dessus du vêtement : chacune avec sa quantité et son total. On en touche une
+// pour la régler ; « + Référence » (toujours visible, au bout) en ajoute une, copie de celle qu'on règle.
+let activeVue = -1;
+function dessinerRefs() {
+  const hote = $('#dq-refs');
+  const plusieurs = E.lignes.length > 1;
+  hote.innerHTML = E.lignes.map((l, i) => {
+    const a = R?.articles[i], on = i === E.active, c = couleurDe(l), nom = nomRef(l);
+    const prix = !a || !produitDe(l) ? '—' : a.unit != null ? euros(a.net) : a.lignes.some((x) => x.note === 'prix TopTex en cours…') ? '…' : 'sur devis';
+    const titre = `${nom}${c ? ' ' + c.label : ''} · ${pluriel(l.n, 'pièce')} · ${prix}`;
+    return `<div class="dq-ref${on ? ' est-active' : ''}${l.neuf ? ' dq-ref--neuf' : ''}">
+      <button type="button" class="dq-ref__btn" role="tab" data-ref="${i}" aria-selected="${on}" aria-label="${esc(titre)}" title="${on ? 'Changer de vêtement' : 'Régler cette référence'}">
+        <span class="dq-ref__nom">${on ? '<span class="dq-changer">Changer</span>' : ''}${c ? `<i class="dq-ref__point" style="--c:${esc(c.hex || '#d6dde3')}"></i>` : ''}${esc(nom)}${c ? `<small>${esc(c.label)}</small>` : ''}</span>
+        <span class="dq-ref__prix">${l.n} pc${l.n > 1 ? 's' : ''} · <b>${esc(prix)}</b></span>
+      </button>${on && plusieurs ? `<button type="button" class="dq-ref__retirer" data-retirer="${i}" aria-label="Retirer ${esc(nom)}${c ? ' ' + esc(c.label) : ''}" title="Retirer cette référence"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button>` : ''}
+    </div>`;
+  }).join('');
+  $('#dq-ajouter').disabled = E.lignes.length >= MAX_LIGNES;
+  for (const l of E.lignes) delete l.neuf;
+  if (activeVue !== E.active) {
+    activeVue = E.active;
+    const on = hote.querySelector('.est-active');
+    if (on) hote.scrollLeft += on.getBoundingClientRect().left - hote.getBoundingClientRect().left - (hote.clientWidth - on.offsetWidth) / 2;
+  }
 }
 
 function dessinerStatut() {
@@ -359,6 +409,7 @@ function planifier(o = {}) {
   aFaire = { ...aFaire, ...o };
   cancelAnimationFrame(attente);
   attente = requestAnimationFrame(() => {
+    if (!E.lignes.length) return;   // pas encore de devis (le catalogue arrive)
     const f = aFaire; aFaire = {};
     if (f.liste) majNotesListe();
     if (f.delais) dessinerDelais();
@@ -369,37 +420,55 @@ function planifier(o = {}) {
 }
 
 // La séance tient dans l'onglet : recharger la page ne fait pas perdre le devis.
-const CLE_SEANCE = 'olda-devis-seance-v1';
+const CLE_SEANCE = 'olda-devis-seance-v2';
 function garder() {
-  try { sessionStorage.setItem(CLE_SEANCE, JSON.stringify({ pid: E.pid, couleur: E.couleur, vue: E.vue, rayon: E.rayon, zones: [...E.zones], n: E.n, olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste })); } catch { /* ignoré */ }
+  try {
+    sessionStorage.setItem(CLE_SEANCE, JSON.stringify({
+      lignes: E.lignes.map((l) => ({ pid: l.pid, couleur: l.couleur, zones: [...l.zones], n: l.n })), active: E.active,
+      vue: E.vue, rayon: E.rayon, olda: E.olda, etat: E.etat, nbLogos: E.nbLogos, delai: E.delai, geste: E.geste,
+    }));
+  } catch { /* ignoré */ }
 }
 function restaurer() {
   try {
     const s = JSON.parse(sessionStorage.getItem(CLE_SEANCE) || 'null');
-    if (!s || !E.produits.some((p) => p.id === s.pid)) return false;
-    Object.assign(E, { pid: s.pid, couleur: s.couleur, vue: s.vue === 'back' ? 'back' : 'front', rayon: s.rayon || E.rayon, zones: new Set((s.zones || []).filter((z) => ZONES[z])), n: Math.max(1, +s.n || 1), olda: !!s.olda, etat: ETATS[s.etat] ? s.etat : 'ready', nbLogos: Math.max(1, +s.nbLogos || 1), delai: ['std', 'express', 'today'].includes(s.delai) ? s.delai : 'std', geste: Math.max(0, +s.geste || 0) });
+    const lignes = (s?.lignes || []).filter((l) => E.produits.some((p) => p.id === l.pid))
+      .map((l) => nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set((l.zones || []).filter((z) => ZONES[z])), n: Math.max(1, Math.min(999, +l.n || 1)) }));
+    if (!lignes.length) return false;
+    Object.assign(E, {
+      lignes, active: Math.max(0, Math.min(lignes.length - 1, +s.active || 0)),
+      vue: s.vue === 'back' ? 'back' : 'front', rayon: s.rayon || E.rayon, olda: !!s.olda, etat: ETATS[s.etat] ? s.etat : 'ready',
+      nbLogos: Math.max(1, +s.nbLogos || 1), delai: ['std', 'express', 'today'].includes(s.delai) ? s.delai : 'std', geste: Math.max(0, +s.geste || 0),
+    });
+    borneLogos();
     return true;
   } catch { return false; }
 }
 
 // ------------------------------------------------------------------ les gestes
-function choisirProduit(id) {
-  const p = E.produits.find((x) => x.id === id);
-  if (!p) return;
-  E.pid = id;
-  E.rayon = rayonDe(p);
-  if (!p.colors?.some((c) => c.slug === E.couleur)) E.couleur = p.colors?.[0]?.slug || null;
-  // Les emplacements qui n'existent pas sur ce vêtement (une manche sur un débardeur) s'effacent.
-  const dispo = new Set(Object.values(FORMES[forme(p)].zones).flatMap((z) => Object.keys(z)));
-  for (const z of [...E.zones]) if (!dispo.has(z)) E.zones.delete(z);
-  E.nbLogos = Math.max(1, Math.min(E.nbLogos, E.zones.size));
-  demanderTT(p.refSupplier, { devant: true });
-  for (const b of document.querySelectorAll('#dq-liste [data-pid]')) b.setAttribute('aria-current', String(b.dataset.pid === id));
+// Le vêtement, sa couleur et ses emplacements ont changé : la scène, les couleurs et la liste suivent.
+function redessinerReference() {
+  const p = produit();
+  if (p && rayonDe(p) !== E.rayon && rayonDe(p) !== 'AUTRE') { E.rayon = rayonDe(p); dessinerListe(); }
+  else for (const b of document.querySelectorAll('#dq-liste [data-pid]')) b.setAttribute('aria-current', String(b.dataset.pid === L().pid));
   dessinerScene(); dessinerCouleurs();
   planifier();
 }
+function choisirProduit(id) {
+  const p = E.produits.find((x) => x.id === id);
+  if (!p) return;
+  const l = L();
+  l.pid = id;
+  if (!p.colors?.some((c) => c.slug === l.couleur)) l.couleur = p.colors?.[0]?.slug || null;
+  // Les emplacements qui n'existent pas sur ce vêtement (une manche sur un débardeur) s'effacent.
+  const dispo = new Set(Object.values(FORMES[forme(p)].zones).flatMap((z) => Object.keys(z)));
+  for (const z of [...l.zones]) if (!dispo.has(z)) l.zones.delete(z);
+  borneLogos();
+  demanderTT(p.refSupplier, { devant: true });
+  redessinerReference();
+}
 function basculerZone(id) {
-  const z = E.zones;
+  const z = L().zones;
   if (z.has(id)) z.delete(id);
   else {
     z.add(id);
@@ -407,15 +476,44 @@ function basculerZone(id) {
     if (id === 'grandAvant') { z.delete('coeur'); z.delete('anticoeur'); }
     if (id === 'coeur' || id === 'anticoeur') z.delete('grandAvant');
   }
-  E.nbLogos = Math.max(1, Math.min(E.nbLogos, z.size));
+  borneLogos();
   planifier();
 }
-const poserQte = (n) => { E.n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); planifier(); };
+const poserQte = (n) => { L().n = Math.max(1, Math.min(999, Math.floor(+n) || 1)); planifier(); };
+
+function activer(i) {
+  if (i === E.active || !E.lignes[i]) return;
+  E.active = i;
+  redessinerReference();
+  $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+// Une référence de plus : la copie de celle qu'on règle (même vêtement, couleur, emplacements, quantité).
+function ajouter() {
+  if (E.lignes.length >= MAX_LIGNES) return;
+  const l = L();
+  E.lignes.splice(E.active + 1, 0, nouvelleLigne({ pid: l.pid, couleur: l.couleur, zones: new Set(l.zones), n: l.n, neuf: true }));
+  activer(E.active + 1);
+}
+function retirer(i) {
+  if (E.lignes.length < 2 || !E.lignes[i]) return;
+  const [l] = E.lignes.splice(i, 1);
+  const activeAvant = E.active;
+  E.active = Math.max(0, Math.min(i, E.lignes.length - 1));
+  activeVue = -1;
+  borneLogos();
+  redessinerReference();
+  const nom = `${nomRef(l)}${couleurDe(l) ? ' ' + couleurDe(l).label : ''}`;
+  window.oldaMessages?.toast(`${nom} retiré du devis.`, {
+    action: { label: 'Annuler', onClick: () => { E.lignes.splice(i, 0, l); E.active = activeAvant; activeVue = -1; redessinerReference(); } },
+  });
+}
 
 function nouveau() {
   Object.assign(E, ARRIERE());
   const d = E.produits.find((p) => p.refSupplier === 'NS300') || E.produits.find((p) => rayonDe(p) === 'HOMME' && p.type === 'T-shirt') || E.produits[0];
-  if (d) { E.pid = d.id; E.rayon = rayonDe(d); E.couleur = d.colors?.[0]?.slug || null; }
+  E.lignes = [nouvelleLigne(d ? { pid: d.id, couleur: d.colors?.[0]?.slug || null } : {})];
+  if (d) E.rayon = rayonDe(d);
+  activeVue = -1;
   $('#dq-geste').value = '';
   planifier({ tout: true });
   $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -437,14 +535,14 @@ async function copier() {
 }
 
 function ouvrirDetail() {
-  if (!R || !produit()) return;
+  if (!R || !E.lignes.some(produitDe)) return;
   $('#dq-geste').value = E.geste || '';
   dessinerDetail();
   const d = $('#dq-detail');
   if (!d.open) d.showModal();
 }
 function dessinerDetail() {
-  if (!R || !produit()) return;
+  if (!R || !E.lignes.some(produitDe)) return;
   const ligne = (a, b, cl = '') => `<div class="dq-ligne ${cl}"><span>${a}</span><span>${b}</span></div>`;
   const montant = (l) => (l.total == null ? esc(l.note) : (l.total < 0 ? '− ' : '') + esc(euros(Math.abs(l.total))));
   let h = '<div class="dq-lignes">';
@@ -470,19 +568,28 @@ function dessinerDetail() {
 const enTiroir = matchMedia('(max-width: 960px) and (max-height: 1000px) and (min-width: 600px)');
 function tiroir(ouvert) {
   document.body.classList.toggle('dq-tiroir', ouvert);
-  $('#dq-produit').setAttribute('aria-expanded', String(ouvert));
   if (ouvert) $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'center' });
 }
 
 // ------------------------------------------------------------------ les écouteurs
 function brancher() {
-  $('#dq-produit').addEventListener('click', () => {
+  $('#dq-ajouter').addEventListener('click', ajouter);
+  $('#dq-refs').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-retirer]');
+    if (x) { retirer(+x.dataset.retirer); return; }
+    const b = e.target.closest('[data-ref]');
+    if (!b) return;
+    const i = +b.dataset.ref;
+    if (i !== E.active) { activer(i); return; }
+    // La référence qu'on règle, touchée encore : changer de vêtement.
     if (enTiroir.matches) tiroir(!document.body.classList.contains('dq-tiroir'));
     else $('#dq-liste [aria-current="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   $('#dq-voile').addEventListener('click', () => tiroir(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('dq-tiroir')) tiroir(false); });
   enTiroir.addEventListener('change', () => tiroir(false));
+  // La tablette tourne : la référence qu'on règle revient au milieu de sa rangée.
+  addEventListener('resize', () => { activeVue = -1; planifier(); });
   $('#dq-liste').addEventListener('click', (e) => { const b = e.target.closest('[data-pid]'); if (b) { choisirProduit(b.dataset.pid); tiroir(false); } });
   $('#dq-rayons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rayon]');
@@ -501,9 +608,8 @@ function brancher() {
   $('#dq-couleurs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-couleur]');
     if (!b) return;
-    E.couleur = b.dataset.couleur;
+    L().couleur = b.dataset.couleur;
     for (const x of document.querySelectorAll('.dq-pastille')) x.setAttribute('aria-pressed', String(x === b));
-    $('#dq-couleur-nom').textContent = couleur()?.label || '';
     const hex = couleur()?.hex || '#d6dde3';
     $('.dq-tissu')?.setAttribute('fill', hex);
     const trait = sombre(hex) ? 'rgba(255,255,255,.28)' : 'rgba(32,41,48,.22)';
@@ -516,7 +622,7 @@ function brancher() {
   // La quantité : les boutons, ou le clavier (chiffres seulement).
   $('#dq-reglages').addEventListener('click', (e) => {
     const q = e.target.closest('[data-qte]');
-    if (q) { poserQte(E.n + +q.dataset.qte); return; }
+    if (q) { poserQte(L().n + +q.dataset.qte); return; }
     const o = e.target.closest('[data-olda]');
     if (o) { E.olda = o.dataset.olda === '1'; planifier(); return; }
     const d = e.target.closest('[data-d]');
@@ -524,16 +630,16 @@ function brancher() {
     const s = e.target.closest('[data-etat]');
     if (s) { E.etat = s.dataset.etat; planifier(); return; }
     const l = e.target.closest('[data-logos]');
-    if (l) { E.nbLogos = Math.max(1, Math.min(E.zones.size, E.nbLogos + +l.dataset.logos)); planifier(); }
+    if (l) { E.nbLogos = Math.max(1, Math.min(posees(), E.nbLogos + +l.dataset.logos)); planifier(); }
   });
   const qte = $('#dq-qte');
   qte.addEventListener('focus', () => qte.select());
   qte.addEventListener('input', () => {
     const v = qte.value.replace(/\D/g, '').slice(0, 3);
     if (qte.value !== v) qte.value = v;
-    if (v) { E.n = Math.max(1, +v); planifier(); }
+    if (v) { L().n = Math.max(1, +v); planifier(); }
   });
-  qte.addEventListener('blur', () => { if (!qte.value || +qte.value < 1) qte.value = E.n = 1; planifier(); });
+  qte.addEventListener('blur', () => { if (!qte.value || +qte.value < 1) qte.value = L().n = 1; planifier(); });
   qte.addEventListener('keydown', (e) => { if (e.key === 'Enter') qte.blur(); });
   const geste = $('#dq-geste');
   geste.addEventListener('focus', () => geste.select());

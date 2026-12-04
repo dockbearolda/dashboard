@@ -1,10 +1,10 @@
 // LE MOTEUR DU DEVIS RAPIDE (03/12/2026) — pour la tablette du comptoir.
 //
-// C'est le calcul du prix en direct de BAT Studio (src/js/prixdirect.js, V16 de la direction), sans
-// BAT : un vêtement, une quantité, des emplacements de logo. Mêmes tarifs (settings.json de BAT
-// Studio, clé `tarifs`), mêmes règles, mêmes arrondis : le prix dit au comptoir est celui que le
-// BAT affichera. Un test de BAT Studio (tests/run-tests.mjs, « devis rapide ») compare les deux
-// moteurs ; une règle qui change dans l'un doit changer dans l'autre.
+// Les règles du prix en direct de BAT Studio (src/js/prixdirect.js, V16 de la direction), recopiées ici
+// pour une appli à part, sans BAT : des références (vêtement, couleur, quantité, emplacements de logo).
+// Mêmes tarifs (settings.json de BAT Studio, clé `tarifs`, lu par son API), mêmes règles, mêmes
+// arrondis : le prix dit au comptoir est celui que le BAT affichera. Une règle qui change là-bas doit
+// changer ici.
 //
 // Module pur : ni DOM, ni réseau. L'écran lui passe ce qu'il a lu de l'API (tarifs, TopTex).
 //
@@ -158,95 +158,49 @@ function prixSerie(textile, marques, n, t) {
 }
 
 // `entree` : {
-//   produit : { refSupplier, category, type, name, sleeveType }  — une fiche du catalogue de BAT Studio
-//   n       : nombre de pièces
-//   zones   : ['coeur', 'grandDos', …]
+//   lignes  : les références du devis, chacune {
+//     id, produit : { refSupplier, category, type, name, sleeveType } — une fiche du catalogue de BAT Studio
+//     couleur : son nom (pour le titre), n : nombre de pièces, zones : ['coeur', 'grandDos', …],
+//     tt : ce que TopTex a répondu pour cette référence
+//   }
+//   (une seule référence : `produit`, `n`, `zones`, `tt` directement dans `entree`)
 //   olda    : true = logo de la collection OLDA (rien à préparer), sinon un logo du client
-//   nbLogos : combien de logos différents (la préparation graphique est facturée une fois par logo)
+//   nbLogos : combien de logos différents dans tout le devis (la préparation est facturée une fois par logo)
 //   etat    : 'existing' | 'ready' | 'simple' | 'complex' — l'état du fichier du client
 //   montantCreation : le montant validé par l'atelier quand le logo est « à créer »
 //   delai   : 'std' | 'express' | 'today'
 //   geste   : remise commerciale en euros
-//   tarifs, tt (réponse TopTex de cette référence), tgca
+//   tarifs, tgca
 // }
+// Chaque référence a son total (`articles[i].net` : textile et marquage, remise comprise) ; la
+// préparation graphique, le geste et le délai se comptent une fois, pour tout le devis.
 export function calculer(entree) {
-  const { produit: p, n = 0, zones = [], olda = false, nbLogos = 1, etat = 'ready', montantCreation = null, delai = 'std', geste = 0, tt = null, tgca = TGCA_V16 } = entree;
+  const { olda = false, nbLogos = 1, etat = 'ready', montantCreation = null, delai = 'std', geste = 0, tgca = TGCA_V16 } = entree;
   const t = entree.tarifs || lireTarifs();
+  const lignes = Array.isArray(entree.lignes) ? entree.lignes : [{ produit: entree.produit, n: entree.n, zones: entree.zones, tt: entree.tt }];
   let provisoire = false, pro = false, enAttente = false;
-  const ref = String(p?.refSupplier || p?.name || '').trim();
-  const art = { titre: ref || 'Article', n, lignes: [], goods: 0, remise: 0, unit: null, net: 0, note: '' };
+  const articles = [], series = [];
+  let posees = 0;
+  const toutes = new Set();
 
-  const grille = !!p && !horsGrille(p);
-  let tp = null, marques = 0;
-  if (!p) { art.note = 'Produit à choisir'; provisoire = true; }
-  else if (!(n > 0)) { art.note = 'Quantités à saisir'; provisoire = true; }
-  else {
-    const ligne = (libelle, unite, { note = '' } = {}) => art.lignes.push({ libelle, unite, total: unite == null ? null : unite * n, note });
-    if (!grille) { ligne(`${ref} — hors grille`, null, { note: 'sur devis' }); provisoire = true; }
-    else {
-      const v = reventeTextile(ref, t, tt, tgca);
-      tp = v.prix;
-      if (tp == null) { ligne(`Textile ${ref}`, null, { note: v.attente ? 'prix TopTex en cours…' : 'revente à renseigner' }); provisoire = true; enAttente = !!v.attente; }
-      else { ligne(v.source === 'coef' ? `Textile ${ref} · coût × ${String(t.coefTextile).replace('.', ',')}` : `Textile ${ref}`, tp); enAttente = !!v.attente; }
-
-      const r = rayon(p), k = refKey(ref), lycra = /paragon|lycra/.test(k);
-      const prixDe = (adulte, enfant, bebe, lyc) => (r === 'bebe' ? t[bebe] ?? t[enfant] : r === 'enfant' ? t[enfant] : lycra && lyc ? t[lyc] : t[adulte]);
-      const heart = prixDe('heart', 'kidHeart', 'babyHeart', 'lycraHeart');
-      const large = prixDe('large', 'kidLarge', 'babyLarge', null);
-      const back = prixDe('back', 'kidBack', 'babyBack', 'lycraBack');
-      const combo = prixDe('combo', 'kidCombo', 'babyCombo', 'lycraCombo');
-      const largeCombo = prixDe('largeCombo', 'kidLargeCombo', 'babyLargeCombo', 'lycraLargeCombo');
-      const collection = t.back + t.olda;
-
-      let frontPerso = null, backPerso = false;
-      const choisies = new Set(zones.filter((z) => ZONES[z]));
-      const ordonnees = [...choisies].sort((a, b) => ORDRE_FACES.indexOf(ZONES[a].face) - ORDRE_FACES.indexOf(ZONES[b].face));
-      for (const id of ordonnees) {
-        const { face: f, petit } = ZONES[id];
-        if (petit) {
-          const manche = f === 'sideLeft' || f === 'sideRight';
-          ligne(manche ? (f === 'sideLeft' ? 'Manche gauche' : 'Manche droite') : f === 'back' ? 'Petit logo dos' : ZONES[id].nom, heart);
-          marques += heart;
-          if (!olda && f === 'front' && !frontPerso) frontPerso = 'heart';
-        } else if (f === 'front') {
-          ligne('Grand avant', large);
-          marques += large;
-          if (!olda && !frontPerso) frontPerso = 'large';
-        } else {
-          ligne(olda ? 'Grand dos OLDA' : 'Grand dos personnel', olda ? collection : back);
-          marques += olda ? collection : back;
-          if (!olda) backPerso = true;
-        }
-      }
-      if (frontPerso && backPerso) {
-        const rem = Math.max(0, frontPerso === 'heart' ? heart + back - combo : large + back - largeCombo);
-        if (rem) { ligne(`Forfait ${frontPerso === 'heart' ? 'cœur + dos' : 'grand avant + dos'}`, -rem); marques -= rem; }
-      }
-      marques = Math.max(0, marques);
-    }
+  for (const l of lignes) {
+    const p = l.produit || null;
+    const n = Math.max(0, +l.n || 0);
+    const ref = String(p?.refSupplier || p?.name || '').trim();
+    const art = { id: l.id, titre: [ref || 'Article', l.couleur].filter(Boolean).join(' '), n, lignes: [], goods: 0, remise: 0, unit: null, net: 0, note: '', horsGrille: !!p && horsGrille(p), cumul: 0 };
+    articles.push(art);
+    const choisies = new Set((l.zones || []).filter((z) => ZONES[z]));
+    // Un logo posé se prépare, même sur un article hors grille (comme le BAT ; le total reste « sur devis »).
+    if (p && n > 0) { posees += choisies.size; for (const z of choisies) toutes.add(z); }
+    const s = articleSerie(art, p, n, choisies, { t, tt: l.tt, tgca, olda });
+    provisoire ||= s.provisoire; enAttente ||= s.enAttente;
+    if (s.serie) series.push({ ...s.serie, cle: `${refKey(ref)}|${[...choisies].sort().join(',')}`, art });
   }
 
-  // LA REMISE QUANTITÉ : une seule série (ce vêtement, ces logos).
-  if (grille && tp != null && n > 0) {
-    if (n >= 100) pro = true;
-    const brut = tp + marques;
-    const arrondi = Math.round((euroUp(brut) * n - brut * n) * 100) / 100;
-    if (arrondi > 0) art.lignes.push({ libelle: 'Arrondi tarif', unite: null, total: arrondi, note: '' });
-    art.goods = brut * n + Math.max(0, arrondi);
-    const s = prixSerie(tp, marques, n, t);
-    art.unit = s.unit;
-    art.remise = Math.max(0, (s.base - s.unit) * n);
-    if (art.remise) art.lignes.push({ libelle: `Remise quantité (−${s.t} % / −${s.m} %)`, unite: null, total: -art.remise, note: '' });
-    art.net = art.goods - art.remise;
-    art.palier = { t: s.t, m: s.m };
-  }
-
-  // LA PRÉPARATION GRAPHIQUE : une fois par logo ; le premier de chaque sorte au plein tarif.
+  // LA PRÉPARATION GRAPHIQUE : une fois par logo pour tout le devis ; le premier de chaque sorte au plein tarif.
   const graphiques = [];
-  const posees = new Set(zones.filter((z) => ZONES[z])).size;
-  // Comme le BAT : un logo posé se prépare, même sur un article hors grille (le total reste « sur devis »).
-  if (p && n > 0 && !olda && posees) {
-    const k = Math.max(1, Math.min(Math.floor(+nbLogos) || 1, posees));
+  const k = !olda && posees ? Math.max(1, Math.min(Math.floor(+nbLogos) || 1, posees)) : 0;
+  if (k) {
     const tarifEtat = { existing: [t.existing, t.existingExtra], ready: [t.ready, t.readyExtra], simple: [t.simple, t.simpleExtra] };
     for (let i = 0; i < k; i++) {
       const g = { nom: k > 1 ? `Logo ${i + 1}` : 'Logo', etat, montant: null };
@@ -262,10 +216,33 @@ export function calculer(entree) {
       graphiques.push(g);
     }
   }
+
+  // LA REMISE QUANTITÉ, PAR SÉRIE (comme le BAT) : les références du même textile qui portent les mêmes
+  // logos s'additionnent, quelle que soit la couleur du vêtement. Au comptoir, « les mêmes logos » = les
+  // mêmes emplacements ; si la vendeuse a dit plus de logos différents qu'il n'y a d'emplacements, les
+  // références n'ont pas toutes le même logo : chacune garde sa remise.
+  const memesLogos = olda || k <= toutes.size;
+  const parSerie = new Map();
+  for (const s of series) { if (!memesLogos) s.cle += '|' + articles.indexOf(s.art); parSerie.set(s.cle, (parSerie.get(s.cle) || 0) + s.art.n); }
+  for (const { art, tp, marques, cle } of series) {
+    const N = parSerie.get(cle);
+    if (N >= 100) pro = true;
+    const brut = tp + marques;
+    const arrondi = Math.round((euroUp(brut) * art.n - brut * art.n) * 100) / 100;
+    if (arrondi > 0) art.lignes.push({ libelle: 'Arrondi tarif', unite: null, total: arrondi, note: '' });
+    art.goods = brut * art.n + Math.max(0, arrondi);
+    const s = prixSerie(tp, marques, N, t);
+    art.unit = s.unit;
+    art.remise = Math.max(0, (s.base - s.unit) * art.n);
+    art.cumul = N > art.n ? N : 0;
+    if (art.remise) art.lignes.push({ libelle: `Remise quantité (−${s.t} % / −${s.m} %)${art.cumul ? ` · ${art.cumul} pièces cumulées` : ''}`, unite: null, total: -art.remise, note: '' });
+    art.net = art.goods - art.remise;
+    art.palier = { t: s.t, m: s.m };
+  }
   const graphisme = graphiques.reduce((s, g) => s + (g.montant || 0), 0);
 
-  const goods = art.goods;
-  const remise = art.remise;
+  const goods = articles.reduce((s, a) => s + a.goods, 0);
+  const remise = articles.reduce((s, a) => s + a.remise, 0);
   const sub = goods + graphisme;
   const gesteOk = Math.min(Math.max(0, sub - remise), Math.max(0, +geste || 0));
   const net = sub - remise - gesteOk;
@@ -273,14 +250,68 @@ export function calculer(entree) {
   const supplement = !goods ? 0 : euroUp(d === 'express' ? Math.max(t.expressMin, net * t.expressPct / 100) : d === 'today' ? Math.max(t.todayMin, net * t.todayPct / 100) : 0);
   const total = Math.max(0, euroUp(net + supplement));
   const arrondi = Math.round((total - net - supplement) * 100) / 100;
-  return { article: art, articles: [art], graphiques, goods, graphisme, remise, geste: gesteOk, supplement, arrondi, total, pieces: art.n || 0, delai: d, provisoire, enAttente, pro, vide: !goods && !graphisme, horsGrille: !!p && !grille, tarifs: t };
+  const pieces = articles.reduce((s, a) => s + a.n, 0);
+  return { article: articles[0], articles, graphiques, goods, graphisme, remise, geste: gesteOk, supplement, arrondi, total, pieces, delai: d, provisoire, enAttente, pro, vide: !goods && !graphisme, horsGrille: articles.some((a) => a.horsGrille), tarifs: t };
 }
 
-// La dégressivité d'un coup d'œil : le prix de la commande, à chaque palier de quantité.
-export function echelle(entree, quantites = [1, 2, 5, 10, 20, 30, 50]) {
+// Une référence : son textile et ses marquages, ligne par ligne ; `serie` = ce qu'il faut pour la remise.
+function articleSerie(art, p, n, choisies, { t, tt, tgca, olda }) {
+  let provisoire = false, enAttente = false;
+  if (!p) { art.note = 'Produit à choisir'; return { provisoire: true }; }
+  if (!(n > 0)) { art.note = 'Quantités à saisir'; return { provisoire: true }; }
+  const ref = String(p.refSupplier || p.name || '').trim();
+  const ligne = (libelle, unite, { note = '' } = {}) => art.lignes.push({ libelle, unite, total: unite == null ? null : unite * n, note });
+  if (horsGrille(p)) { ligne(`${ref} — hors grille`, null, { note: 'sur devis' }); return { provisoire: true }; }
+  const v = reventeTextile(ref, t, tt, tgca);
+  const tp = v.prix;
+  if (tp == null) { ligne(`Textile ${ref}`, null, { note: v.attente ? 'prix TopTex en cours…' : 'revente à renseigner' }); provisoire = true; }
+  else ligne(v.source === 'coef' ? `Textile ${ref} · coût × ${String(t.coefTextile).replace('.', ',')}` : `Textile ${ref}`, tp);
+  enAttente = !!v.attente;
+
+  const r = rayon(p), k = refKey(ref), lycra = /paragon|lycra/.test(k);
+  const prixDe = (adulte, enfant, bebe, lyc) => (r === 'bebe' ? t[bebe] ?? t[enfant] : r === 'enfant' ? t[enfant] : lycra && lyc ? t[lyc] : t[adulte]);
+  const heart = prixDe('heart', 'kidHeart', 'babyHeart', 'lycraHeart');
+  const large = prixDe('large', 'kidLarge', 'babyLarge', null);
+  const back = prixDe('back', 'kidBack', 'babyBack', 'lycraBack');
+  const combo = prixDe('combo', 'kidCombo', 'babyCombo', 'lycraCombo');
+  const largeCombo = prixDe('largeCombo', 'kidLargeCombo', 'babyLargeCombo', 'lycraLargeCombo');
+  const collection = t.back + t.olda;
+
+  let frontPerso = null, backPerso = false, marques = 0;
+  const ordonnees = [...choisies].sort((a, b) => ORDRE_FACES.indexOf(ZONES[a].face) - ORDRE_FACES.indexOf(ZONES[b].face));
+  for (const id of ordonnees) {
+    const { face: f, petit } = ZONES[id];
+    if (petit) {
+      const manche = f === 'sideLeft' || f === 'sideRight';
+      ligne(manche ? (f === 'sideLeft' ? 'Manche gauche' : 'Manche droite') : f === 'back' ? 'Petit logo dos' : ZONES[id].nom, heart);
+      marques += heart;
+      if (!olda && f === 'front' && !frontPerso) frontPerso = 'heart';
+    } else if (f === 'front') {
+      ligne('Grand avant', large);
+      marques += large;
+      if (!olda && !frontPerso) frontPerso = 'large';
+    } else {
+      ligne(olda ? 'Grand dos OLDA' : 'Grand dos personnel', olda ? collection : back);
+      marques += olda ? collection : back;
+      if (!olda) backPerso = true;
+    }
+  }
+  if (frontPerso && backPerso) {
+    const rem = Math.max(0, frontPerso === 'heart' ? heart + back - combo : large + back - largeCombo);
+    if (rem) { ligne(`Forfait ${frontPerso === 'heart' ? 'cœur + dos' : 'grand avant + dos'}`, -rem); marques -= rem; }
+  }
+  return { provisoire, enAttente, serie: tp == null ? null : { tp, marques: Math.max(0, marques) } };
+}
+
+// La dégressivité d'un coup d'œil : le prix la pièce d'une référence, à chaque palier de quantité.
+// C'est ce que ces pièces ajoutent au devis (préparation, délai et remises cumulées compris) : avec une
+// seule référence, le total divisé par le nombre de pièces.
+export function echelle(entree, quantites = [1, 2, 5, 10, 20, 30, 50], active = 0) {
+  const lignes = Array.isArray(entree.lignes) ? entree.lignes : [{ produit: entree.produit, n: entree.n, zones: entree.zones, tt: entree.tt }];
+  const sans = calculer({ ...entree, lignes: lignes.filter((_, i) => i !== active) });
   return quantites.map((n) => {
-    const r = calculer({ ...entree, n });
-    return { n, total: r.total, piece: r.pieces ? r.total / r.pieces : null, provisoire: r.provisoire };
+    const r = calculer({ ...entree, lignes: lignes.map((l, i) => (i === active ? { ...l, n } : l)) });
+    return { n, total: r.total, piece: Math.max(0, r.total - sans.total) / n, provisoire: r.provisoire };
   });
 }
 
@@ -297,7 +328,7 @@ export function texteEbp(r, { client = '' } = {}) {
     out.push(`${i + 1}. ${a.titre} — ${a.n} pièce${a.n > 1 ? 's' : ''}`);
     for (const l of a.lignes.filter((x) => x.unite != null && x.unite > 0 && !/^Textile/.test(x.libelle))) out.push('   ' + l.libelle);
     for (const l of a.lignes.filter((x) => x.total == null)) out.push(`   ${l.libelle} : ${l.note}`);
-    if (a.unit != null) out.push(`   ${a.n} × ${euros(a.net / a.n)} TTC = ${euros(a.net)} TTC`);
+    if (a.unit != null) out.push(`   ${a.n} × ${euros(a.net / a.n)} TTC = ${euros(a.net)} TTC${a.cumul ? ` (remise sur ${a.cumul} pièces cumulées)` : ''}`);
     else if (a.note) out.push('   ' + a.note);
     out.push('');
   });
