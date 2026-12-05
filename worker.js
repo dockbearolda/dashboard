@@ -18,7 +18,7 @@ export default {
       if (!chemin.startsWith('/api/')) return new Response('Introuvable', { status: 404 });
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
-    // LE DEVIS RAPIDE (05/12/2026) : une appli à part (dépôt devis-rapide, Worker devis-olda) sans adresse publique,
+    // DEVIS TEXTILE (ex-Devis rapide, 05/12/2026) : une appli à part (dépôt devis-rapide, Worker devis-olda) sans adresse publique,
     // servie ici sous /devis/ par la liaison de service DEVIS (hôte interne devis.interne), comme le catalogue :
     // derrière Cloudflare Access avec le Dashboard. Le jeton Access suit (l'appli le vérifie pour son API).
     if ((url.pathname === '/devis' || url.pathname.startsWith('/devis/')) && url.hostname !== 'olda.myolda.com') return new Response('Introuvable', { status: 404 });
