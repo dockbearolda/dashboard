@@ -321,6 +321,29 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-ajouter:focus-visible { outline: none; box-shadow: var(--ring); }
 @media (hover: hover) { .olda-ajouter:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
 
+/* ---------------------------------------------------------- « NOUVEAU » (05/12/2026)
+   LE bouton qui crée, le MÊME dans toutes les applis OLDA : Nouveau BAT, Nouveau devis,
+   Nouvelle collection, Nouvelle commande, Nouvelle pièce, Nouveau client, Nouveau gabarit,
+   Nouveau chiffrage… Toujours : en HAUT À GAUCHE (l'en-tête de la colonne de gauche,
+   .olda-cote--gauche > .olda-cote__tete), trait pointillé, « + » puis « Nouveau … »,
+   toute la largeur de la colonne, jamais plein (le seul bouton plein est l'action finale).
+   Une appli n'en dessine pas un à elle : elle pose cette classe, le contrôle y veille.
+     <button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button> */
+.olda-nouveau {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--pas-1); width: 100%;
+  min-height: var(--cible); padding: 0 var(--pas-3); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  background: transparent; color: var(--muted); font: var(--graisse-note) var(--fs-texte)/1 var(--font); text-align: center;
+  cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1);
+}
+.olda-nouveau .olda-i { --taille: 18px; }
+.olda-nouveau:active:not(:disabled) { background: var(--press); }
+.olda-nouveau:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-nouveau:disabled { opacity: .5; cursor: default; pointer-events: none; }
+@media (hover: hover) { .olda-nouveau:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
+@media (pointer: coarse) and (min-width: 768px) { .olda-nouveau { min-height: var(--tuile-tablette); } }
+/* Dans l'en-tête de la colonne de gauche : il y est seul, en haut, à la largeur de la colonne. */
+.olda-cote__tete > .olda-nouveau { flex: none; }
+
 /* La carte (au centre, ou un bloc d'une colonne) */
 .olda-carte {
   background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius);

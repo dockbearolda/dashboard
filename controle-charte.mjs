@@ -18,7 +18,7 @@
 //   400/600/700 · ancien jeton · alert/confirm/prompt.
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
-//   mode sombre · accordéon <details>.
+//   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau.
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
@@ -161,6 +161,17 @@ const REGLES = [
     nom: 'accordéon',
     conseil: 'jamais d\'accordéon : des étapes, ou le rare dans le menu « ⋯ »',
     test: (ligne) => /<details\b/.test(ligne),
+  },
+  {
+    // LE bouton qui crée est le même partout (05/12/2026) : un bouton dont le texte commence par
+    // « Nouveau / Nouvelle » (avec ou sans « + ») doit porter la classe olda-nouveau.
+    montagne: true,
+    nom: 'bouton « Nouveau » maison',
+    conseil: 'class="olda-nouveau" (trait pointillé, en haut à gauche, identique partout), voir olda-composants.css',
+    test(ligne, sel, f) {
+      if (!/\.(html|js|mjs|jsx|tsx|ts)$/.test(f) || /olda-nouveau/.test(ligne)) return false;
+      return /<button\b[^>]*>\s*(?:<[^>]+>\s*)*(?:\+\s*)?(?:Nouveau|Nouvelle)\b/i.test(ligne);
+    },
   },
 ].filter((r) => MONTAGNE || !r.montagne);
 
