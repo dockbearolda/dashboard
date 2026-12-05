@@ -137,7 +137,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
      <body class="olda-coque">
        <header class="ob-barre">…</header>               la barre OLDA, 60 px
        <div class="olda-trois">
-         <aside class="olda-cote olda-cote--gauche">     352 px : les éléments (projets, articles…) en cartes, + Ajouter
+         <aside class="olda-cote olda-cote--gauche">     352 px : + Ajouter en haut, puis les éléments (projets, articles…) en cartes
            <div class="olda-cote__tete">…</div>          86 px, filet dessous
            <div class="olda-cote__corps">…</div>         défile
            <div class="olda-cote__pied">…</div>          reste en bas
@@ -279,7 +279,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
    Charlie : « à gauche, les projets en gros, les articles comme dans BAT Studio ».
    Une carte par élément (article, client, projet, chiffrage…) : vignette 48 px,
    numéro + nom, une ligne de détail. Le choisi a un trait d'encre et un fond blanc ;
-   il s'ouvre au centre, ses réglages à droite. Sous la liste : .olda-ajouter.
+   il s'ouvre au centre, ses réglages à droite. Au-dessus de la liste : .olda-ajouter.
      <button class="olda-element" aria-current="true">
        <span class="olda-element__vignette"><img …></span>   (40 px)
        <span class="olda-element__texte">
@@ -343,15 +343,31 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 @media (hover: hover) { .olda-nouveau:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
 @media (pointer: coarse) and (min-width: 768px) { .olda-nouveau { height: var(--tuile-tablette); } }
 /* LA PLACE DES BOUTONS (05/12/2026, Charlie : « sur le même axe x et y, d'une appli à l'autre »).
-   Trois boutons, trois places, au pixel près dans TOUTES les applis :
+   Trois boutons, trois places, dans TOUTES les applis :
      · « Nouveau … »  SEUL dans l'en-tête de la colonne de gauche : 86 px de haut, 20 px du bord, centré ;
-     · « Ajouter … »  SEUL dans le pied de la colonne de gauche : 20 px du bord, 16 px du bas ;
-     · l'action finale SEULE dans le pied de la colonne de droite : 16 px du bas, donc sur la MÊME LIGNE que « Ajouter ».
-   Le contrôle --montagne refuse un « Nouveau » hors de .olda-cote__tete et un « Ajouter » hors de .olda-cote__pied.
-     <div class="olda-cote__pied"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div> */
+     · « Ajouter … »  EN HAUT À GAUCHE (Charlie : « l'ajout d'un article doit être en haut à gauche ») : en tête du
+       corps de la colonne de gauche, sous son étape s'il y en a une (« 1 Commande »), au-dessus de la liste qu'il
+       remplit. Une appli sans « Nouveau » (Collections) le pose dans l'en-tête, à la place de « Nouveau » ;
+     · l'action finale SEULE dans le pied de la colonne de droite, et son résultat juste au-dessus.
+   Le contrôle --montagne refuse un « Nouveau » hors de .olda-cote__tete et un « Ajouter » au pied d'une colonne.
+     <div class="olda-cote__corps">
+       <button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button>
+       <div class="olda-elements">…</div>
+     </div>
+
+   ON DÉMARRE DIRECT, ON NOMME À L'ENREGISTREMENT (05/12/2026, Charlie : « cette structure de démarrer directement avec
+   le projet et renseigner à la fin à l'enregistrement est bien mieux ») :
+     · l'appli s'ouvre sur le travail (une feuille, un devis, un canvas vierges), sans fenêtre « Pour qui ? » ;
+     · ce qui NOMME l'objet — le client, le projet, le type de client (ONE SHOT ou PRO), la réf. facture, la note pour
+       le client — ne s'écrit jamais dans une colonne. Il se demande dans la fenêtre de l'action finale
+       (« Enregistrer le BAT », « Envoyer le devis »…), à chaque fois, remplie de ce qui est déjà connu (Entrée suffit) :
+       d'abord les choix (ONE SHOT ou PRO), puis le client et le projet, puis les champs facultatifs, dits « facultatif ».
+       Fermée ou « Annuler » : rien ne part, rien ne change ;
+     · toute autre sortie qui imprime le client (le PDF) pose la même question au même moment ;
+     · les sorties (PDF, Imprimer, Image, Dossier…) vivent avec l'action finale, en bas à droite. En haut à droite, rien
+       de l'appli : la barre OLDA garde seulement ses outils (Réglages). */
 .olda-cote__tete:has(> .olda-nouveau) { height: var(--cote-tete-h); padding: 0 var(--marge-bulle); }
-.olda-cote__tete > .olda-nouveau, .olda-cote__pied > .olda-ajouter { flex: none; }
-.olda-cote__pied:has(> .olda-ajouter) { padding: var(--pas-3) var(--marge-bulle); }
+.olda-cote__tete > .olda-nouveau, .olda-cote__corps > .olda-ajouter { flex: none; }
 
 /* La carte (au centre, ou un bloc d'une colonne) */
 .olda-carte {

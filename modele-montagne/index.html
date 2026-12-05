@@ -17,15 +17,19 @@
 <body class="olda-coque montagne">
   <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Nouvelle appli</span></span></div></header>
   <div class="olda-trois">
-    <!-- À GAUCHE : on choisit. « Nouveau » en haut. -->
+    <!-- À GAUCHE : on choisit. « Nouveau » en haut, « Ajouter » juste dessous, au-dessus de la liste. -->
     <aside class="olda-cote olda-cote--gauche">
       <div class="olda-cote__tete"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau …</button></div>
-      <div class="olda-cote__corps"><div class="olda-elements"></div></div>
-      <div class="olda-cote__pied"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter …</button></div>
+      <div class="olda-cote__corps">
+        <button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter …</button>
+        <div class="olda-elements"></div>
+      </div>
     </aside>
     <!-- AU CENTRE : on regarde l'objet en grand. -->
     <main class="olda-centre"></main>
-    <!-- À DROITE : on règle (étapes, sans défilement ni accordéon) et on TERMINE en bas à droite. -->
+    <!-- À DROITE : on règle (étapes, sans défilement ni accordéon) et on TERMINE en bas à droite. L'action finale ouvre
+         sa fenêtre (oldaMessages.demander), remplie de ce qui est connu : le client, le projet, ce qui est facultatif.
+         Ils ne s'écrivent jamais dans une colonne. Les sorties (PDF, Imprimer…) vivent ici, jamais en haut à droite. -->
     <aside class="olda-cote olda-cote--droite">
       <div class="olda-cote__tete"><h2 class="olda-cote__titre">Réglages</h2></div>
       <div class="olda-cote__corps"><ol class="m-etapes"></ol></div>

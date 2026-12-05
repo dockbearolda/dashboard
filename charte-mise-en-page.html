@@ -30,19 +30,18 @@
     <div class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Exemple</span></div>
     <span class="ob-filet" aria-hidden="true"></span>
     <div class="ob-bout">
-      <button type="button" class="ob-outil" aria-label="Imprimer" title="Imprimer"><span class="olda-i olda-i--imprimer"></span></button>
       <button type="button" class="ob-outil ob-reglages" aria-label="Réglages" title="Réglages"><span class="olda-i olda-i--reglages"></span></button>
     </div>
   </header>
 
   <div class="olda-trois">
-    <!-- GAUCHE : les éléments en cartes (comme les articles de BAT Studio), « + Ajouter » dessous. -->
+    <!-- GAUCHE : « + Ajouter » en haut, puis les éléments en cartes (comme les articles de BAT Studio). -->
     <aside class="olda-cote olda-cote--gauche" aria-label="Clients">
       <div class="olda-cote__tete"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau client</button></div>
       <div class="olda-cote__corps">
+        <button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un logo</button>
         <div class="olda-elements" id="elements"></div>
       </div>
-      <div class="olda-cote__pied"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un logo</button></div>
     </aside>
 
     <!-- CENTRE : l'élément choisi, en grand (ici, les logos du client). -->
@@ -75,10 +74,11 @@
         </div>
         <h3 class="olda-intertitre">La règle</h3>
         <ul class="regle">
-          <li>Gauche : les éléments en cartes (projets, articles, clients…), « + Ajouter » dessous.</li>
+          <li>Gauche : « + Ajouter » en haut, puis les éléments en cartes (projets, articles, clients…).</li>
           <li>Centre : l'élément choisi, en grand.</li>
           <li>Droite : ses réglages (l'inspecteur).</li>
-          <li>L'action qui garde (Enregistrer) est toujours en pied, à droite.</li>
+          <li>L'action qui garde (Enregistrer) est toujours en pied, à droite : c'est elle qui demande le client et le projet.</li>
+          <li>En haut à droite : Réglages seulement. Imprimer, PDF… vivent avec l'action finale.</li>
         </ul>
       </div>
       <div class="olda-cote__pied">

@@ -52,7 +52,7 @@
 
   <section>
     <h2>La mise en page</h2>
-    <p class="note">Celle de BAT Studio, pour toutes les applis : la barre OLDA en haut, <b>une colonne de chaque côté</b> : à gauche les éléments en cartes (projets, articles, clients…) avec « + Ajouter » dessous, au centre l'élément choisi en grand, à droite ses réglages.</p>
+    <p class="note">Celle de BAT Studio, pour toutes les applis : la barre OLDA en haut, <b>une colonne de chaque côté</b> : à gauche « + Ajouter » en haut puis les éléments en cartes (projets, articles, clients…), au centre l'élément choisi en grand, à droite ses réglages et, en bas, l'action finale.</p>
     <a class="olda-btn olda-btn--primaire" href="charte-mise-en-page.html">Voir la mise en page en vrai</a>
   </section>
 
@@ -75,8 +75,20 @@
     <p class="note">Le même dans toutes les applis, pour créer : Nouveau BAT, Nouveau devis, Nouvelle collection, Nouvelle commande, Nouveau client… <b>En haut à gauche</b>, SEUL dans l'en-tête de la colonne de gauche (86 px de haut, 20 px du bord, centré). Trait pointillé, « + » puis le mot. <code>.olda-nouveau</code> — jamais un autre bouton, jamais plein.</p>
     <div class="olda-cote__tete" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button></div>
     <h2>Le bouton « Ajouter »</h2>
-    <p class="note">Il ajoute un élément à la liste (article, logo…). <b>En bas à gauche</b>, SEUL dans le pied de la colonne de gauche (20 px du bord, 16 px du bas) : sur la <b>même ligne</b> que l'action finale, en bas à droite. <code>.olda-ajouter</code> dans <code>.olda-cote__pied</code> — le même x/y dans toutes les applis, le contrôle le vérifie.</p>
-    <div class="olda-cote__pied" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div>
+    <p class="note">Il ajoute un élément à la liste (article, logo…). <b>En haut à gauche</b> : en tête du corps de la colonne de gauche, sous « Nouveau » (et sous l'étape « 1 » s'il y en a une), au-dessus de la liste qu'il remplit. <code>.olda-ajouter</code> en tête de <code>.olda-cote__corps</code> — jamais au pied, le contrôle le vérifie. Une appli sans « Nouveau » le pose dans l'en-tête, à sa place.</p>
+    <div class="olda-cote__corps" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div>
+  </section>
+
+  <section>
+    <h2>On démarre direct, on nomme à l'enregistrement</h2>
+    <p class="note">L'appli s'ouvre sur le travail (une feuille, un devis, un canvas vierges) : on chiffre, on pose des logos devant le client, sans rien saisir. Ce qui <b>nomme</b> l'objet ne s'écrit jamais dans une colonne : le client, le projet, le type de client (ONE SHOT ou PRO), la réf. facture, la note pour le client.</p>
+    <ul class="note">
+      <li>Ils se demandent dans la fenêtre de l'<b>action finale</b> (« Enregistrer le BAT », « Envoyer le devis »), à chaque fois, remplie de ce qui est déjà connu : Entrée suffit.</li>
+      <li>Dans cet ordre : les choix d'abord (ONE SHOT ou PRO), puis le client et le projet, puis les champs facultatifs, dits « facultatif ».</li>
+      <li>Fermée ou « Annuler » : rien ne part, rien ne change. Une autre sortie qui imprime le client (le PDF) pose la même question.</li>
+      <li>Les sorties (PDF, Imprimer, Image, Dossier…) vivent avec l'action finale, en bas à droite. En haut à droite : Réglages seulement.</li>
+    </ul>
+    <div class="rang"><button class="olda-btn olda-btn--secondaire" id="demo-enregistrer">Voir la fenêtre d'enregistrement</button></div>
   </section>
 
   <section>
@@ -186,6 +198,16 @@
   const M = window.oldaMessages;
   document.getElementById('demo-toast').onclick = () => M.toast('Client enregistré');
   document.getElementById('demo-erreur').onclick = () => M.toast('Pas de connexion — réessayez', { erreur: true });
+  document.getElementById('demo-enregistrer').onclick = async () => {
+    const v = await M.demander({ titre: 'Enregistrer le BAT', ok: 'Enregistrer le BAT', champs: [
+      { nom: 'type', label: 'Type de client', type: 'choix', options: ['ONE SHOT', 'PRO'] },
+      { nom: 'client', label: 'Client', placeholder: 'Nom du client' },
+      { nom: 'projet', label: 'Projet', placeholder: 'Ex. T-shirts staff' },
+      { nom: 'facture', label: 'Réf. facture (facultatif)', placeholder: 'N° de facture ou de devis', requis: false },
+      { nom: 'note', label: 'Note pour le client (facultatif)', placeholder: 'Ex. logo centré à 8 cm sous le col', requis: false },
+    ] });
+    if (v) M.toast(`BAT enregistré pour ${v.client}`);
+  };
   document.getElementById('demo-confirmer').onclick = () => M.confirmer({ titre: 'Supprimer « Brazier · polo marine » ?', texte: 'Cette action est définitive.', ok: 'Supprimer', danger: true });
 
   // La ligne d'exemple : le geste Dupliquer et Supprimer tel qu'il doit être partout.

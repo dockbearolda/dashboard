@@ -19,7 +19,7 @@
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
 //   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
-//   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter hors de .olda-cote__pied (même x/y partout).
+//   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter au pied d'une colonne (il va en haut à gauche).
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
@@ -193,18 +193,22 @@ for (const racine of racines) {
       }
     });
     // LA PLACE DES BOUTONS (05/12/2026) : « Nouveau … » seul dans l'en-tête de la colonne de gauche
-    // (.olda-cote__tete), « Ajouter … » seul dans son pied (.olda-cote__pied) : le même x/y partout.
+    // (.olda-cote__tete) ; « Ajouter … » EN HAUT À GAUCHE (Charlie, 05/12/2026 : « l'ajout d'un article doit être
+    // en haut à gauche »), en tête du corps de la colonne, au-dessus de la liste qu'il remplit — plus jamais au pied.
     if (MONTAGNE && /\.(html|js|mjs|jsx|tsx|ts)$/.test(f) && !lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) {
       const texte = lignes.join('\n');
       for (const m of texte.matchAll(/<button\b[^>]*\bclass="[^"]*\bolda-(nouveau|ajouter)\b/g)) {
         const [, qui] = m;
         const ligne = texte.slice(0, m.index).split('\n').length;
         if (lignes[ligne - 1].includes('charte-ok')) continue;
-        const parent = qui === 'nouveau' ? 'olda-cote__tete' : 'olda-cote__pied';
-        const ok = new RegExp(`class="[^"]*\\b${parent}\\b[^"]*"[^>]*>\\s*$`).test(texte.slice(0, m.index));
+        const dans = (parent) => new RegExp(`class="[^"]*\\b${parent}\\b[^"]*"[^>]*>\\s*$`).test(texte.slice(0, m.index));
+        const ok = qui === 'nouveau' ? dans('olda-cote__tete') : !dans('olda-cote__pied');
         if (ok) continue;
         fautes++;
-        console.log(`${relative(process.cwd(), f)}:${ligne}  place du bouton « ${qui === 'nouveau' ? 'Nouveau' : 'Ajouter'} » → seul, premier enfant de class="${parent}" (colonne de gauche), le même x/y partout ; voir olda-composants.css\n    ${lignes[ligne - 1].trim().slice(0, 140)}`);
+        const conseil = qui === 'nouveau'
+          ? 'seul, premier enfant de class="olda-cote__tete" (colonne de gauche), le même x/y partout'
+          : 'en haut de la colonne de gauche, en tête de class="olda-cote__corps" (sous son étape s\'il y en a une), au-dessus de la liste — jamais au pied';
+        console.log(`${relative(process.cwd(), f)}:${ligne}  place du bouton « ${qui === 'nouveau' ? 'Nouveau' : 'Ajouter'} » → ${conseil} ; voir olda-composants.css\n    ${lignes[ligne - 1].trim().slice(0, 140)}`);
       }
     }
   }
