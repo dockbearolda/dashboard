@@ -422,8 +422,8 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
    =========================================================================== */
 /* La typographie Montagne : une seule règle d'approche, du lissage,
    des retours à la ligne équilibrés. Opt-in par class="montagne". */
-.montagne { font-family: var(--font); font-size: var(--fs-texte); line-height: 1.5; color: var(--ink); background: var(--page);
-  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+/* :where() : aucun poids — le fond, la taille et la couleur de l'appli restent les siens. */
+:where(.montagne) { font-family: var(--font); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 :where(.montagne) :where(*) { letter-spacing: calc(.44px - .038em); }
 :where(.montagne) :where(h1, h2, h3, h4) { text-wrap: balance; }
 :where(.montagne) :where(p, li, dd) { text-wrap: pretty; }
