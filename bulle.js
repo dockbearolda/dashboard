@@ -1823,7 +1823,7 @@
   function todoRelancer(){
     const p = me(), c = store.get(LS_TODO);
     taches = c && c.qui === p?.id && Array.isArray(c.items) ? c.items : [];
-    notifsT = []; partantes = new Set(); lireRev();
+    notifsT = []; partantes = new Set(); lireRev(); diffuserPastilles();
     todo.classList.toggle('is-min', !todoPos.ouvert);
     appliquerCaches();
     if (p) { renderTodo(); relireT(); }
@@ -1944,6 +1944,22 @@
     c.hidden = !n || misF.pos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
     $('#mis-c').textContent = [a && `${a} à faire`, finT, enCours && `${enCours} en cours`].filter(Boolean).join(' · ');
     misOrb.setAttribute('aria-label', n ? `Tâches : ${[a && `${a} à faire`, finT].filter(Boolean).join(', ')}` : 'Ouvrir mes tâches');
+    diffuserPastilles();
+  }
+  // LES PASTILLES DE LA BARRE (05/12/2026, Charlie : « voir qui a besoin de moi sans ouvrir la bulle ») : chaque
+  // notification à faire se compte sur l'appli où l'on y répond ; le Dashboard dessine le chiffre sur son icône
+  // (événement « olda:pastilles », ou window.oldaPastilles à la première peinture). Même compte que la bulle Tâches.
+  const APP_DE = {
+    'bat-paiement': 'bat', 'bat-production': 'bat', 'bat-note': 'bat', 'bat-relance': 'bat', 'mix-valide': 'bat', 'mix-note': 'bat',
+    'bat-valide': 'planning', 'presse-fini': 'planning',   // les cotes à prendre, « Client prévenu » : ça se fait dans le planning
+    'laser-valide': 'laser', 'laser-note': 'laser',
+    'prt-imprimer': 'prt',                                  // la production en attente : Fast White
+  };
+  function diffuserPastilles(){
+    const c = {};
+    for (const n of notifsAFaire()) { const a = APP_DE[n.type]; if (a) c[a] = (c[a] || 0) + 1; }
+    window.oldaPastilles = c;
+    window.dispatchEvent(new CustomEvent('olda:pastilles', { detail: c }));
   }
   function renderMis(){
     const p = me(); if (!p) return;
