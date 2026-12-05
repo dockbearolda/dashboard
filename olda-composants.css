@@ -313,13 +313,14 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 /* CRÉER, C'EST LE TRAIT POINTILLÉ (BAT Studio) : il fait apparaître quelque chose. */
 .olda-ajouter {
   box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
-  min-height: var(--cible); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  height: var(--cible); border: 1px dashed var(--line-strong); border-radius: var(--radius);
   background: transparent; color: var(--muted); font: 600 var(--fs-texte)/1 var(--font); cursor: pointer;
   transition: background-color .15s, border-color .15s, color .15s;
 }
 .olda-ajouter .olda-i { --taille: 16px; }
 .olda-ajouter:focus-visible { outline: none; box-shadow: var(--ring); }
 @media (hover: hover) { .olda-ajouter:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
+@media (pointer: coarse) and (min-width: 768px) { .olda-ajouter { height: var(--tuile-tablette); } }
 
 /* ---------------------------------------------------------- « NOUVEAU » (05/12/2026)
    LE bouton qui crée, le MÊME dans toutes les applis OLDA : Nouveau BAT, Nouveau devis,
@@ -331,7 +332,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
      <button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button> */
 .olda-nouveau {
   box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--pas-1); width: 100%;
-  min-height: var(--cible); padding: 0 var(--pas-3); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  height: var(--cible); padding: 0 var(--pas-3); border: 1px dashed var(--line-strong); border-radius: var(--radius);
   background: transparent; color: var(--muted); font: var(--graisse-note) var(--fs-texte)/1 var(--font); text-align: center;
   cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1);
 }
@@ -340,9 +341,17 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-nouveau:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-nouveau:disabled { opacity: .5; cursor: default; pointer-events: none; }
 @media (hover: hover) { .olda-nouveau:hover { background: var(--hover); border-color: var(--faint); color: var(--ink); } }
-@media (pointer: coarse) and (min-width: 768px) { .olda-nouveau { min-height: var(--tuile-tablette); } }
-/* Dans l'en-tête de la colonne de gauche : il y est seul, en haut, à la largeur de la colonne. */
-.olda-cote__tete > .olda-nouveau { flex: none; }
+@media (pointer: coarse) and (min-width: 768px) { .olda-nouveau { height: var(--tuile-tablette); } }
+/* LA PLACE DES BOUTONS (05/12/2026, Charlie : « sur le même axe x et y, d'une appli à l'autre »).
+   Trois boutons, trois places, au pixel près dans TOUTES les applis :
+     · « Nouveau … »  SEUL dans l'en-tête de la colonne de gauche : 86 px de haut, 20 px du bord, centré ;
+     · « Ajouter … »  SEUL dans le pied de la colonne de gauche : 20 px du bord, 16 px du bas ;
+     · l'action finale SEULE dans le pied de la colonne de droite : 16 px du bas, donc sur la MÊME LIGNE que « Ajouter ».
+   Le contrôle --montagne refuse un « Nouveau » hors de .olda-cote__tete et un « Ajouter » hors de .olda-cote__pied.
+     <div class="olda-cote__pied"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div> */
+.olda-cote__tete:has(> .olda-nouveau) { height: var(--cote-tete-h); padding: 0 var(--marge-bulle); }
+.olda-cote__tete > .olda-nouveau, .olda-cote__pied > .olda-ajouter { flex: none; }
+.olda-cote__pied:has(> .olda-ajouter) { padding: var(--pas-3) var(--marge-bulle); }
 
 /* La carte (au centre, ou un bloc d'une colonne) */
 .olda-carte {

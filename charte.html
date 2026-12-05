@@ -72,8 +72,11 @@
 
   <section>
     <h2>Le bouton « Nouveau »</h2>
-    <p class="note">Le même dans toutes les applis, pour créer : Nouveau BAT, Nouveau devis, Nouvelle collection, Nouvelle commande, Nouveau client… <b>En haut à gauche</b>, dans l'en-tête de la colonne de gauche. Trait pointillé, « + » puis le mot. <code>.olda-nouveau</code> — jamais un autre bouton, jamais plein.</p>
-    <div style="max-width:var(--cote)"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button></div>
+    <p class="note">Le même dans toutes les applis, pour créer : Nouveau BAT, Nouveau devis, Nouvelle collection, Nouvelle commande, Nouveau client… <b>En haut à gauche</b>, SEUL dans l'en-tête de la colonne de gauche (86 px de haut, 20 px du bord, centré). Trait pointillé, « + » puis le mot. <code>.olda-nouveau</code> — jamais un autre bouton, jamais plein.</p>
+    <div class="olda-cote__tete" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button></div>
+    <h2>Le bouton « Ajouter »</h2>
+    <p class="note">Il ajoute un élément à la liste (article, logo…). <b>En bas à gauche</b>, SEUL dans le pied de la colonne de gauche (20 px du bord, 16 px du bas) : sur la <b>même ligne</b> que l'action finale, en bas à droite. <code>.olda-ajouter</code> dans <code>.olda-cote__pied</code> — le même x/y dans toutes les applis, le contrôle le vérifie.</p>
+    <div class="olda-cote__pied" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div>
   </section>
 
   <section>
