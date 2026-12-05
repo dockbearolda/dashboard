@@ -140,5 +140,5 @@
   --safe-r: env(safe-area-inset-right, 0px);
 }
 
-/* Sous 1280 px (Galaxy Tab en paysage, petit portable) : les deux colonnes à 320. */
-@media (max-width: 1279px) { :root { --cote: 320px; } }
+/* Jusqu'à 1280 px compris (Galaxy Tab en paysage, petit portable) : les deux colonnes à 320. */
+@media (max-width: 1280px) { :root { --cote: 320px; } }

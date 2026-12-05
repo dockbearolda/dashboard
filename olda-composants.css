@@ -369,9 +369,9 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .ob-bout [hidden], .ob-actions [hidden] { display: none !important; }
 
 /* --------------------------------------------- PLUS ÉTROIT QU'UN ORDINATEUR
-   Priorité au PC pour l'instant (01/12/2026). En dessous : colonnes plus fines,
+   MONTAGNE : jusqu'à 1280 px (Galaxy Tab en paysage), les deux colonnes ÉGALES à 320,
    puis une seule colonne (le téléphone sera repris à part). */
-@media (max-width: 1280px) { :root { --cote-g: 248px; --cote-d: 320px; } .olda-centre { padding: 20px 24px 48px; } }
+@media (max-width: 1280px) { :root { --cote: 320px; } .olda-centre { padding: 20px 24px 48px; } }
 @media (max-width: 960px) {
   .olda-coque { height: auto; overflow: visible; }
   .olda-trois, .olda-trois--sans-droite { grid-template-columns: minmax(0, 1fr); }
