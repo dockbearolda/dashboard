@@ -1,23 +1,29 @@
 #!/usr/bin/env node
 // ===========================================================================
-// OLDA — LE CONTRÔLE DE LA CHARTE (01/12/2026)
+// OLDA — LE CONTRÔLE DE LA CHARTE MONTAGNE (01/12/2026, Montagne le 05/12/2026)
 // ---------------------------------------------------------------------------
-// Empêche une appli de revenir en arrière une fois uniformisée :
-//   1. une taille de texte en px écrite en dur (font-size: 13px, font: 600 15px …)
-//      → on prend un des 5 jetons : var(--fs-mini|note|texte|titre|grand) ;
-//   2. une fenêtre native du navigateur : confirm(), alert(), prompt()
-//      → oldaMessages.confirmer / toast / demander (messages.js).
+// Empêche une appli de sortir de la charte une fois uniformisée. La charte :
+// https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
 //
-// La source est ICI (dépôt du Dashboard). Chaque appli en garde une copie
-// dans scripts/controle-charte.mjs, lancée par « npm test » :
-//     node scripts/controle-charte.mjs            (le dossier courant)
-//     node scripts/controle-charte.mjs src index.html (des dossiers / fichiers précis)
+// LA SOURCE EST ICI (dépôt du Dashboard), servie publiquement sur
+//   https://olda-dashboard.dockbear.workers.dev/controle-charte.mjs
+// Chaque appli en garde une copie dans scripts/controle-charte.mjs, lancée par
+// « npm test », et la remet à jour avec « npm run charte:maj ».
 //
-// Exception voulue (document imprimé, dessin sur canvas, PDF…) : écrire
+//   node scripts/controle-charte.mjs public                 les règles de base
+//   node scripts/controle-charte.mjs --montagne public      + les règles Montagne
+//
+// LES RÈGLES DE BASE (toutes les applis) :
+//   taille de texte en px hors des 5 jetons · arrondi en dur · graisse hors
+//   400/600/700 · ancien jeton · alert/confirm/prompt.
+// LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
+//   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
+//   mode sombre · accordéon <details>.
+//
+// Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
-// entier hors interface (la feuille BAT imprimée) : « charte-ok: fichier » dans
-// ses 30 premières lignes, avec la raison.
-// Ne touche ni au JS qui dessine (ctx.font = …) ni aux unités pt / mm.
+// entier hors interface : « charte-ok: fichier » dans ses 30 premières lignes.
+// La barre OLDA (.ob-…, #topbar) n'est pas jugée ici : elle vient de barre.js.
 // ===========================================================================
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -30,7 +36,9 @@ const IGNORES = new Set(['node_modules', '.git', 'dist', 'dist-cf', 'build', '.w
 const FICHIERS_SERVEUR = /^(server|worker)\.m?js$|\.test\.|^controle-charte\.mjs$/;
 const EXTS = new Set(['.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.jsx']);
 
-const racines = process.argv.slice(2);
+const args = process.argv.slice(2);
+const MONTAGNE = args.includes('--montagne');
+const racines = args.filter((a) => !a.startsWith('--'));
 if (!racines.length) racines.push('.');
 
 function* fichiers(dir) {
@@ -44,8 +52,23 @@ function* fichiers(dir) {
   }
 }
 
-// Retire les var(--x, 16px) : le px de secours d'un jeton n'est pas « en dur ».
-const sansSecours = (l) => l.replace(/var\(\s*--[\w-]+\s*,[^()]*\)/g, 'var()');
+// Retire les var(--x, 16px) : le secours d'un jeton n'est pas « en dur ».
+const sansSecours = (l) => l.replace(/var\(\s*--[\w-]+\s*,[^()]*(?:\([^()]*\)[^()]*)*\)/g, 'var()');
+const barre = (sel) => /\.ob-|#topbar/.test(sel);
+// Une ligne qui DÉCLARE un jeton (--nom: valeur) : c'est là qu'une valeur a le droit d'être écrite.
+const declareJeton = (l) => /^\s*--[\w-]+\s*:/.test(l) || /[{;]\s*--[\w-]+\s*:/.test(l);
+const style = (f) => /\.(css|html)$/.test(f);   // couleurs et ombres : feuilles et pages, pas le JS qui dessine
+
+// Les jetons d'olda.css : une appli les prend, elle ne les redéclare jamais.
+const JETONS_PARTAGES = new RegExp('^\\s*--(?:' + [
+  'duck', 'duck-hover', 'duck-press', 'duck-focus', 'duck-rgb', 'duck-voile', 'ink', 'muted', 'faint',
+  'line', 'line-soft', 'line-strong', 'page', 'surface', 'glass', 'glass-strong', 'card-border', 'hover', 'press',
+  'ok', 'ok-bg', 'ok-line', 'warn', 'warn-bg', 'warn-line', 'danger', 'danger-bg', 'danger-line',
+  'shadow', 'shadow-hover', 'shadow-pop', 'shadow-pouce', 'ring', 'voile',
+  'pilule', 'radius', 'radius-feuille', 'radius-recherche', 'radius-menu', 'radius-ligne', 'radius-champ', 'radius-mini',
+  'fs-mini', 'fs-note', 'fs-texte', 'fs-titre', 'fs-grand', 'graisse-texte', 'graisse-note', 'graisse-forte',
+  'marge-bulle', 'font', 'cible',
+].join('|') + ')\\s*:');
 
 const REGLES = [
   {
@@ -60,6 +83,29 @@ const REGLES = [
     },
   },
   {
+    nom: 'arrondi en dur',
+    conseil: 'var(--pilule|radius-feuille|radius|radius-menu|radius-ligne|radius-champ|radius-mini), 50 % ou ≤ 4 px',
+    test(ligne, sel) {
+      if (barre(sel)) return false;
+      const m = sansSecours(ligne).match(/border-radius\s*:\s*([^;}'"`]+)/i);
+      return !!m && /(?<![\w.-])(?:[5-9]|\d{2,})(?:\.\d+)?px/.test(m[1]);
+    },
+  },
+  {
+    nom: 'graisse hors charte',
+    conseil: '400, 600 ou 700 (var(--graisse-texte|note|forte))',
+    test(ligne, sel) {
+      if (barre(sel) || /@font-face/.test(sel)) return false;
+      return /font-weight\s*:\s*(?:[1-35]00|[89]00)\b/.test(ligne)
+        || /(?<![\w-])font\s*:\s*(?:italic\s+|normal\s+)?(?:[1-35]00|[89]00)\b/.test(ligne);
+    },
+  },
+  {
+    nom: 'ancien jeton',
+    conseil: '--fs-mini|note|texte|titre|grand, --radius…',
+    test: (ligne) => /var\(--(?:taille|arrondi)-/.test(ligne),
+  },
+  {
     nom: 'fenêtre native',
     conseil: 'oldaMessages.confirmer / toast / demander',
     test(ligne) {
@@ -68,17 +114,66 @@ const REGLES = [
         && !/function\s+(confirm|alert|prompt)\b/.test(l);
     },
   },
-];
+
+  // ------------------------------------------------------------ MONTAGNE
+  {
+    montagne: true,
+    nom: 'couleur en dur',
+    conseil: 'un jeton : var(--duck|ink|muted|line|surface|ok|warn|danger…), ou un jeton de l\'appli déclaré une fois',
+    test(ligne, sel, f) {
+      if (!style(f) || barre(sel) || declareJeton(ligne) || /@font-face|<meta|theme-color|<svg|<path|<rect|<circle|data:image/.test(ligne + sel)) return false;
+      const l = sansSecours(ligne).replace(/url\([^)]*\)/g, '');
+      if (!/(?:color|background|border|outline|fill|stroke|box-shadow|text-shadow|caret|accent)[\w-]*\s*:/i.test(l)) return false;
+      return /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i.test(l);
+    },
+  },
+  {
+    montagne: true,
+    nom: 'ombre en dur',
+    conseil: 'var(--shadow|shadow-hover|shadow-pop|shadow-pouce|ring)',
+    test(ligne, sel, f) {
+      if (!style(f) || barre(sel) || declareJeton(ligne)) return false;
+      const m = sansSecours(ligne).match(/box-shadow\s*:\s*([^;}'"`]+)/i);
+      return !!m && /\d+px\s+-?\d/.test(m[1]);
+    },
+  },
+  {
+    montagne: true,
+    nom: 'jeton partagé redéclaré',
+    conseil: 'ce jeton vient d\'olda.css : le prendre tel quel, ou le changer dans le Dashboard',
+    test: (ligne, sel, f) => style(f) && JETONS_PARTAGES.test(ligne),
+  },
+  {
+    montagne: true,
+    nom: 'texte coupé',
+    conseil: 'jamais de « … » : overflow-wrap: anywhere, le nom passe à la ligne',
+    test: (ligne, sel) => !barre(sel) && /text-overflow\s*:\s*ellipsis/.test(ligne),
+  },
+  {
+    montagne: true,
+    nom: 'mode sombre',
+    conseil: 'Montagne n\'a pas de mode sombre',
+    test: (ligne) => /prefers-color-scheme\s*:\s*dark/.test(ligne),
+  },
+  {
+    montagne: true,
+    nom: 'accordéon',
+    conseil: 'jamais d\'accordéon : des étapes, ou le rare dans le menu « ⋯ »',
+    test: (ligne) => /<details\b/.test(ligne),
+  },
+].filter((r) => MONTAGNE || !r.montagne);
 
 let fautes = 0;
 for (const racine of racines) {
   for (const f of fichiers(racine)) {
     const lignes = readFileSync(f, 'utf8').split('\n');
     if (lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) continue;
+    let sel = '';   // la dernière ligne qui ouvre une règle CSS : son sélecteur
     lignes.forEach((ligne, i) => {
+      if (ligne.includes('{')) sel = ligne;
       if (ligne.includes('charte-ok') || ligne.length > 2000) return;
       for (const r of REGLES) {
-        if (r.test(ligne)) {
+        if (r.test(ligne, sel, f)) {
           fautes++;
           console.log(`${relative(process.cwd(), f)}:${i + 1}  ${r.nom} → ${r.conseil}\n    ${ligne.trim().slice(0, 140)}`);
         }
@@ -87,8 +182,9 @@ for (const racine of racines) {
   }
 }
 
+const nom = MONTAGNE ? 'Charte Montagne' : 'Charte OLDA';
 if (fautes) {
-  console.log(`\n✗ Charte OLDA : ${fautes} écart(s). Voir https://olda.myolda.com/charte.html`);
+  console.log(`\n✗ ${nom} : ${fautes} écart(s). La charte : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu`);
   process.exit(1);
 }
-console.log('✓ Charte OLDA : aucune taille en dur, aucune fenêtre native.');
+console.log(`✓ ${nom} : tout est dans la charte${MONTAGNE ? ' (couleurs, ombres, jetons, textes entiers, sans mode sombre ni accordéon)' : ''}.`);

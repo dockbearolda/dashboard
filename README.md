@@ -1,1 +1,10 @@
 OK
+
+## Charte Montagne (05/12/2026)
+
+La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
+
+- `olda.css` contient tous les jetons Montagne : 7 arrondis, 3 ombres, les écarts, les colonnes égales `--cote` 352/320 et le mouvement.
+- `olda-composants.css` contient la typographie `body.montagne` et les composants `m-…` (étapes, segmenté, tuiles, menu, fenêtre, message, résultat).
+- `controle-charte.mjs --montagne` est le contrôle. Chaque appli le copie avec `npm run charte:maj` et le lance dans `npm test`.
+- `modele-montagne/` est le point de départ d'une nouvelle appli.

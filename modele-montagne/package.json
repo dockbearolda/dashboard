@@ -1,0 +1,11 @@
+{
+  "name": "nouvelle-appli-olda",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "charte": "node scripts/controle-charte.mjs --montagne .",
+    "charte:maj": "mkdir -p scripts && curl -fsS https://olda-dashboard.dockbear.workers.dev/controle-charte.mjs -o scripts/controle-charte.mjs",
+    "test": "npm run charte",
+    "cf:deploy": "npm test && wrangler deploy"
+  }
+}
