@@ -18,7 +18,8 @@
 //   400/600/700 · ancien jeton · alert/confirm/prompt.
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
-//   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau.
+//   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
+//   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter hors de .olda-cote__pied (même x/y partout).
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
@@ -191,6 +192,21 @@ for (const racine of racines) {
         }
       }
     });
+    // LA PLACE DES BOUTONS (05/12/2026) : « Nouveau … » seul dans l'en-tête de la colonne de gauche
+    // (.olda-cote__tete), « Ajouter … » seul dans son pied (.olda-cote__pied) : le même x/y partout.
+    if (MONTAGNE && /\.(html|js|mjs|jsx|tsx|ts)$/.test(f) && !lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) {
+      const texte = lignes.join('\n');
+      for (const m of texte.matchAll(/<button\b[^>]*\bclass="[^"]*\bolda-(nouveau|ajouter)\b/g)) {
+        const [, qui] = m;
+        const ligne = texte.slice(0, m.index).split('\n').length;
+        if (lignes[ligne - 1].includes('charte-ok')) continue;
+        const parent = qui === 'nouveau' ? 'olda-cote__tete' : 'olda-cote__pied';
+        const ok = new RegExp(`class="[^"]*\\b${parent}\\b[^"]*"[^>]*>\\s*$`).test(texte.slice(0, m.index));
+        if (ok) continue;
+        fautes++;
+        console.log(`${relative(process.cwd(), f)}:${ligne}  place du bouton « ${qui === 'nouveau' ? 'Nouveau' : 'Ajouter'} » → seul, premier enfant de class="${parent}" (colonne de gauche), le même x/y partout ; voir olda-composants.css\n    ${lignes[ligne - 1].trim().slice(0, 140)}`);
+      }
+    }
   }
 }
 
