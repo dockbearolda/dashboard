@@ -122,7 +122,8 @@ const REGLES = [
     conseil: 'un jeton : var(--duck|ink|muted|line|surface|ok|warn|danger…), ou un jeton de l\'appli déclaré une fois',
     test(ligne, sel, f) {
       if (!style(f) || barre(sel) || declareJeton(ligne) || /@font-face|<meta|theme-color|<svg|<path|<rect|<circle|data:image/.test(ligne + sel)) return false;
-      const l = sansSecours(ligne).replace(/url\([^)]*\)/g, '');
+      // rgba(var(--teinte), .12) : un jeton et sa transparence, pas une couleur en dur.
+      const l = sansSecours(ligne).replace(/url\([^)]*\)/g, '').replace(/\b(?:rgba?|hsla?)\(\s*var\(--[\w-]+\)\s*(?:,|\/)[^()]*\)/g, 'var()');
       if (!/(?:color|background|border|outline|fill|stroke|box-shadow|text-shadow|caret|accent)[\w-]*\s*:/i.test(l)) return false;
       return /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i.test(l);
     },
