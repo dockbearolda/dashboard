@@ -7,8 +7,10 @@ La référence : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
 - Charger olda.css, olda-composants.css, barre.js et messages.js depuis le Dashboard. Mettre `class="olda-coque montagne"` sur le body.
 - Écran à 3 zones, colonnes égales (`--cote` 352/320), en-têtes de 86 px.
   - « Nouveau … » en haut à gauche : toujours `<button class="olda-nouveau">` (trait pointillé, « + », même taille et même forme partout), dans l'en-tête de la colonne de gauche. Jamais un autre bouton, jamais ailleurs, jamais plein. Le contrôle refuse tout bouton « Nouveau/Nouvelle … » qui n'a pas cette classe, ou qui n'est pas le seul enfant de `.olda-cote__tete`.
-  - « Ajouter … » (un article, un logo) en bas à gauche : toujours `<button class="olda-ajouter">`, seul dans `.olda-cote__pied` de la colonne de gauche, sur la même ligne que l'action finale. Le même x/y dans toutes les applis (20 px du bord, 16 px du bas), contrôlé.
+  - « Ajouter … » (un article, un logo) en haut à gauche : toujours `<button class="olda-ajouter">`, en tête de `.olda-cote__corps` de la colonne de gauche (sous son étape s'il y en a une), au-dessus de la liste. Jamais au pied, contrôlé.
   - L'action finale en bas à droite, au pied de la colonne de droite, et son résultat (`.m-resultat`) juste au-dessus. Le résultat reste à l'écran.
+  - En haut à droite : Réglages seulement. Les sorties (PDF, Imprimer, Image, Dossier…) vivent avec l'action finale.
+- On démarre direct, on nomme à l'enregistrement : l'appli s'ouvre sur le travail, sans « Pour qui ? ». Le client, le projet, le type de client (ONE SHOT ou PRO), la réf. facture et la note ne s'écrivent jamais dans une colonne : la fenêtre de l'action finale les demande à chaque fois, remplie de ce qui est connu (les choix d'abord, puis client et projet, puis les champs « facultatif »). Annuler : rien ne part.
 - Un seul bouton plein par écran. L'inspecteur ne défile pas, jamais d'accordéon.
 - Typographie : 5 tailles et 3 graisses. Formes et ombres : 7 arrondis et 3 ombres. Toujours par variable, jamais en dur. Une couleur propre à l'appli se déclare une fois en jeton.
 - Messages :
