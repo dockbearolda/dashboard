@@ -1,0 +1,8 @@
+{
+  // Une appli OLDA : derrière Cloudflare Access (ajouter l'hôte dans l'application Access).
+  "name": "nouvelle-appli-olda",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "nouvelle-appli.myolda.com", "custom_domain": true }],
+  "assets": { "directory": "." }
+}

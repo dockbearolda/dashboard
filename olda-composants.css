@@ -27,7 +27,7 @@
   box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--cible, 44px); padding: 0 20px;
-  border: 1px solid transparent; border-radius: 999px;
+  border: 1px solid transparent; border-radius: var(--pilule);
   font: 600 var(--fs-texte, 16px)/1.2 var(--font); letter-spacing: 0;
   white-space: nowrap; text-decoration: none; cursor: pointer;
   background: var(--surface, #fff); color: var(--ink, #202930);
@@ -40,23 +40,23 @@
 .olda-btn .olda-i { --taille: 18px; }
 
 /* L'action principale de l'écran : une seule par écran */
-.olda-btn--primaire { background: var(--duck); color: #fff; }
+.olda-btn--primaire { background: var(--duck); color: var(--sur-plein); }
 .olda-btn--primaire:active:not(:disabled) { background: var(--duck-press); }
 /* L'autre choix : Annuler, Fermer, Choisir un fichier */
 .olda-btn--secondaire { background: var(--surface); border-color: var(--line); color: var(--ink); }
 /* Une action d'appoint, discrète (filtre, ajout secondaire) */
 .olda-btn--doux { background: var(--duck-voile); color: var(--duck); }
 /* Supprimer pour de bon (dans une confirmation, ou isolé en bas d'une fiche) */
-.olda-btn--danger { background: var(--danger); color: #fff; }
+.olda-btn--danger { background: var(--danger); color: var(--sur-plein); }
 /* Un lien qui agit (« Tout effacer », « Voir plus ») : sans fond */
 .olda-btn--texte { background: transparent; color: var(--duck); padding: 0 12px; }
 .olda-btn--texte.olda-btn--danger { background: transparent; color: var(--danger); }
 
 @media (hover: hover) {
   .olda-btn--primaire:hover { background: var(--duck-hover); }
-  .olda-btn--secondaire:hover { border-color: var(--line-strong); background: #f8fafb; }
+  .olda-btn--secondaire:hover { border-color: var(--line-strong); background: var(--surface-doux); }
   .olda-btn--doux:hover { background: var(--press); }
-  .olda-btn--danger:hover { background: #c5221f; }
+  .olda-btn--danger:hover { background: var(--danger-hover); }
   .olda-btn--texte:hover { background: var(--hover); }
   .olda-btn--texte.olda-btn--danger:hover { background: var(--danger-bg); }
 }
@@ -82,11 +82,11 @@
 .olda-rond:active:not(:disabled) { background: var(--press); transform: scale(.94); }
 .olda-rond:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-rond:disabled { opacity: .35; cursor: default; pointer-events: none; }
-.olda-rond--plein { background: var(--duck); color: #fff; }
+.olda-rond--plein { background: var(--duck); color: var(--sur-plein); }
 @media (hover: hover) {
   .olda-rond:hover { background: var(--hover); color: var(--ink); }
   .olda-rond--danger:hover { background: var(--danger-bg); color: var(--danger); }
-  .olda-rond--plein:hover { background: var(--duck-hover); color: #fff; }
+  .olda-rond--plein:hover { background: var(--duck-hover); color: var(--sur-plein); }
 }
 
 /* ---------------------------------------------------------- LA PASTILLE
@@ -95,7 +95,7 @@
 .olda-pastille {
   box-sizing: border-box;
   display: inline-flex; align-items: center; gap: 4px;
-  height: 24px; padding: 0 10px; border-radius: 999px;
+  height: 24px; padding: 0 10px; border-radius: var(--pilule);
   font: 600 var(--fs-mini, 12px)/1 var(--font); white-space: nowrap;
   background: var(--duck-voile); color: var(--muted);
 }
@@ -103,13 +103,13 @@
 .olda-pastille--ok { background: var(--ok-bg); color: var(--ok); }
 .olda-pastille--warn { background: var(--warn-bg); color: var(--warn); }
 .olda-pastille--danger { background: var(--danger-bg); color: var(--danger); }
-.olda-pastille--ardoise { background: var(--duck); color: #fff; }
+.olda-pastille--ardoise { background: var(--duck); color: var(--sur-plein); }
 
 /* Le rond à chiffre (non lus, à faire) */
 .olda-compteur {
   box-sizing: border-box; display: inline-block;
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
-  background: var(--danger); color: #fff;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--pilule);
+  background: var(--danger); color: var(--sur-plein);
   font: 700 var(--fs-mini, 12px)/20px var(--font); text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -137,7 +137,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
      <body class="olda-coque">
        <header class="ob-barre">…</header>               la barre OLDA, 60 px
        <div class="olda-trois">
-         <aside class="olda-cote olda-cote--gauche">     264 px : les éléments (projets, articles…) en cartes, + Ajouter
+         <aside class="olda-cote olda-cote--gauche">     352 px : les éléments (projets, articles…) en cartes, + Ajouter
            <div class="olda-cote__tete">…</div>          86 px, filet dessous
            <div class="olda-cote__corps">…</div>         défile
            <div class="olda-cote__pied">…</div>          reste en bas
@@ -246,7 +246,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%;
   min-height: var(--cible); padding: 0 12px; border: 0; border-radius: var(--radius-champ);
   background: none; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
-  font: 500 var(--fs-texte)/1.2 var(--font); -webkit-tap-highlight-color: transparent;
+  font: 400 var(--fs-texte)/1.2 var(--font); -webkit-tap-highlight-color: transparent;
   transition: background-color .15s, color .15s;
 }
 .olda-nav__lien .olda-i { color: var(--muted); }
@@ -269,7 +269,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   font: inherit; cursor: pointer; transition: box-shadow .2s, border-color .2s, background-color .2s;
 }
 .olda-ligne:focus-visible { outline: none; box-shadow: var(--ring), var(--shadow); }
-.olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: 0 0 0 3px rgba(107, 129, 145, .22), var(--shadow); }
+.olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: var(--ring-doux), var(--shadow); }
 .olda-ligne__nom { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .olda-ligne__note { flex: 1; min-width: 0; font-size: var(--fs-note); color: var(--muted); }
 .olda-ligne__fin { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
@@ -291,12 +291,12 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-element {
   box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
   min-height: 64px; padding: 10px 12px 10px 10px; border: 1px solid transparent; border-radius: var(--radius);
-  background: rgba(74, 98, 116, .05); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  background: var(--element); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s;
 }
 .olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
-@media (hover: hover) { .olda-element:hover { background: rgba(74, 98, 116, .09); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
+@media (hover: hover) { .olda-element:hover { background: var(--element-hover); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
 .olda-element__vignette {
   flex: none; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden;
   border-radius: var(--radius-champ); background: var(--page); color: var(--faint);
@@ -411,3 +411,77 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-i--panier { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='21' r='1'/%3E%3Ccircle cx='19' cy='21' r='1'/%3E%3Cpath d='M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'/%3E%3C/svg%3E"); }
 .olda-i--palette { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='13.5' cy='6.5' r='1'/%3E%3Ccircle cx='17.5' cy='10.5' r='1'/%3E%3Ccircle cx='8.5' cy='7.5' r='1'/%3E%3Ccircle cx='6.5' cy='12.5' r='1'/%3E%3Cpath d='M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z'/%3E%3C/svg%3E"); }
 .olda-i--reglages { --olda-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z'/%3E%3C/svg%3E"); }
+
+/* ===========================================================================
+   MONTAGNE — LES COMPOSANTS DE LA CHARTE (05/12/2026, venus de BAT Studio)
+   ---------------------------------------------------------------------------
+   La charte : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
+   <body class="olda-coque montagne"> active la typographie Montagne (approche
+   des lettres qui suit la taille, lissage, retours à la ligne équilibrés).
+   Les classes m-… : étapes, segmenté, tuiles, menu, fenêtre, message, résultat.
+   =========================================================================== */
+/* La typographie Montagne : une seule règle d'approche, du lissage,
+   des retours à la ligne équilibrés. Opt-in par class="montagne". */
+.montagne { font-family: var(--font); font-size: var(--fs-texte); line-height: 1.5; color: var(--ink); background: var(--page);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+:where(.montagne) :where(*) { letter-spacing: calc(.44px - .038em); }
+:where(.montagne) :where(h1, h2, h3, h4) { text-wrap: balance; }
+:where(.montagne) :where(p, li, dd) { text-wrap: pretty; }
+.m-groupe { font-size: var(--fs-mini); font-weight: 600; text-transform: uppercase; letter-spacing: .06em !important; color: var(--faint); }
+
+/* Écran à 3 zones Montagne : colonnes ÉGALES, en-têtes de hauteur fixe */
+.m-ecran { display: grid; grid-template-columns: var(--cote) minmax(0, 1fr) var(--cote); height: calc(100dvh - var(--barre-h)); background: var(--page); }
+.m-col { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+.m-col--g { border-right: 1px solid var(--line-soft); }
+.m-col--d { border-left: 1px solid var(--line-soft); }
+.m-col__tete { flex: none; height: var(--tete-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--marge-bulle); border-bottom: 1px solid var(--line-soft); }
+.m-col__titre { font-size: var(--fs-titre); font-weight: 600; margin: 0; }
+.m-col__corps { flex: 1; min-height: 0; padding: var(--marge-bulle); display: flex; flex-direction: column; gap: 16px; }
+.m-col__pied { flex: none; padding: 12px var(--marge-bulle) calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
+.m-centre { min-width: 0; min-height: 0; position: relative; display: grid; place-items: center; padding: var(--marge-bulle); }
+
+/* Étapes numérotées */
+.m-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.m-etape { display: flex; align-items: center; gap: 12px; min-height: var(--cible); font-size: var(--fs-texte); color: var(--muted); }
+.m-etape__n { flex: none; width: var(--etape); height: var(--etape); border-radius: var(--pilule); border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: var(--fs-note); font-weight: 700; color: var(--muted); }
+.m-etape--encours { color: var(--ink); font-weight: 600; }
+.m-etape--encours .m-etape__n { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.m-etape--fait .m-etape__n { background: var(--ok-bg); border-color: var(--ok-bg); color: var(--ok); }
+
+/* Contrôle segmenté */
+.m-segmente { display: inline-flex; padding: 3px; gap: 2px; background: var(--duck-voile); border-radius: var(--radius-champ); }
+.m-segmente button { min-height: 38px; padding: 0 14px; border: 0; border-radius: var(--radius-mini); background: transparent; font: 600 var(--fs-note)/1 var(--font); color: var(--muted); cursor: pointer; }
+.m-segmente button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pouce); }
+
+/* Tuile de choix */
+.m-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.m-tuile { min-height: var(--cible); padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); font: 600 var(--fs-note)/1.3 var(--font); color: var(--ink); text-align: left; cursor: pointer; }
+.m-tuile[aria-pressed="true"] { border-color: var(--duck); box-shadow: inset 0 0 0 1px var(--duck); background: var(--duck-voile); }
+@media (pointer: coarse) and (min-width: 768px) { .m-tuile, .m-segmente button { min-height: var(--tuile-tablette); } }
+
+/* Menu */
+.m-menu { min-width: 220px; padding: 6px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-menu); box-shadow: var(--shadow-pop); }
+.m-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--cible); padding: 0 12px; border: 0; border-radius: var(--radius-champ); background: transparent; font: 400 var(--fs-texte)/1.2 var(--font); color: var(--ink); text-align: left; cursor: pointer; }
+.m-menu button:hover { background: var(--hover); }
+.m-menu button.m-menu__danger { color: var(--danger); }
+.m-menu hr { border: 0; border-top: 1px solid var(--line-soft); margin: 6px 0; }
+
+/* Fenêtre (= messages.js) */
+.m-fenetre { width: min(440px, calc(100vw - 32px)); background: var(--surface); border-radius: var(--radius-feuille); box-shadow: var(--shadow-pop); overflow: hidden; }
+.m-fenetre__tete { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px var(--marge-bulle); }
+.m-fenetre__titre { margin: 0; font: 700 var(--fs-texte)/1.3 var(--font); }
+.m-fenetre__corps { padding: 8px var(--marge-bulle) var(--marge-bulle); color: var(--muted); }
+.m-fenetre__pied { display: flex; justify-content: flex-end; gap: 8px; padding: 12px var(--marge-bulle) 16px; border-top: 1px solid var(--line-soft); }
+.m-voile { background: var(--voile); }
+
+/* Message (toast) : en bas, 6 s, une action possible */
+.m-toast { display: inline-flex; align-items: center; gap: 12px; min-height: var(--cible); padding: 6px 6px 6px 16px; background: var(--ink); color: var(--surface); border-radius: var(--pilule); box-shadow: var(--shadow-hover); font-size: var(--fs-note); }
+.m-toast button { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--pilule); background: var(--sur-plein-voile); color: var(--surface); font: 600 var(--fs-note)/1 var(--font); cursor: pointer; }
+.m-toast--ok { background: var(--ok); }
+.m-toast--danger { background: var(--danger); }
+
+/* Résultat qui reste à l'écran après l'action finale */
+.m-resultat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ok-line); background: var(--ok-bg); color: var(--ok); border-radius: var(--radius-ligne); font-size: var(--fs-note); font-weight: 600; }
+.m-resultat a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) { .montagne *, .montagne *::before, .montagne *::after { transition: none !important; animation: none !important; } }

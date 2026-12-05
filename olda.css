@@ -1,5 +1,6 @@
 /* ===========================================================================
-   OLDA — LES JETONS COMMUNS (26/11/2026)
+   OLDA — LES JETONS COMMUNS · CHARTE MONTAGNE (26/11/2026, Montagne le 05/12/2026)
+   (charte-ok: fichier — la SOURCE des jetons : c'est ici qu'ils se déclarent.)
    ---------------------------------------------------------------------------
    La SEULE source des couleurs, ombres, rayons et police de toutes les applis
    OLDA : Dashboard, BAT Studio (et Stock textile), Planning, Cotes DTF,
@@ -44,6 +45,11 @@
   --card-border: rgba(255, 255, 255, .7);
   --hover: rgba(74, 98, 116, .07);          /* survol d'une ligne, d'un outil */
   --press: rgba(74, 98, 116, .12);          /* appui */
+  --surface-doux: #f8fafb;                  /* survol d'un bouton blanc, bande paire */
+  --element: rgba(74, 98, 116, .05);        /* le fond d'une carte d'élément au repos */
+  --element-hover: rgba(74, 98, 116, .09);  /* … au survol */
+  --sur-plein: #fff;                        /* l'encre posée SUR un fond plein (ardoise, rouge, encre) */
+  --sur-plein-voile: rgba(255, 255, 255, .14);  /* un bouton posé sur un fond plein (le message) */
 
   /* ------------------------------------------------------------ LES ÉTATS
      UNE teinte par état, partout (texte, pastille, coche, bouton plein).
@@ -51,31 +57,63 @@
      fond pâle : ils se lisent en 13 px comme en 20. */
   --ok: #137333;     --ok-bg: #e6f4ea;     --ok-line: #81c995;     --ok-rgb: 19, 115, 51;
   --warn: #b45309;   --warn-bg: #fdf3e5;   --warn-line: #f6d9a8;
-  --danger: #d93025; --danger-bg: #fce8e6; --danger-line: #f4b6b0;
+  --danger: #d93025; --danger-bg: #fce8e6; --danger-line: #f4b6b0; --danger-hover: #c5221f;
 
   /* --------------------------------------------------------- LES OMBRES */
   --shadow: 0 1px 2px rgba(32, 41, 48, .04), 0 10px 26px rgba(74, 98, 116, .10);
   --shadow-hover: 0 4px 10px rgba(32, 41, 48, .06), 0 22px 46px rgba(74, 98, 116, .18);
   --shadow-pop: 0 24px 60px rgba(32, 41, 48, .28);
   --ring: 0 0 0 3px rgba(107, 129, 145, .45);     /* l'anneau de focus */
+  --ring-doux: 0 0 0 3px rgba(107, 129, 145, .22);  /* l'anneau d'une ligne choisie */
+
+  --shadow-pouce: 0 1px 3px rgba(32, 41, 48, .12); /* le choix d'un contrôle segmenté */
+  --voile: rgba(32, 41, 48, .36);                  /* derrière une fenêtre, un tiroir */
 
   /* ---------------------------------------------------------- LES FORMES
-     Trois rayons, pas un de plus : la carte, la recherche, le champ. */
-  --radius: 22px;            /* carte, bulle, ligne de liste, modale */
+     MONTAGNE : sept arrondis, du plus rond au plus carré. Plus l'objet est
+     grand, plus il est rond. Rien d'autre (sauf 50 % pour un cercle, ≤ 4 px). */
+  --pilule: 999px;           /* bouton, segmenté, pastille, puce */
+  --radius-feuille: 24px;    /* fenêtre (messages.js), feuille qui monte */
+  --radius: 22px;            /* carte, bulle, ligne de liste */
   --radius-recherche: 18px;  /* la grande recherche de 60 px */
-  --radius-champ: 12px;      /* champ, bouton carré, menu */
+  --radius-menu: 18px;       /* menu, liste déroulante */
+  --radius-ligne: 14px;      /* tuile de choix, ligne compacte, vignette */
+  --radius-champ: 12px;      /* champ, bouton carré, ligne d'un menu */
+  --radius-mini: 8px;        /* étiquette, petite vignette, bouton d'un segmenté */
   --recherche-h: 60px;
   --cible: 44px;             /* la plus petite cible au doigt */
+  --ctrl-serre: 36px;        /* bouton serré, dans une ligne (souris) */
+  --ctrl-grand: 48px;        /* la grande commande, celle qui termine */
+  --tuile-tablette: 52px;    /* tout ce qui se touche sur une appli tablette */
+  --etape: 24px;             /* la pastille numérotée d'une étape */
 
-  /* ------------------------------------- LA MISE EN PAGE (celle de BAT Studio)
-     Une barre en haut, une colonne de chaque côté, le travail au centre. */
+  /* ---------------------------------------------------------- LES ÉCARTS
+     Un seul « dedans » : 20 px. Le rythme d'une colonne : 16 px. */
+  --marge-bulle: 20px;       /* le dedans d'une colonne, d'une bulle, d'une fenêtre */
+  --pas-1: 6px;              /* un pictogramme et son mot */
+  --pas-2: 8px;              /* deux éléments d'un même groupe */
+  --pas-3: 16px;             /* gouttière, entre deux champs */
+  --pas-4: 24px;             /* rembourrage d'une carte, entre deux blocs */
+  --pas-5: 32px;             /* entre deux sections */
+
+  /* ------------------------------------------------ LA MISE EN PAGE MONTAGNE
+     Une barre en haut, deux colonnes ÉGALES, le travail au centre. À gauche
+     on choisit, au centre on regarde, à droite on règle et on TERMINE
+     (l'action finale au pied de la colonne de droite, son résultat au-dessus). */
   --barre-h: 60px;           /* la barre OLDA */
-  --cote-g: 264px;           /* la colonne de gauche : naviguer, choisir */
-  --cote-d: 352px;           /* la colonne de droite : le détail, l'inspecteur */
-  --cote-tete-h: 86px;       /* l'en-tête des deux colonnes : leurs contenus partent de la même ligne */
+  --cote: 352px;             /* les deux colonnes (320 sous 1280 px, plus bas) */
+  --cote-g: var(--cote);     /* la colonne de gauche : choisir */
+  --cote-d: var(--cote);     /* la colonne de droite : régler, terminer */
+  --cote-tete-h: 86px;       /* l'en-tête des deux colonnes : leurs filets sur la même ligne */
+  --tete-h: var(--cote-tete-h);
 
-  /* ------------------------------------------------------- LE MOUVEMENT */
+  /* ------------------------------------------------------- LE MOUVEMENT
+     Court et doux ; rien au-delà de .32 s ; prefers-reduced-motion coupe tout. */
   --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --dur-1: .12s;             /* un retour immédiat : fond, trait, focus */
+  --dur-2: .2s;              /* un objet qui entre ou sort */
+  --dur-3: .32s;             /* un grand déplacement */
 
   /* ---------------------------------------------------------- LA POLICE */
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
@@ -88,6 +126,12 @@
   --fs-texte: 16px;   /* texte courant, bouton, champ */
   --fs-titre: 20px;   /* titre de section, de fenêtre */
   --fs-grand: 26px;   /* titre de page, grand chiffre */
+  /* Trois graisses, pas une de plus. */
+  --graisse-texte: 400;
+  --graisse-note: 600;
+  --graisse-forte: 700;
+  --ligne-titre: 1.2;
+  --ligne-texte: 1.5;
 
   /* -------------------------------------------------- LES BORDS DE L'ÉCRAN */
   --safe-t: env(safe-area-inset-top, 0px);
@@ -95,3 +139,6 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
 }
+
+/* Sous 1280 px (Galaxy Tab en paysage, petit portable) : les deux colonnes à 320. */
+@media (max-width: 1279px) { :root { --cote: 320px; } }

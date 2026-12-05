@@ -1,0 +1,3 @@
+/* Les styles propres à l'appli. Uniquement des variables d'olda.css :
+   var(--fs-texte), var(--duck), var(--radius-champ), var(--shadow)…
+   Un jeton propre à l'appli se déclare UNE fois ici (--mon-appli-…: valeur) avec son rôle. */

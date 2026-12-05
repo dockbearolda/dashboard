@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- MODÈLE D'APPLI MONTAGNE (05/12/2026). Copier ce dossier, renommer « Nouvelle appli », puis :
+     npm run charte:maj && npm test. La charte : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Nouvelle appli · OLDA</title>
+  <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/fonts/inter.css">
+  <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda.css">
+  <link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda-composants.css">
+  <link rel="stylesheet" href="app.css">
+  <script src="https://olda-dashboard.dockbear.workers.dev/barre.js" defer></script>
+  <script src="https://olda-dashboard.dockbear.workers.dev/messages.js" defer></script>
+</head>
+<body class="olda-coque montagne">
+  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Nouvelle appli</span></span></div></header>
+  <div class="olda-trois">
+    <!-- À GAUCHE : on choisit. « Nouveau » en haut. -->
+    <aside class="olda-cote olda-cote--gauche">
+      <div class="olda-cote__tete"><button class="olda-btn olda-btn--doux"><span class="olda-i olda-i--plus" aria-hidden="true"></span> Nouveau</button></div>
+      <div class="olda-cote__corps"><div class="olda-elements"></div></div>
+    </aside>
+    <!-- AU CENTRE : on regarde l'objet en grand. -->
+    <main class="olda-centre"></main>
+    <!-- À DROITE : on règle (étapes, sans défilement ni accordéon) et on TERMINE en bas à droite. -->
+    <aside class="olda-cote olda-cote--droite">
+      <div class="olda-cote__tete"><h2 class="olda-cote__titre">Réglages</h2></div>
+      <div class="olda-cote__corps"><ol class="m-etapes"></ol></div>
+      <div class="olda-cote__pied">
+        <div class="m-resultat" hidden></div>
+        <button class="olda-btn olda-btn--primaire olda-btn--large">Enregistrer</button>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>
