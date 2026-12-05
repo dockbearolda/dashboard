@@ -164,13 +164,13 @@ const REGLES = [
   },
   {
     // LE bouton qui crée est le même partout (05/12/2026) : un bouton dont le texte commence par
-    // « Nouveau / Nouvelle » (avec ou sans « + ») doit porter la classe olda-nouveau.
+    // « Nouveau / Nouvelle / Nouvel » (avec ou sans « + ») doit porter la classe olda-nouveau.
     montagne: true,
     nom: 'bouton « Nouveau » maison',
     conseil: 'class="olda-nouveau" (trait pointillé, en haut à gauche, identique partout), voir olda-composants.css',
     test(ligne, sel, f) {
       if (!/\.(html|js|mjs|jsx|tsx|ts)$/.test(f) || /olda-nouveau/.test(ligne)) return false;
-      return /<button\b[^>]*>\s*(?:<[^>]+>\s*)*(?:\+\s*)?(?:Nouveau|Nouvelle)\b/i.test(ligne);
+      return /<button\b[^>]*>\s*(?:<[^>]+>\s*)*(?:\+\s*)?(?:Nouveau|Nouvelle|Nouvel)\b/i.test(ligne);
     },
   },
 ].filter((r) => MONTAGNE || !r.montagne);
