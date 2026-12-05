@@ -12,8 +12,12 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#f4f6f8" />
-<title>OLDA</title>
+<title>Dashboard</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<!-- INSTALLABLE (05/12/2026) : Chrome → « Installer OLDA » ; le Dashboard a sa fenêtre, sans barre d'adresse.
+     « use-credentials » : le manifeste est derrière Cloudflare Access comme la page, le cookie doit le suivre. -->
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+<link rel="apple-touch-icon" href="icones/icone-192.png" />
 <!-- Inter : les mêmes fichiers que BAT Studio, le planning, le Stock textile et le Logo maker (même dessin partout) -->
 <link rel="preload" href="fonts/Inter-Regular-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/Inter-SemiBold-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -102,6 +106,22 @@
       pointer-events:none; opacity:0; transform:translate(-4px,-50%); transition:opacity .15s, transform .15s; }
     #rail-nom.on{ opacity:1; transform:translate(0,-50%); }
   }
+
+  /* ---------- Familles de la barre et pastilles (05/12/2026) ---------- */
+  .famille{ grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:12px 6px 0; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); -webkit-user-select:none; user-select:none; }
+  .famille::after{ content:""; flex:1; height:1px; background:var(--line); }
+  .famille:first-child{ padding-top:0; }
+  .pastille{ position:absolute; z-index:4; top:-4px; right:-4px; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule); display:grid; place-items:center;
+    background:var(--danger); color:var(--sur-plein); font-size:var(--fs-mini, 12px); font-weight:700; box-shadow:0 0 0 2px var(--surface); pointer-events:none; animation:appear .45s var(--spring) backwards; }
+  .hub-id{ position:relative; }
+  .hub-id > .pastille{ top:0; left:34px; right:auto; }
+  @media (min-width:900px){ .tile--hub:not(.is-max) .hub-id > .pastille{ left:52px; } }
+  @media (min-width:900px){
+    :is(.side-etroite,.side-rangee,.hub-max) .famille{ padding:10px 14px 0; }
+    :is(.side-etroite,.side-rangee,.hub-max) .famille > span{ display:none; }
+    :is(.side-etroite,.side-rangee,.hub-max) .famille::after{ background:var(--line); }
+  }
+  @media (prefers-reduced-motion:reduce){ .pastille{ animation:none; } }
 
   /* ---------- Bonjour ---------- */
   .me{ width:100%; min-height:56px; display:flex; align-items:center; gap:12px; padding:6px 12px 6px 6px; border:0; border-radius:18px; background:none; text-align:left; color:var(--ink); }
@@ -343,6 +363,8 @@
   }
   .field input:focus{ outline:none; border-color:var(--duck-focus); box-shadow:0 0 0 3px rgba(107,129,145,.22); }
   .field input[aria-invalid="true"]{ border-color:var(--danger); }
+  .field select{ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte); border-radius:var(--radius-champ); border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+  .field select:focus{ outline:none; border-color:var(--duck-focus); box-shadow:var(--ring); }
   .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:14px; background:#f1f4f6; }
   .seg button{ min-height:40px; border:0; border-radius:10px; background:none; font-size:var(--fs-note); font-weight:600; color:var(--muted); }
   .seg button[aria-selected="true"]{ background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(32,41,48,.12); }
@@ -571,6 +593,7 @@
       <div class="preview" aria-hidden="true"><div class="card" id="pv"></div></div>
       <label class="field"><span>Nom</span><input id="f-name" maxlength="40" autocomplete="off" placeholder="Ex. Planning" /></label>
       <label class="field"><span>Lien</span><input id="f-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="monsite.fr" /></label>
+      <label class="field"><span>Famille</span><select id="f-fam" aria-label="Famille de l'appli"></select></label>
       <fieldset class="field">
         <legend>Logo</legend>
         <div class="seg" role="tablist" aria-label="Type de logo">
@@ -735,9 +758,50 @@
     const l = state.shortcuts, i = l.findIndex(s => s.hub);
     return i >= 0 ? i : l.findIndex(s => /planning/i.test(s.name || ''));
   }
-  // CHACUN COMPOSE SA BARRE (22/11/2026, Charlie) : plus de familles. Chaque profil range
-  // ses bulles comme il veut (glisser, ou Alt + flèches) ; l'ordre est retenu sur ce poste,
-  // par profil, avec les adresses des apps. Une appli nouvelle arrive à sa place publiée.
+  // CHACUN COMPOSE SA BARRE (22/11/2026, Charlie) : chaque profil range ses bulles comme il veut (glisser, ou
+  // Alt + flèches) ; l'ordre est retenu sur ce poste, par profil, avec les adresses des apps.
+  // LES FAMILLES REVIENNENT, EN SÉPARATIONS (05/12/2026, Charlie : « classer par famille, le textile, la Trotec… ») :
+  // la barre se découpe en Textile / Laser / Atelier / Sites, un filet et un intitulé entre deux ; l'ordre de chacun
+  // se garde DANS sa famille (on ne glisse pas d'une famille à l'autre). Pas de couleur de famille : chaque appli
+  // garde la sienne. La famille d'une appli : celle de sa feuille (« famille » dans shortcuts.json), sinon cette liste.
+  const FAMILLES = [{ id: 'textile', nom: 'Textile' }, { id: 'laser', nom: 'Laser' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites' }];
+  const FAMILLE_PAR_ADRESSE = {
+    'https://bat.myolda.com/': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
+    'https://bat.myolda.com/stock': 'textile', 'https://cotes.myolda.com/': 'textile', 'http://127.0.0.1:47831/': 'textile', 'https://pressage.myolda.com/': 'textile',
+    'https://laser.myolda.com/': 'laser', 'https://olda-laser.myolda.com/': 'laser', 'https://tarif-laser.myolda.com/': 'laser', 'https://chiffrage.myolda.com/': 'laser',
+    'https://logo.myolda.com/': 'atelier', 'https://consommables.myolda.com/': 'atelier',
+    'https://myolda.com/': 'sites', 'https://b2b.77.42.85.236.sslip.io': 'sites', 'https://pro.77.42.85.236.sslip.io/': 'sites',
+  };
+  const familleDe = s => s.famille === 'aucune' ? '' : FAMILLES.some(f => f.id === s.famille) ? s.famille : FAMILLE_PAR_ADRESSE[s.url] || '';
+  const rangFamille = s => { const k = FAMILLES.findIndex(f => f.id === familleDe(s)); return k < 0 ? FAMILLES.length : k; };
+  // LES PASTILLES (05/12/2026) : le chiffre des choses à faire, sur l'icône de l'appli où l'on y répond (bulle.js compte).
+  function cleApp(s){
+    if (s.hub) return 'planning';
+    try {
+      const u = new URL(s.url);
+      if (u.hostname === 'bat.myolda.com') return u.pathname === '/' ? 'bat' : null;
+      if (u.hostname === 'laser.myolda.com') return 'laser';
+      if (u.hostname === '127.0.0.1' && u.port === '47831') return 'prt';
+    } catch (_) {}
+    return null;
+  }
+  let pastilles = window.oldaPastilles || {};
+  function poserPastille(boite, s){
+    if (!boite || !s) return;
+    const n = editing ? 0 : pastilles[cleApp(s)] || 0, p = boite.querySelector(':scope > .pastille');
+    const nom = (boite.querySelector('.card') || boite).dataset.nom;
+    if (!n) { p?.remove(); if (nom) (boite.querySelector('.card') || boite).setAttribute('aria-label', nom); return; }
+    const txt = n > 9 ? '9+' : String(n), q = p || el('span', 'pastille');
+    if (q.textContent !== txt) q.textContent = txt;
+    if (!p) boite.append(q);
+    if (nom) (boite.querySelector('.card') || boite).setAttribute('aria-label', `${nom} : ${n} à faire`);
+  }
+  function majPastilles(){
+    if (!state) return;   // la bulle peut compter avant que les raccourcis soient chargés
+    grid.querySelectorAll('.tile[data-i]').forEach(t => poserPastille(t, state.shortcuts[+t.dataset.i]));
+    const h = hubIndex(); if (h >= 0) poserPastille($('#hub-id'), state.shortcuts[h]);
+  }
+  window.addEventListener('olda:pastilles', e => { pastilles = e.detail || {}; majPastilles(); });
   const LS_ORDRE = 'olda_ordre';
   const ordres = () => store.get(LS_ORDRE) || {};
   function ordonner(apps){
@@ -773,8 +837,16 @@
     const frag = document.createDocumentFragment();
     let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing ? pourMoi(x.s) : visible(x.s)));
     if (!editing) apps = ordonner(apps);
+    apps.sort((a, b) => rangFamille(a.s) - rangFamille(b.s));   // par famille ; dans chacune, l'ordre de la personne (tri stable)
+    let derniere = null;
     apps.forEach(({ s, i }, k) => {
-      const tile = el('div', 'tile'); tile.dataset.i = i;
+      const fam = rangFamille(s);
+      if (fam !== derniere) {
+        derniere = fam;
+        const t = el('div', 'famille'), n = el('span'); n.textContent = FAMILLES[fam]?.nom || 'Autres'; t.append(n); t.setAttribute('role', 'presentation');
+        frag.append(t);
+      }
+      const tile = el('div', 'tile'); tile.dataset.i = i; tile.dataset.fam = fam;
       tile.style.animationDelay = (.1 + k * .04).toFixed(2) + 's';
       const card = el(editing ? 'button' : 'a', 'card');
       if (editing) { card.type = 'button'; card.setAttribute('aria-label', 'Modifier ' + s.name); card.onclick = () => openSheet(i); }
@@ -785,7 +857,9 @@
         card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(s.url); } };
       }
       fillCard(card, s);
+      card.dataset.nom = s.name || 'Sans nom';
       tile.append(card);
+      poserPastille(tile, s);
       if (editing) {
         const del = el('button', 'badge del'); del.type = 'button'; del.setAttribute('aria-label', 'Supprimer ' + s.name);
         del.innerHTML = '<span>' + SVG('<path d="M18 6L6 18M6 6l12 12"/>') + '</span>';
@@ -1280,7 +1354,7 @@
   const tuiles = () => [...grid.querySelectorAll('.tile[data-i]')];
   function deplacer(tile, vers){
     const l = tuiles(), de = l.indexOf(tile);
-    if (de < 0 || vers < 0 || vers >= l.length || vers === de) return null;
+    if (de < 0 || vers < 0 || vers >= l.length || vers === de || l[vers].dataset.fam !== tile.dataset.fam) return null;   // pas d'une famille à l'autre
     l.splice(de, 1); l.splice(vers, 0, tile);
     garderOrdre(l.map(t => state.shortcuts[+t.dataset.i].url));
     if (document.startViewTransition && !reduced.matches) return document.startViewTransition(render).updateCallbackDone;
@@ -1305,7 +1379,8 @@
       lancer();
     }
     drag.tile.style.transform = `translate(${dx}px,${dy}px)`;
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile[data-i]:not(.dragging)');
+    let over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile[data-i]:not(.dragging)');
+    if (over && over.dataset.fam !== drag.tile.dataset.fam) over = null;
     if (over !== drag.over) { drag.over?.classList.remove('drop'); over?.classList.add('drop'); drag.over = over; }
   });
   // Pendant qu'une bulle suit le doigt, la page ne défile pas.
@@ -1406,7 +1481,8 @@
   window.addEventListener('blur', fermerCtx);
 
   // ---------- Feuille d'édition ----------
-  const sheet = $('#sheet'), fName = $('#f-name'), fUrl = $('#f-url');
+  const sheet = $('#sheet'), fName = $('#f-name'), fUrl = $('#f-url'), fFam = $('#f-fam');
+  fFam.innerHTML = FAMILLES.map(f => `<option value="${f.id}">${f.nom}</option>`).join('') + '<option value="aucune">Autres</option>';
   let draft, index, mode, uploaded;
 
   const iconGrid = $('#icon-grid');
@@ -1446,7 +1522,7 @@
     draft = { ...s };
     mode = !s.img ? 'icon' : s.img.startsWith('data:') ? 'img' : 'site';
     uploaded = mode === 'img' ? s.img : null;
-    fName.value = s.name; fUrl.value = s.url;
+    fName.value = s.name; fUrl.value = s.url; fFam.value = familleDe(s) || 'aucune';
     fName.removeAttribute('aria-invalid'); fUrl.removeAttribute('aria-invalid');
     $('#sheet-title').textContent = i >= 0 ? 'Modifier le raccourci' : 'Nouveau raccourci';
     syncSheet();
@@ -1466,6 +1542,7 @@
     const s = { name, url, icon: draft.icon || null, color: draft.color };
     if (draft.img) s.img = draft.img;
     if (draft.hub) s.hub = true;
+    s.famille = fFam.value;
     if (Array.isArray(draft.pour)) s.pour = draft.pour;   // retouché ici : reste à qui il était
     s.since = index >= 0 && url === draft.url && draft.since ? draft.since : Date.now();
     if (index >= 0) state.shortcuts[index] = s; else state.shortcuts.push(s);

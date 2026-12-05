@@ -127,7 +127,7 @@
   // naviguer très facilement dans toutes les apps, retourner en arrière, retourner à l'accueil de l'app »).
   // Une seule navigation, la même dans les 12 applis, posée ici sur la barre (.ob-barre .ob-marque) :
   //
-  //   [‹]  OLDA ⌄  Nom de l'appli  ›  Client  ›  Projet
+  //   [‹]  Dashboard ⌄  Nom de l'appli  ›  Client  ›  Projet
   //    │     │          │              └ le fil : chaque maillon y ramène, le dernier est « ici »
   //    │     │          └ l'accueil de l'appli (un clic, d'où que l'on soit)
   //    │     └ toutes les apps, et le Dashboard (un clic, une app)
@@ -218,9 +218,12 @@
       var ol = doc.createElement('ol');
       fil.forEach(function (m, i) {
         var li = doc.createElement('li'), dernier = i === fil.length - 1, n;
-        if (dernier) { n = doc.createElement('span'); n.className = 'ob-maillon ob-ici'; n.setAttribute('aria-current', 'page'); }
-        else if (m.aller || m.href) { n = doc.createElement('button'); n.type = 'button'; n.className = 'ob-maillon'; n.onclick = suivre.bind(null, m); }
-        else { n = doc.createElement('span'); n.className = 'ob-maillon ob-texte'; }
+        // TOUT LE FIL SE CLIQUE (05/12/2026, Charlie) : chaque maillon est un bouton, le dernier compris. Un maillon que
+        // l'appli n'a pas relié (ni `aller` ni `href`) ne reste pas mort : le dernier remonte en haut de l'écran, les
+        // autres mènent à l'accueil de l'appli, le niveau au-dessus qu'on est sûr de connaître.
+        n = doc.createElement('button'); n.type = 'button'; n.className = 'ob-maillon' + (dernier ? ' ob-ici' : '');
+        if (dernier) n.setAttribute('aria-current', 'page');
+        n.onclick = m.aller || m.href ? suivre.bind(null, m) : dernier ? function () { window.scrollTo({ top: 0, behavior: 'smooth' }); } : allerAccueil;
         n.textContent = m.nom;
         n.title = m.titre || m.nom;
         li.appendChild(n); ol.appendChild(li);
@@ -367,7 +370,11 @@
     if (olda) {
       if (olda.tagName === 'A') olda.href = DASH;
       olda.removeAttribute('title');
-      olda.setAttribute('aria-label', 'OLDA : toutes les apps');
+      // « OLDA » N'EST PAS UN LOGICIEL (05/12/2026, Charlie : « olda c'est le dashboard, il n'y a aucun logiciel qui
+      // s'appelle OLDA ») : le premier maillon du fil dit ce qu'il est, le Dashboard — pour toutes les applis d'un coup.
+      var nom = olda.querySelector('b') || olda;
+      Array.prototype.forEach.call(nom.childNodes, function (n) { if (n.nodeType === 3 && /^\s*OLDA\s*$/.test(n.nodeValue)) n.nodeValue = 'Dashboard'; });
+      olda.setAttribute('aria-label', 'Dashboard : toutes les apps');
       olda.setAttribute('aria-haspopup', 'true'); olda.setAttribute('aria-expanded', 'false'); olda.setAttribute('aria-controls', 'ob-apps');
       // la petite flèche : un <svg> nu (une appli qui vise « .ob-marque span » ne la touche pas)
       if (!olda.querySelector('.ob-olda-v')) olda.insertAdjacentHTML('beforeend', '<svg class="ob-olda-v" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + VERS_BAS + '</svg>');
