@@ -11,5 +11,5 @@
   "preview_urls": false,
   "routes":[{ "pattern": "olda.myolda.com", "custom_domain": true }],
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": true },
-  "services": [{ "binding": "BAT", "service": "bat-studio" }, { "binding": "CATALOGUE", "service": "catalogue-olda" }]
+  "services": [{ "binding": "BAT", "service": "bat-studio" }, { "binding": "CATALOGUE", "service": "catalogue-olda" }, { "binding": "DEVIS", "service": "devis-olda" }]
 }

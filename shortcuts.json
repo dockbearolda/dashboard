@@ -1,5 +1,5 @@
 {
-  "rev": 1796441894411,
+  "rev": 1796397066000,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -9,7 +9,7 @@
     },
     {
       "name": "Devis rapide",
-      "url": "https://devis.myolda.com/",
+      "url": "https://olda.myolda.com/devis/",
       "icon": "euro",
       "color": "marine",
       "since": 1796344493033

@@ -18,9 +18,14 @@ export default {
       if (!chemin.startsWith('/api/')) return new Response('Introuvable', { status: 404 });
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
-    // LE DEVIS RAPIDE EST UNE APPLI À PART (05/12/2026) : devis.myolda.com (dépôt devis-rapide). L'ancienne adresse
-    // (raccourcis, onglets gardés, favoris de la tablette) y mène.
-    if (url.pathname === '/devis' || url.pathname.startsWith('/devis/')) return Response.redirect('https://devis.myolda.com/', 302);
+    // LE DEVIS RAPIDE (05/12/2026) : une appli à part (dépôt devis-rapide, Worker devis-olda) sans adresse publique,
+    // servie ici sous /devis/ par la liaison de service DEVIS (hôte interne devis.interne), comme le catalogue :
+    // derrière Cloudflare Access avec le Dashboard. Le jeton Access suit (l'appli le vérifie pour son API).
+    if ((url.pathname === '/devis' || url.pathname.startsWith('/devis/')) && url.hostname !== 'olda.myolda.com') return new Response('Introuvable', { status: 404 });
+    if (url.pathname === '/devis') return Response.redirect(url.origin + '/devis/' + url.search, 301);
+    if (url.pathname.startsWith('/devis/')) {
+      return env.DEVIS.fetch(new Request('https://devis.interne' + url.pathname.slice('/devis'.length) + url.search, request));
+    }
     // LE CATALOGUE (30/11/2026) : l'appli catalogue-olda n'a aucune adresse publique ; elle se sert ici, derrière
     // Cloudflare Access avec le Dashboard, par la liaison de service CATALOGUE (hôte interne catalogue.interne).
     // Seulement sur olda.myolda.com (Access) : l'adresse workers.dev du Dashboard est publique.
