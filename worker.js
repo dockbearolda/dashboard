@@ -4,7 +4,7 @@
 // - olda.myolda.com : le Dashboard, derrière Cloudflare Access avec les applis OLDA ;
 // - olda-dashboard.dockbear.workers.dev : public, comme l'était dockbearolda.github.io — c'est de là que
 //   chaque appli charge bulle.js, barre.js, messages.js, fiches.js et olda.css.
-// /olda-bat/api/… → BAT Studio par la liaison de service : la bulle (bulle.js) et le Devis rapide parlent à BAT Studio
+// /olda-bat/api/… → BAT Studio par la liaison de service : la bulle (bulle.js) parle à BAT Studio
 // depuis la même adresse que la page, le cookie Cloudflare Access suit (olda.myolda.com seulement).
 export default {
   async fetch(request, env) {
@@ -15,14 +15,12 @@ export default {
       // de BAT Studio (réglages, projets, stock) à n'importe qui : il n'y répond plus. Les adresses locales servent aux essais.
       if (!['olda.myolda.com', 'localhost', '127.0.0.1'].includes(url.hostname)) return new Response('Introuvable', { status: 404 });
       const chemin = url.pathname.slice('/olda-bat'.length);
-      // Les photos des vêtements (vignettes du Devis rapide) : en lecture seule, et rien d'autre que le catalogue de photos.
-      if (chemin.startsWith('/catalogue/mockups/')) {
-        if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
-        return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin, request));
-      }
       if (!chemin.startsWith('/api/')) return new Response('Introuvable', { status: 404 });
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
+    // LE DEVIS RAPIDE EST UNE APPLI À PART (05/12/2026) : devis.myolda.com (dépôt devis-rapide). L'ancienne adresse
+    // (raccourcis, onglets gardés, favoris de la tablette) y mène.
+    if (url.pathname === '/devis' || url.pathname.startsWith('/devis/')) return Response.redirect('https://devis.myolda.com/', 302);
     // LE CATALOGUE (30/11/2026) : l'appli catalogue-olda n'a aucune adresse publique ; elle se sert ici, derrière
     // Cloudflare Access avec le Dashboard, par la liaison de service CATALOGUE (hôte interne catalogue.interne).
     // Seulement sur olda.myolda.com (Access) : l'adresse workers.dev du Dashboard est publique.
