@@ -486,4 +486,12 @@
     .observe(racine, { childList: true, subtree: true });
 
   if (cadre) window.parent.postMessage({ olda: 'hub-ready' }, '*');
+
+  // LES CONSIGNES (06/12/2026) : le compteur « à faire » de la barre et la voix de la journée (consignes.js),
+  // posés dans chaque appli avec la barre, sans rien ajouter aux applis.
+  if (!window.oldaConsignes && !doc.querySelector('script[src*="consignes.js"]')) {
+    var sc = doc.createElement('script');
+    sc.src = ICI_SCRIPT.replace(/barre\.js(\?.*)?$/, 'consignes.js'); sc.defer = true;
+    (doc.head || racine).appendChild(sc);
+  }
 })();
