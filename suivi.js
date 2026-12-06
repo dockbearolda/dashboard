@@ -264,17 +264,13 @@
     for (const b of document.querySelectorAll('#sv-mode button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     document.body.classList.toggle('sv-en-archives', mode === 'archives');
     if (mode === 'archives') return peindreArchives(arC, arP);
-    $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets'; $('#sv-t-eux').textContent = 'Chez les autres';
+    $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets';
     const moi = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
     $('#sv-bonjour').textContent = moi.length === d.maintenant.length ? d.bonjour
       : moi.length ? (moi.length === 1 ? 'Plus qu’une chose.' : `Plus que ${moi.length} choses.`) : 'Tout est fait. Bravo.';
     $('#sv-moi').replaceChildren(...parSorte(moi));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
-    const att = d.attente.filter(c => visible(`c:${c.id}`, 'vue'));
-    $('#sv-eux').replaceChildren(...att.map(c => carte(c, { attente: true })));
-    if (!att.length) $('#sv-eux').replaceChildren(vide('Personne n’attend rien de ton côté.'));
-    $('#sv-nouvelles').replaceChildren(...(d.nouvelles || []).map(n => { const li = el('li', 'sv-c'); li.append(el('p', 'sv-phrase', n.phrase), el('div', 'sv-meta', ilYa(n.at))); return li; }));
     const pr = (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue'));
     $('#sv-projets').replaceChildren(...pr.map(p => projet(p)));
     // Chacun ne suit que les projets qu'il a créés (06/12/2026) : ceux des autres n'arrivent pas ici, seulement leurs bulles du planning.
@@ -289,15 +285,12 @@
 
   // LES ARCHIVES : ce que j'ai rangé, chacun à sa place (mes consignes à gauche, mes projets au centre, celles des autres à droite).
   function peindreArchives(arC, arP){
-    $('#sv-t-moi').textContent = 'À faire · archives'; $('#sv-t-projets').textContent = 'Projets archivés'; $('#sv-t-eux').textContent = 'Chez les autres · archives';
+    $('#sv-t-moi').textContent = 'À faire · archives'; $('#sv-t-projets').textContent = 'Projets archivés';
     $('#sv-ajouter').hidden = true;
     $('#sv-bonjour').textContent = arC.length + arP.length ? 'Clic droit (ou « ⋯ ») sur une archive : la remettre ou la supprimer.' : 'Rien d’archivé.';
-    const moi = arC.filter(c => c.cote !== 'eux'), eux = arC.filter(c => c.cote === 'eux');
+    const moi = arC.filter(c => c.cote !== 'eux');
     $('#sv-moi').replaceChildren(...moi.map(c => carte(c, { archive: true })));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Aucune consigne archivée.'));
-    $('#sv-nouvelles').replaceChildren();
-    $('#sv-eux').replaceChildren(...eux.map(c => carte(c, { archive: true })));
-    if (!eux.length) $('#sv-eux').replaceChildren(vide('Rien d’archivé de ce côté.'));
     $('#sv-projets').replaceChildren(...arP.map(p => projet(p, { archive: true })));
     if (!arP.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', 'Aucun projet archivé. « Archiver » sur un projet le range ici, sans rien changer pour les autres.'));
   }
