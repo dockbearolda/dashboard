@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- LES NOTIFICATIONS (ex-Suivi, 06/12/2026) : ce que chacun doit faire, dit comme quelqu'un à côté, et où en est chaque projet.
      Remplace la bulle Tâches. S'ouvre dans un onglet du Dashboard (le compteur sous le prénom). Tout se gère au clic droit. Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
-     Charte Montagne : à gauche ce que je fais, au centre mes projets en grand, à droite ce qui attend les autres. -->
+     Charte Montagne : à gauche ce que je fais, au centre mes projets en grand (plus de colonne « Chez les autres », 06/12/2026). -->
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -29,7 +29,7 @@
     .sv-groupe { margin: var(--pas-2) 0 0; font-size: var(--fs-mini); font-weight: var(--graisse-forte); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
     .sv-groupe:first-child { margin-top: 0; }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
-    @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr) var(--cote-d); } }
+    @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
     .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
     .sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); font-size: var(--fs-mini); color: var(--faint); }
     .sv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); margin-top: var(--pas-1); }
@@ -75,7 +75,7 @@
 </head>
 <body class="olda-coque montagne">
   <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Notifications</span></span></div></header>
-  <div class="olda-trois sv-trois">
+  <div class="olda-trois olda-trois--sans-droite sv-trois">
     <!-- À GAUCHE : ce que je fais, maintenant, le plus pressé en haut. -->
     <aside class="olda-cote olda-cote--gauche" aria-labelledby="sv-t-moi">
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
@@ -96,14 +96,6 @@
         <div class="sv-projets" id="sv-projets"></div>
       </div>
     </main>
-    <!-- À DROITE : ce qui attend chez les autres, et ce qu'ils viennent de finir. -->
-    <aside class="olda-cote olda-cote--droite" aria-labelledby="sv-t-eux">
-      <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-eux">Chez les autres</h2></div>
-      <div class="olda-cote__corps">
-        <ul class="sv-liste" id="sv-nouvelles" aria-label="Fini par les autres"></ul>
-        <ul class="sv-liste" id="sv-eux" aria-label="En attente chez les autres"></ul>
-      </div>
-    </aside>
   </div>
   <script src="suivi.js" defer></script>
 </body>
