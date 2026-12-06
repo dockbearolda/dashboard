@@ -380,8 +380,8 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
    de copie) : « OLDA Nom de l'appli », un filet, le fil, puis tout à droite
    les outils, la roue des réglages en dernier.
    LA NAVIGATION (02/12/2026) est posée par barre.js sur toute .ob-marque :
-   « ‹ » Retour devant, « OLDA ⌄ » ouvre toutes les apps, le nom de l'appli
-   ramène à son accueil, et le fil vient de oldaFil.poser([...]) (voir barre.js).
+   « ‹ » Retour devant, la maison ⌄ ouvre toutes les apps (hors du fil), le nom de l'appli
+   ouvre le fil et ramène à son accueil, et le fil vient de oldaFil.poser([...]) (voir barre.js).
    Ses styles vivent dans barre.js : les applis sans ce fichier les ont aussi. */
 .ob-barre {
   position: relative; z-index: 40; box-sizing: border-box; margin: 0;

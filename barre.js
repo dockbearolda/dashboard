@@ -368,13 +368,13 @@
     // « OLDA » : le menu de toutes les apps (⌘/Ctrl-clic : le Dashboard dans un onglet, comme un lien).
     var olda = marque.querySelector('.ob-olda');
     if (olda) {
+      // LE FIL COMMENCE PAR LE NOM DE L'APPLI (06/12/2026, Charlie) : « Dashboard » n'en fait plus partie. Le menu des apps
+      // devient un bouton seul (la maison), posé avant le fil, hors de lui.
+      olda.replaceChildren();
+      olda.insertAdjacentHTML('beforeend', '<span class="ob-olda-i">' + svg(MAISON) + '</span>');
+      marque.parentNode.insertBefore(olda, marque);
       if (olda.tagName === 'A') olda.href = DASH;
-      olda.removeAttribute('title');
-      // « OLDA » N'EST PAS UN LOGICIEL (05/12/2026, Charlie : « olda c'est le dashboard, il n'y a aucun logiciel qui
-      // s'appelle OLDA ») : le premier maillon du fil dit ce qu'il est, le Dashboard — pour toutes les applis d'un coup.
-      var nom = olda.querySelector('b') || olda;
-      Array.prototype.forEach.call(nom.childNodes, function (n) { if (n.nodeType === 3 && /^\s*OLDA\s*$/.test(n.nodeValue)) n.nodeValue = 'Dashboard'; });
-      olda.setAttribute('aria-label', 'Dashboard : toutes les apps');
+      olda.setAttribute('aria-label', 'Dashboard : toutes les apps'); olda.title = 'Dashboard : toutes les apps';
       olda.setAttribute('aria-haspopup', 'true'); olda.setAttribute('aria-expanded', 'false'); olda.setAttribute('aria-controls', 'ob-apps');
       // la petite flèche : un <svg> nu (une appli qui vise « .ob-marque span » ne la touche pas)
       if (!olda.querySelector('.ob-olda-v')) olda.insertAdjacentHTML('beforeend', '<svg class="ob-olda-v" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + VERS_BAS + '</svg>');
@@ -409,11 +409,12 @@
     '.ob-retour{flex:none;box-sizing:border-box;display:inline-grid;place-items:center;width:44px;height:44px;margin:0 -8px 0 -10px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink,#202930);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
     '.ob-retour svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}',
     '.ob-retour:active{background:var(--press,rgba(74,98,116,.12))}',
-    '.ob-retour:focus-visible,.ob-marque .ob-app:focus-visible,.ob-maillon:focus-visible,.ob-app-l:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}',
+    '.ob-retour:focus-visible,.ob-olda:focus-visible,.ob-marque .ob-app:focus-visible,.ob-maillon:focus-visible,.ob-app-l:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}',
     '.ob-marque{align-items:center!important}',
-    '.ob-marque .ob-olda{gap:2px;padding:0 6px 0 8px;margin-left:-8px;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
-    '.ob-marque .ob-olda:hover b{text-decoration:none!important}',
-    '.ob-marque .ob-olda-v{flex:none;width:14px;height:14px;fill:none;stroke:var(--faint,#7d8b96);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}',
+    '.ob-barre>.ob-olda{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:44px;min-width:44px;padding:0 6px 0 8px;margin:0 2px 0 0;border-radius:10px;color:var(--muted,#5b6b78);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
+    '.ob-olda-i{display:inline-grid;place-items:center}',
+    '.ob-olda-i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+    '.ob-olda .ob-olda-v{flex:none;width:14px;height:14px;fill:none;stroke:var(--faint,#7d8b96);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}',
     '.ob-olda[aria-expanded="true"]{background:var(--duck-voile,rgba(74,98,116,.08))}',
     '.ob-olda[aria-expanded="true"] .ob-olda-v{transform:rotate(180deg)}',
     '.ob-marque .ob-app{display:inline-block;min-height:44px;max-width:220px;margin:0 0 0 -4px;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#5b6b78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
@@ -428,8 +429,8 @@
     '.ob-maillon{display:block;box-sizing:border-box;min-width:3em;max-width:220px;height:44px;margin:0;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#5b6b78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
     'button.ob-maillon{cursor:pointer}',
     '.ob-ici{max-width:340px;color:var(--ink,#202930);font-weight:600}',
-    '@media (hover:hover){.ob-retour:hover,.ob-marque .ob-olda:hover,.ob-marque .ob-app:hover,button.ob-maillon:hover{background:var(--hover,rgba(74,98,116,.07));color:var(--ink,#202930)}}',
-    // Téléphone : Retour, OLDA, puis l'endroit où l'on est (le chemin entier reste dans Retour, qui le remonte)
+    '@media (hover:hover){.ob-retour:hover,.ob-olda:hover,.ob-marque .ob-app:hover,button.ob-maillon:hover{background:var(--hover,rgba(74,98,116,.07));color:var(--ink,#202930)}}',
+    // Téléphone : Retour, le menu des apps, puis l'endroit où l'on est (le chemin entier reste dans Retour, qui le remonte)
     '@media (max-width:699px){.ob-chemin li:not(:last-child){display:none}.ob-chemin li:last-child::before{display:none}.ob-barre[data-ob-profond] .ob-marque .ob-app{display:none}.ob-barre[data-ob-profond] .ob-filet{display:none}.ob-ici{max-width:52vw}}',
     // Le menu
     '.ob-apps{position:fixed;inset:auto;box-sizing:border-box;margin:0;padding:6px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line,#d6dde3);border-radius:16px;background:var(--surface,#fff);color:var(--ink,#202930);box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28));font:400 var(--fs-note,14px)/1.3 var(--font,Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);-webkit-font-smoothing:antialiased;z-index:2147483000;animation:ob-apps-in .16s cubic-bezier(.2,.9,.25,1)}',
