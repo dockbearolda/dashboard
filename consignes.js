@@ -4,10 +4,10 @@
  * Posé dans chaque appli par barre.js (rien à ajouter dans les applis). Il :
  *   — relève les consignes de la personne au poste (BAT Studio, GET /api/consignes, server/consignes.mjs) :
  *     au chargement, au retour sur l'onglet, et chaque demi-minute ;
- *   — met dans la barre, à côté de « Dashboard », un compteur « 3 à faire » qui ouvre la page Suivi ;
+ *   — met dans la barre, à côté de « Dashboard », un compteur « 3 à faire » qui ouvre les Notifications (un onglet du Dashboard) ;
  *   — DIT ce qui arrive, comme quelqu'un à côté : un bonjour le matin (une fois par jour), puis chaque
  *     nouvelle consigne en une phrase (« DUPONT demande une modification du BAT : refais-le »), avec « Voir » ;
- *   — donne le chiffre de chaque appli au Dashboard (les pastilles sur les icônes : « olda:pastilles »).
+ *   — SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : plus de chiffre sur les icônes des applis.
  * Dans un cadre du Dashboard, il compte sans parler : c'est le Dashboard qui parle, une seule fois.
  * Source unique : ce fichier, dans le dépôt du Dashboard.
  */
@@ -39,21 +39,6 @@
   const VUS = 'olda_consignes_vues';
   let vus = new Set(); try { vus = new Set(JSON.parse(lire(VUS) || '[]')); } catch (_) {}
 
-  // L'appli où l'on répond à chaque consigne : le chiffre sur son icône, dans le Dashboard.
-  const APP_DE = {
-    'bat-paiement': 'bat', 'bat-production': 'bat', 'bat-note': 'bat', 'bat-relance': 'bat', 'mix-valide': 'bat', 'mix-note': 'bat', 'bat-demande': 'bat', 'bat-pret': 'bat',
-    'bat-valide': 'planning', 'presse-fini': 'planning',
-    'laser-valide': 'laser', 'laser-note': 'laser', 'chiffrage-trotec': 'laser',
-    'prt-imprimer': 'prt',
-  };
-  function pastilles(){
-    const c = {};
-    for (const x of donnees?.maintenant || []) { const a = APP_DE[x.type]; if (a) c[a] = (c[a] || 0) + 1; }
-    c.suivi = (donnees?.maintenant || []).length;
-    window.oldaPastilles = c;
-    window.dispatchEvent(new CustomEvent('olda:pastilles', { detail: c }));
-  }
-
   // --- Le compteur dans la barre : « 3 à faire », à côté de « Dashboard » ---
   const style = document.createElement('style');
   style.textContent = [
@@ -61,10 +46,10 @@
     '.ob-suivi[hidden]{display:none}',
     '[data-consignes] .ob-suivi{display:flex;width:100%;min-height:44px;margin:8px 0 0}',
     '[data-consignes] .ob-suivi[hidden]{display:none}',
-    '.ob-suivi i{width:8px;height:8px;border-radius:50%;background:var(--duck,#4A6274)}',
-    '.ob-suivi.ob-retard i{background:var(--danger,#d93025)}',
+    // La bulle : le nombre de choses à faire, la seule de l'écran (06/12/2026, Charlie : « seule Notifications a des bulles »).
+    '.ob-suivi b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--danger,#d93025);color:#fff;font-size:var(--fs-mini,12px);font-weight:700}',
+    '.ob-suivi i{width:8px;height:8px;border-radius:50%;background:var(--ok,#1e8e3e)}',
     '.ob-suivi.ob-calme{color:var(--muted,#5b6b78);font-weight:400}',
-    '.ob-suivi.ob-calme i{background:var(--ok,#1e8e3e)}',
     '@media (hover:hover){.ob-suivi:hover{background:var(--hover,rgba(74,98,116,.07));border-color:var(--line-strong,#b9c4cc)}}',
     '.ob-suivi:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}',
     '@keyframes ob-suivi-neuf{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}',
@@ -90,14 +75,23 @@
     if (!qui || !donnees) { b.hidden = true; return; }
     const n = donnees.maintenant.length, retard = donnees.maintenant.some(x => x.enRetard);
     b.hidden = false;
-    b.className = 'ob-suivi' + (retard ? ' ob-retard' : '') + (n ? '' : ' ob-calme') + (neuf ? ' ob-neuf' : '');
-    b.innerHTML = '<i aria-hidden="true"></i>';
-    b.append(n ? `${n} à faire` : 'À jour');
-    const mot = n ? `${NOMS[qui]} : ${n} chose${n > 1 ? 's' : ''} à faire${retard ? ', dont en retard' : ''}. Ouvrir le suivi.` : 'Rien à faire pour l’instant. Ouvrir le suivi.';
+    b.className = 'ob-suivi' + (n ? '' : ' ob-calme') + (neuf ? ' ob-neuf' : '');
+    const t = document.createElement('span'); t.className = 'ob-suivi-t'; t.textContent = 'Notifications';
+    b.replaceChildren(t);
+    if (n) { const q = document.createElement('b'); q.setAttribute('aria-hidden', 'true'); q.textContent = n > 9 ? '9+' : String(n); b.append(q); }
+    else { const q = document.createElement('i'); q.setAttribute('aria-hidden', 'true'); b.prepend(q); }
+    const mot = n ? `${NOMS[qui]} : ${n} chose${n > 1 ? 's' : ''} à faire${retard ? ', dont en retard' : ''}. Ouvrir les notifications.` : 'Rien à faire pour l’instant. Ouvrir les notifications.';
     b.setAttribute('aria-label', mot); b.title = n ? donnees.maintenant.slice(0, 3).map(x => '• ' + x.phrase).join('\n') : 'Rien ne t’attend';
   }
-  // Le suivi : dans son onglet à lui (un seul, re-cliquer y ramène).
+  // LES NOTIFICATIONS DANS UN ONGLET DU DASHBOARD (06/12/2026, Charlie : « à côté du Planning, comme toutes les autres applis, pas une page à part ») :
+  // dans le Dashboard, son onglet (index.html oldaOuvrir) ; dans une appli ouverte dans un de ses cadres, on le demande au Dashboard
+  // (le même message que les liens de barre.js). Le prénom suit tout seul : la page Notifications est sur l'adresse du Dashboard.
+  // Hors du Dashboard seulement : son onglet du navigateur, comme avant.
+  const DASH_OK = /^(https:\/\/olda\.myolda\.com|https:\/\/olda-dashboard\.dockbear\.workers\.dev|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
   function ouvrir(){
+    if (typeof window.oldaOuvrir === 'function') { window.oldaOuvrir(SUIVI); return; }
+    const dash = cadre && location.ancestorOrigins && location.ancestorOrigins[0];
+    if (dash && DASH_OK.test(dash)) { window.parent.postMessage({ olda: 'ouvrir', url: SUIVI }, dash); return; }
     const u = SUIVI + (qui ? `?poste=${encodeURIComponent(qui)}` : '');
     try { window.open(u, 'olda-suivi'); } catch (_) { location.href = u; }
   }
@@ -144,10 +138,13 @@
   }
   const vusFinies = new Set();
 
+  // Une relève demandée pendant une autre (un geste juste fait sur la page Notifications) : elle repart dès la fin de celle-ci,
+  // sinon le geste n'apparaîtrait qu'à la relève suivante (30 s).
+  let rejouer = false;
   async function relever(){
     qui = moi();
     if (!qui) { donnees = null; peindre(); return null; }
-    if (releve) return donnees;
+    if (releve) { rejouer = true; return donnees; }
     releve = true;
     try {
       const r = await fetch(`${BAT_API}/api/consignes?pour=${encodeURIComponent(qui)}`, { cache: 'no-store' }).catch(() => null);
@@ -159,10 +156,12 @@
       donnees = j;
       annoncer(premiere);
       peindre(!premiere && j.maintenant.some(x => !avant.has(x.id)));
-      pastilles();
       window.dispatchEvent(new CustomEvent('olda:consignes', { detail: j }));
       return j;
-    } finally { releve = false; }
+    } finally {
+      releve = false;
+      if (rejouer) { rejouer = false; relever(); }
+    }
   }
 
   window.oldaConsignes = { relever, ouvrir, donnees: () => donnees, moi, BAT, BAT_API, NOMS };

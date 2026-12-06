@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- LE SUIVI (06/12/2026) : ce que chacun doit faire, dit comme quelqu'un à côté, et où en est chaque projet.
-     Remplace la bulle Tâches. Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
+<!-- LES NOTIFICATIONS (ex-Suivi, 06/12/2026) : ce que chacun doit faire, dit comme quelqu'un à côté, et où en est chaque projet.
+     Remplace la bulle Tâches. S'ouvre dans un onglet du Dashboard (le compteur sous le prénom). Tout se gère au clic droit. Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
      Charte Montagne : à gauche ce que je fais, au centre mes projets en grand, à droite ce qui attend les autres. -->
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6f8">
-  <title>Suivi · OLDA</title>
+  <title>Notifications · OLDA</title>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="fonts/inter.css">
   <link rel="stylesheet" href="olda.css">
@@ -41,18 +41,33 @@
     .sv-etapes li.sv-ici::before { background: var(--duck); }
     .sv-p-ou { margin: 0; font-size: var(--fs-note); color: var(--muted); }
     .sv-p-ou b { color: var(--ink); font-weight: var(--graisse-forte); }
+    /* Le « ⋯ » de chaque carte (le même menu que le clic droit), collé au coin sans grossir la carte. */
+    .sv-c-haut { display: flex; align-items: flex-start; gap: var(--pas-1); }
+    .sv-c-haut .sv-phrase { flex: 1; min-width: 0; }
+    .sv-rond { margin: -10px -12px -10px 0; }
+    .sv-p-tete .sv-rond { margin: -10px -14px -10px auto; align-self: flex-start; }
+    .sv-mode { align-self: flex-start; }
+    .sv-mode button { min-height: var(--cible); }
+    /* Le menu (clic droit ou « ⋯ ») : posé à la souris, jamais hors de l'écran. */
+    .sv-menu { position: fixed; z-index: 60; max-height: calc(100vh - 16px); overflow-y: auto; }
+    .sv-menu button:focus-visible { outline: none; box-shadow: var(--ring); }
+    .sv-menu-attente { margin: 0; padding: 12px; font-size: var(--fs-note); color: var(--muted); }
   </style>
   <script src="messages.js" defer></script>
   <script src="barre.js" defer></script>
   <script src="consignes.js" defer></script>
 </head>
 <body class="olda-coque montagne">
-  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Suivi</span></span></div></header>
+  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Notifications</span></span></div></header>
   <div class="olda-trois">
     <!-- À GAUCHE : ce que je fais, maintenant, le plus pressé en haut. -->
     <aside class="olda-cote olda-cote--gauche" aria-labelledby="sv-t-moi">
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
       <div class="olda-cote__corps">
+        <div class="m-segmente sv-mode" id="sv-mode" role="group" aria-label="Afficher">
+          <button type="button" data-mode="faire" aria-pressed="true">À faire</button>
+          <button type="button" data-mode="archives" aria-pressed="false" id="sv-mode-archives">Archives</button>
+        </div>
         <button type="button" class="olda-ajouter" id="sv-ajouter" hidden><span class="olda-i olda-i--plus" aria-hidden="true"></span><span id="sv-ajouter-t">Demander un BAT à Charlie</span></button>
         <p class="sv-bonjour" id="sv-bonjour" aria-live="polite">Un instant…</p>
         <ul class="sv-liste" id="sv-moi" aria-label="Ce que je dois faire"></ul>

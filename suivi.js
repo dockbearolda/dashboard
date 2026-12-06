@@ -1,5 +1,7 @@
-/* LA PAGE SUIVI (06/12/2026) — chaque consigne porte ses boutons : on répond en un clic, sans chercher.
+/* LA PAGE NOTIFICATIONS (ex-Suivi, 06/12/2026) — chaque consigne porte ses boutons : on répond en un clic, sans chercher.
  * Ce qu'on vient de faire part tout de suite (on n'attend pas BAT Studio), puis la relève confirme.
+ * Tout se gère au clic droit (ou « ⋯ ») : répondre, archiver, supprimer de ma vue, déplacer le projet vers une section du planning.
+ * Archiver / supprimer ne touchent que MA vue (BAT Studio, vue.json) : rien ne change pour les autres ni pour le projet.
  * Les données et la voix : consignes.js ; la logique (qui, quoi, quand) : BAT Studio, server/consignes.mjs.
  */
 (() => {
@@ -13,6 +15,10 @@
   const PLANCHE = 'http://127.0.0.1:47831/bat';   // la Planche DTF de Fast White, sur le poste de Charlie
   const ETAPES = ['Envoyé', 'Modif', 'Validé', 'Payé', 'Production', 'Terminé'];
   const partis = new Set();   // ce qu'on vient de faire : caché jusqu'à ce que la relève le confirme
+  const masques = new Map();  // clé → la liste qu'elle vient de quitter ('vue' | 'archives') : cachée jusqu'à ce que la relève le confirme
+  const registre = new Map(); // clé → { c } (une consigne) ou { p } (un projet), refait à chaque dessin : ce que vise le clic droit
+  let mode = 'faire';         // 'faire' | 'archives'
+  const CLE_OK = /^[cp]:[\w-]{1,64}$/;   // ce que BAT Studio accepte de ranger (server/consignes.mjs poserVue)
 
   const qui = () => C.moi();
   const api = (chemin, corps) => fetch(C.BAT_API + chemin, corps === undefined ? { method: 'POST' }
@@ -93,10 +99,40 @@
     }
   }
 
-  function carte(c, { attente = false } = {}){
-    const li = el('li', 'sv-c' + (c.enRetard ? ' sv-retard' : ''));
+  // Une réponse (bouton de la carte ou ligne du menu) : la consigne part tout de suite si c'est fini, la relève confirme.
+  async function repondre(c, a, li){
+    const boutons = () => li?.querySelectorAll('.sv-actions button') || [];
+    boutons().forEach(x => { x.disabled = true; });
+    try {
+      const mot = await a.fn();
+      if (!a.garde) { partis.add(c.id); li?.classList.add('sv-part'); setTimeout(peindre, 250); }
+      else boutons().forEach(x => { x.disabled = false; });
+      if (mot) toast(mot);
+      if (!a.garde || c.enCharge) C.relever().then(peindre);
+    } catch (e) {
+      boutons().forEach(x => { x.disabled = false; });
+      toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
+    }
+  }
+
+  // Le « ⋯ » de chaque carte : le même menu que le clic droit (le clic droit ne se devine pas).
+  function rondMenu(nom){
+    const b = el('button', 'olda-rond sv-rond'); b.type = 'button';
+    b.setAttribute('aria-label', `Plus d’actions : ${nom}`); b.title = 'Plus d’actions';
+    b.setAttribute('aria-haspopup', 'menu');
+    b.innerHTML = '<span class="olda-i olda-i--menu" aria-hidden="true"></span>';
+    b.addEventListener('click', () => { const r = b.getBoundingClientRect(); menuDe(b.closest('[data-cle]'), { x: r.right, y: r.bottom + 4, droite: true, source: b }); });
+    return b;
+  }
+
+  function carte(c, { attente = false, archive = false } = {}){
+    const li = el('li', 'sv-c' + (c.enRetard && !archive ? ' sv-retard' : ''));
     li.dataset.id = c.id;
-    li.append(el('p', 'sv-phrase', c.phrase));
+    const cle = `c:${c.id}`;
+    const haut = el('div', 'sv-c-haut');
+    haut.append(el('p', 'sv-phrase', c.phrase));
+    if (CLE_OK.test(cle)) { li.dataset.cle = cle; registre.set(cle, { c, attente, archive, li }); haut.append(rondMenu(c.phrase)); }
+    li.append(haut);
     if (c.detail && c.type !== 'tache') li.append(el('p', 'sv-detail', c.detail));
     const meta = el('div', 'sv-meta');
     meta.append(el('span', '', ilYa(c.at)));
@@ -104,24 +140,13 @@
     if (c.enRetard) { const p = el('span', 'olda-pastille olda-pastille--warn', 'En retard'); meta.append(p); }
     if (c.enCharge && c.enCharge.par && c.enCharge.par !== qui()) meta.append(el('span', 'olda-pastille olda-pastille--ardoise', `${C.NOMS[c.enCharge.par]} s’en occupe`));
     if (c.enCharge?.par === qui()) meta.append(el('span', 'olda-pastille olda-pastille--ok', 'Tu t’en occupes'));
+    if (archive) meta.append(el('span', 'olda-pastille olda-pastille--ardoise', c.cote === 'eux' ? 'Chez les autres' : 'À faire'));
     li.append(meta);
-    if (!attente) {
+    if (!attente && !archive) {
       const acts = el('div', 'sv-actions');
       for (const a of reponses(c)) {
         const b = el('button', 'olda-btn olda-btn--secondaire olda-btn--compact', a.label); b.type = 'button';
-        b.onclick = async () => {
-          acts.querySelectorAll('button').forEach(x => { x.disabled = true; });
-          try {
-            const mot = await a.fn();
-            if (!a.garde) { partis.add(c.id); li.classList.add('sv-part'); setTimeout(peindre, 250); }
-            else acts.querySelectorAll('button').forEach(x => { x.disabled = false; });
-            if (mot) toast(mot);
-            if (!a.garde || c.enCharge) C.relever().then(peindre);
-          } catch (e) {
-            acts.querySelectorAll('button').forEach(x => { x.disabled = false; });
-            toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
-          }
-        };
+        b.onclick = () => repondre(c, a, li);
         acts.append(b);
       }
       if (acts.childElementCount) li.append(acts);
@@ -129,11 +154,13 @@
     return li;
   }
 
-  function projet(p){
+  function projet(p, { archive = false } = {}){
     const box = el('article', 'sv-p' + (p.termine ? ' sv-fini' : ''));
     const tete = el('div', 'sv-p-tete'), nom = el('h2', 'sv-p-nom', p.client || 'Client');
     if (p.projet) { nom.append(' '); nom.append(el('span', '', `· ${p.projet}`)); }
     tete.append(nom);
+    const cle = `p:${p.projetId}`;
+    if (CLE_OK.test(cle)) { box.dataset.cle = cle; registre.set(cle, { p, archive, li: box }); tete.append(rondMenu(`${p.client || 'Client'}${p.projet ? ' · ' + p.projet : ''}`)); }
     const ol = el('ol', 'sv-etapes'); ol.setAttribute('aria-label', `Étape ${p.etape} sur 6`);
     ETAPES.forEach((mot, i) => ol.append(el('li', i + 1 < p.etape ? 'sv-fait' : i + 1 === p.etape ? 'sv-ici' : '', mot)));
     const ou = el('p', 'sv-p-ou');
@@ -145,28 +172,203 @@
     return box;
   }
 
+  // Les clés de chaque liste, telles que BAT Studio les donne : un masque tombe dès que sa liste ne l'a plus.
+  function clesDe(d){
+    const ar = d.archives || {};
+    return {
+      vue: new Set([...d.maintenant.map(c => `c:${c.id}`), ...d.attente.map(c => `c:${c.id}`), ...(d.projets || []).map(p => `p:${p.projetId}`)]),
+      archives: new Set([...(ar.consignes || []).map(c => `c:${c.id}`), ...(ar.projets || []).map(p => `p:${p.projetId}`)]),
+    };
+  }
+  const vide = (texte) => el('li', 'sv-vide', texte);
+
   function peindre(){
     const d = C.donnees();
     if (!d) return;
-    const moi = d.maintenant.filter(c => !partis.has(c.id));
+    if (menu) { repeindre = true; return; }   // un menu ouvert ne disparaît pas sous la souris : on redessine à sa fermeture
+    registre.clear();
+    const cles = clesDe(d);
+    for (const [cle, de] of masques) if (!cles[de].has(cle)) masques.delete(cle);
+    const visible = (cle, de) => masques.get(cle) !== de;
+    const ar = d.archives || {};
+    const arC = (ar.consignes || []).filter(c => visible(`c:${c.id}`, 'archives'));
+    const arP = (ar.projets || []).filter(p => visible(`p:${p.projetId}`, 'archives'));
+    const nAr = arC.length + arP.length;
+    const seg = $('#sv-mode-archives');
+    seg.textContent = nAr ? `Archives (${nAr})` : 'Archives';
+    for (const b of document.querySelectorAll('#sv-mode button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    document.body.classList.toggle('sv-en-archives', mode === 'archives');
+    if (mode === 'archives') return peindreArchives(arC, arP);
+    $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets'; $('#sv-t-eux').textContent = 'Chez les autres';
+    const moi = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
     $('#sv-bonjour').textContent = moi.length === d.maintenant.length ? d.bonjour
-      : moi.length ? `Plus que ${moi.length === 1 ? 'une chose' : `${moi.length} choses`}.` : 'Tout est fait. Bravo.';
+      : moi.length ? (moi.length === 1 ? 'Plus qu’une chose.' : `Plus que ${moi.length} choses.`) : 'Tout est fait. Bravo.';
     $('#sv-moi').replaceChildren(...moi.map(c => carte(c)));
-    if (!moi.length) $('#sv-moi').replaceChildren(el('li', 'sv-vide', 'Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
-    $('#sv-eux').replaceChildren(...d.attente.map(c => carte(c, { attente: true })));
-    if (!d.attente.length) $('#sv-eux').replaceChildren(el('li', 'sv-vide', 'Personne n’attend rien de ton côté.'));
+    if (!moi.length) $('#sv-moi').replaceChildren(vide('Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
+    const att = d.attente.filter(c => visible(`c:${c.id}`, 'vue'));
+    $('#sv-eux').replaceChildren(...att.map(c => carte(c, { attente: true })));
+    if (!att.length) $('#sv-eux').replaceChildren(vide('Personne n’attend rien de ton côté.'));
     $('#sv-nouvelles').replaceChildren(...(d.nouvelles || []).map(n => { const li = el('li', 'sv-c'); li.append(el('p', 'sv-phrase', n.phrase), el('div', 'sv-meta', ilYa(n.at))); return li; }));
-    const pr = d.projets || [];
-    $('#sv-projets').replaceChildren(...pr.map(projet));
-    if (!pr.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', qui() === 'julien' || qui() === 'charlie'
-      ? 'Tu ne suis pas de client : tes consignes arrivent à gauche.' : 'Aucun projet en cours. Ceux de tes clients apparaîtront ici, du BAT jusqu’à la livraison.'));
+    const pr = (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue'));
+    $('#sv-projets').replaceChildren(...pr.map(p => projet(p)));
+    // Chacun ne suit que les projets qu'il a créés (06/12/2026) : ceux des autres n'arrivent pas ici, seulement leurs bulles du planning.
+    if (!pr.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', qui() === 'julien'
+      ? 'Tu ne suis pas de client : tes consignes arrivent à gauche.' : 'Aucun projet en cours. Ceux que tu crées (BAT, devis) apparaîtront ici, du BAT jusqu’à la livraison.'));
     // Ajouter : Mélina et Loïc demandent un BAT à Charlie ; Julien redemande des logos déjà produits.
     const a = $('#sv-ajouter');
     a.hidden = !['melina', 'loic', 'julien'].includes(qui());
     $('#sv-ajouter-t').textContent = qui() === 'julien' ? 'Demander une réimpression' : 'Demander un BAT à Charlie';
-    document.title = moi.length ? `(${moi.length}) Suivi · OLDA` : 'Suivi · OLDA';
+    document.title = moi.length ? `(${moi.length}) Notifications · OLDA` : 'Notifications · OLDA';
   }
+
+  // LES ARCHIVES : ce que j'ai rangé, chacun à sa place (mes consignes à gauche, mes projets au centre, celles des autres à droite).
+  function peindreArchives(arC, arP){
+    $('#sv-t-moi').textContent = 'À faire · archives'; $('#sv-t-projets').textContent = 'Projets archivés'; $('#sv-t-eux').textContent = 'Chez les autres · archives';
+    $('#sv-ajouter').hidden = true;
+    $('#sv-bonjour').textContent = arC.length + arP.length ? 'Clic droit (ou « ⋯ ») sur une archive : la remettre ou la supprimer.' : 'Rien d’archivé.';
+    const moi = arC.filter(c => c.cote !== 'eux'), eux = arC.filter(c => c.cote === 'eux');
+    $('#sv-moi').replaceChildren(...moi.map(c => carte(c, { archive: true })));
+    if (!moi.length) $('#sv-moi').replaceChildren(vide('Aucune consigne archivée.'));
+    $('#sv-nouvelles').replaceChildren();
+    $('#sv-eux').replaceChildren(...eux.map(c => carte(c, { archive: true })));
+    if (!eux.length) $('#sv-eux').replaceChildren(vide('Rien d’archivé de ce côté.'));
+    $('#sv-projets').replaceChildren(...arP.map(p => projet(p, { archive: true })));
+    if (!arP.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', 'Aucun projet archivé. « Archiver » sur un projet le range ici, sans rien changer pour les autres.'));
+  }
+
+  // --- RANGER (ma vue seulement) : archiver, supprimer, remettre — tout de suite à l'écran, « Annuler » dans le message.
+  const MOTS = { archive: 'Archivé : retrouve-le dans Archives.', supprime: 'Retiré de ta vue.', '': 'Remis dans ta vue.' };
+  async function ranger(cle, etat, de, { annulable = true } = {}){
+    masques.set(cle, de); peindre();
+    try {
+      await api('/api/consignes/vue', { qui: qui(), cle, etat });
+      const avant = de === 'archives' ? 'archive' : '';
+      toast(MOTS[etat], annulable ? { action: { label: 'Annuler', onClick: () => { masques.delete(cle); ranger(cle, avant, de === 'vue' ? 'archives' : 'vue', { annulable: false }); } } } : undefined);
+    } catch (e) {
+      masques.delete(cle); peindre();
+      toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
+    }
+    C.relever().then(peindre);
+  }
+
+  // --- DÉPLACER vers une section du planning (la bulle du projet ; les règles du planning s'appliquent).
+  let sections = null, sectionsAt = 0;
+  async function lesSections(){
+    if (sections && Date.now() - sectionsAt < 60000) return sections;
+    const r = await fetch(C.BAT_API + '/api/suivi/sections', { cache: 'no-store' }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok || !Array.isArray(j?.sections)) throw new Error(j?.error || 'Le planning ne répond pas, réessaie.');
+    sections = j.sections; sectionsAt = Date.now();
+    return sections;
+  }
+  async function deplacer(p, z){
+    try {
+      const j = await api(`/api/suivi/${encodeURIComponent(p.projetId)}/section`, { zone: z.id, qui: qui() });
+      toast(j.inchange ? `${p.client || 'Le projet'} est déjà dans ${z.name}.` : `${p.client || 'Le projet'} passe dans ${z.name}.`);
+      C.relever().then(peindre);
+    } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
+  }
+
+  // --- LE MENU (clic droit ou « ⋯ ») : ce qu'on peut faire de l'élément, au même endroit pour tout.
+  let menu = null, menuSource = null, repeindre = false;
+  function fermerMenu(){
+    if (!menu) return;
+    const s = menuSource; menu.remove(); menu = null; menuSource = null;
+    if (s?.isConnected && (document.activeElement === document.body || !document.activeElement)) s.focus({ preventScroll: true });
+    if (repeindre) { repeindre = false; peindre(); }
+  }
+  function remplirMenu(items){
+    menu.replaceChildren();
+    for (const it of items) {
+      if (it === '-') { menu.append(el('hr')); continue; }
+      const b = el('button', it.danger ? 'm-menu__danger' : '', it.label); b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      if (it.sous) b.setAttribute('aria-haspopup', 'menu');
+      b.addEventListener('click', () => {
+        if (it.retour) { remplirMenu(it.retour); placerMenu(); return; }
+        if (it.sous) return ouvrirSous(it);
+        fermerMenu(); it.fn();
+      });
+      menu.append(b);
+    }
+    menu.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function placerMenu(){
+    const { x, y, droite } = menu._ou, r = menu.getBoundingClientRect(), m = 8;
+    let l = droite ? x - r.width : x, t = y;
+    if (l + r.width > innerWidth - m) l = innerWidth - r.width - m;
+    if (t + r.height > innerHeight - m) t = Math.max(m, (droite ? y - 8 - 44 : y) - r.height);
+    menu.style.left = Math.max(m, l) + 'px'; menu.style.top = Math.max(m, t) + 'px';
+  }
+  function ouvrirMenu(items, ou){
+    fermerMenu();
+    menu = el('div', 'm-menu sv-menu'); menu.setAttribute('role', 'menu');
+    menu._ou = ou; menuSource = ou.source || null;
+    document.body.append(menu);
+    remplirMenu(items); placerMenu();
+  }
+  // Un sous-menu (« Déplacer vers… ») prend la place du menu, avec « Retour » en tête.
+  async function ouvrirSous(it){
+    const m = menu;
+    m.replaceChildren(el('p', 'sv-menu-attente', 'Un instant…'));
+    let items;
+    try { items = await it.sous(); } catch (e) { if (menu === m) fermerMenu(); return toast(e.message, { erreur: true }); }
+    if (menu !== m) return;
+    remplirMenu([{ label: '‹ Retour', retour: it.parent }, '-', ...items]);
+    placerMenu();
+  }
+  function itemsDe(cle){
+    const x = registre.get(cle); if (!x) return null;
+    const archiver = { label: 'Archiver', fn: () => ranger(cle, 'archive', 'vue') };
+    const supprimer = { label: x.p ? 'Supprimer de ma vue' : 'Supprimer', danger: true, fn: () => ranger(cle, 'supprime', x.archive ? 'archives' : 'vue') };
+    const remettre = { label: 'Remettre dans ma vue', fn: () => ranger(cle, '', 'archives') };
+    if (x.c) {
+      const c = x.c;
+      const copier1 = { label: 'Copier le message', fn: async () => { try { await copier([c.phrase, c.detail].filter(Boolean).join('\n')); toast('Message copié.'); } catch (e) { toast(e.message, { erreur: true }); } } };
+      if (x.archive) return [remettre, copier1, '-', supprimer];
+      const rep = x.attente ? [] : reponses(c).map(a => ({ label: a.label, fn: () => repondre(c, a, x.li) }));
+      return [...rep, ...(rep.length ? ['-'] : []), copier1, '-', archiver, supprimer];
+    }
+    const p = x.p;
+    const nom = [p.client, p.projet].filter(Boolean).join(' · ');
+    const copierNom = { label: 'Copier le nom du client', fn: async () => { try { await copier(p.client || nom); toast('Nom copié.'); } catch (e) { toast(e.message, { erreur: true }); } } };
+    const planning = { label: 'Voir le planning', fn: () => ouvrirLien(PLANNING) };
+    const bat = /^devis-/.test(p.projetId) ? [] : [{ label: 'Ouvrir le BAT', fn: () => ouvrirBat(`/?projet=${encodeURIComponent(p.projetId)}`) }];
+    const dep = { label: 'Déplacer vers…', sous: async () => (await lesSections()).map(z => ({ label: z.name, fn: () => deplacer(p, z) })) };
+    if (x.archive) return [remettre, dep, planning, ...bat, copierNom, '-', supprimer];
+    return [dep, planning, ...bat, copierNom, '-', archiver, supprimer];
+  }
+  function menuDe(cible, ou){
+    const items = cible && itemsDe(cible.dataset.cle);
+    if (!items) return;
+    for (const it of items) if (it?.sous) it.parent = items;
+    ouvrirMenu(items, ou);
+  }
+  document.addEventListener('contextmenu', e => {
+    const cible = e.target.closest?.('[data-cle]');
+    if (!cible || e.target.closest('.sv-menu')) return;
+    if (String(getSelection?.() || '').trim() && cible.contains(getSelection().anchorNode)) return;   // un texte sélectionné : le menu du navigateur (Copier)
+    e.preventDefault();
+    menuDe(cible, { x: e.clientX, y: e.clientY, source: cible.querySelector('.sv-rond') });
+  });
+  document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) fermerMenu(); }, true);
+  addEventListener('resize', fermerMenu);
+  addEventListener('blur', fermerMenu);
+  document.addEventListener('scroll', e => { if (menu && !menu.contains(e.target)) fermerMenu(); }, true);
+  document.addEventListener('keydown', e => {
+    if (!menu) return;
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); fermerMenu(); return; }
+    const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+    const aller = k => { e.preventDefault(); bs[(k + bs.length) % bs.length]?.focus(); };
+    if (e.key === 'ArrowDown') aller(i + 1);
+    else if (e.key === 'ArrowUp') aller(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') aller(0);
+    else if (e.key === 'End') aller(-1);
+  });
+
+  // À faire | Archives
+  for (const b of document.querySelectorAll('#sv-mode button')) b.addEventListener('click', () => { if (mode !== b.dataset.mode) { mode = b.dataset.mode; peindre(); } });
 
   $('#sv-ajouter').onclick = async () => {
     // Julien : la réimpression se demande sur la bulle du planning (les logos déjà produits y sont).
@@ -197,6 +399,6 @@
     const s = JSON.stringify(e.detail);
     if (s !== dernier) { dernier = s; peindre(); }
   });
-  setInterval(peindre, 60000);   // « il y a 12 min » avance
+  setInterval(() => { if (!menu) peindre(); }, 60000);   // « il y a 12 min » avance
   if (window.oldaMessages) demarrer(); else addEventListener('load', demarrer);
 })();
