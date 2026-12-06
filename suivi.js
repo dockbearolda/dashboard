@@ -181,8 +181,8 @@
       }
     }
     const nom = c.client || quoi || c.phrase;
-    acts.append(gerer(cle, nom, !attente && !archive && bulleConsigne(c) ? () => terminer(bulleConsigne(c), nom, { c, li }) : null, archive));
-    li.append(acts);
+    acts.append(gerer(cle, nom, !attente && !archive && bulleConsigne(c) ? () => terminer(bulleConsigne(c), nom, { c, li }) : null, archive, true));
+    if (acts.querySelector('button')) li.append(acts);
     return li;
   }
 
@@ -337,16 +337,18 @@
     b.onclick = fn;
     return b;
   }
-  function gerer(cle, nom, finir, archive){
+  // compact (les cartes de gauche) : « Terminé » en icône seule ; archiver, supprimer et remettre restent dans le « ⋯ » : la carte tient sur 3 lignes.
+  function gerer(cle, nom, finir, archive, compact = false){
     const g = el('span', 'sv-gerer');
     if (finir) {
       const t = el('button', 'olda-btn olda-btn--texte olda-btn--compact'); t.type = 'button';
       t.innerHTML = '<span class="olda-i olda-i--valider" aria-hidden="true"></span>';
-      t.append(' Terminé'); t.title = `Passer ${nom} en Terminé dans le planning`;
+      if (!compact) t.append(' Terminé');
+      t.title = `Passer ${nom} en Terminé dans le planning`; t.setAttribute('aria-label', `Terminé : ${nom}`);
       t.onclick = () => { t.disabled = true; finir(); };
       g.append(t);
     }
-    if (CLE_OK.test(cle)) {
+    if (CLE_OK.test(cle) && !compact) {
       g.append(archive ? rond('retour', `Remettre ${nom} dans ma vue`, () => ranger(cle, '', 'archives'))
         : rond('boite', `Archiver ${nom}`, () => ranger(cle, 'archive', 'vue')));
       g.append(rond('supprimer', `Supprimer ${nom} de ma vue`, () => ranger(cle, 'supprime', archive ? 'archives' : 'vue'), true));
