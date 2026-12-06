@@ -20,13 +20,11 @@
     .sv-c.sv-retard { border-color: var(--warn); }
     /* UNE SEULE ÉCHELLE (06/12/2026, Charlie : « trop de polices différentes ») : tout le contenu en 16 px ; le nom en 600, le reste en 400, en gris.
        Seuls les boutons gardent leur taille de charte (14). Plus de 12, plus de 700. */
-    .sv-titre, .sv-quoi, .sv-bonjour, .sv-vide, .sv-p-nom, .sv-p-ou, .sv-groupe, .sv-menu-attente { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); overflow-wrap: anywhere; }
+    .sv-titre, .sv-quoi, .sv-vide, .sv-p-nom, .sv-p-ou, .sv-menu-attente { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); overflow-wrap: anywhere; }
     .sv-titre, .sv-p-nom { font-weight: var(--graisse-note); color: var(--ink); }
     .sv-titre span, .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
-    .sv-quoi, .sv-p-ou, .sv-bonjour, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
+    .sv-quoi, .sv-p-ou, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi .sv-tard { color: var(--warn); }
-    .sv-groupe { margin-top: var(--pas-2); font-weight: var(--graisse-note); color: var(--muted); }
-    .sv-groupe:first-child { margin-top: 0; }
     .sv-vide { padding: var(--pas-3) 0; font-weight: var(--graisse-texte); color: var(--faint); }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
@@ -68,7 +66,6 @@
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
       <div class="olda-cote__corps">
         <button type="button" class="olda-ajouter" id="sv-ajouter" hidden><span class="olda-i olda-i--plus" aria-hidden="true"></span><span id="sv-ajouter-t">Demander un BAT à Charlie</span></button>
-        <p class="sv-bonjour" id="sv-bonjour" aria-live="polite">Un instant…</p>
         <ul class="sv-liste" id="sv-moi" aria-label="Ce que je dois faire"></ul>
       </div>
     </aside>
