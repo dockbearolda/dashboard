@@ -100,6 +100,9 @@
     :is(.side-etroite,.side-rangee,.hub-max) .me{ padding:6px; justify-content:center; }
     :is(.side-etroite,.side-rangee,.hub-max) .me-txt, :is(.side-etroite,.side-rangee,.hub-max) .me > svg, :is(.side-etroite,.side-rangee,.hub-max) .card-name{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .bento{ grid-template-columns:minmax(0,1fr); gap:6px; }
+    /* La colonne étroite : Notifications = sa bulle seule (le mot n'y tient pas, on ne le coupe pas). */
+    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi{ justify-content:center; padding:0; }
+    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi-t{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .bento .card{ justify-content:center; padding:8px; min-height:56px; }
     /* le nom de l'appli, en bulle à droite de l'icône (survol, clic, clavier) */
     #rail-nom{ position:fixed; z-index:31; left:0; top:0; padding:7px 12px; border-radius:10px; background:var(--ink); color:#fff; font-size:var(--fs-note); font-weight:600; white-space:nowrap;
@@ -107,21 +110,20 @@
     #rail-nom.on{ opacity:1; transform:translate(0,-50%); }
   }
 
-  /* ---------- Familles de la barre et pastilles (05/12/2026) ---------- */
+  /* ---------- Familles de la barre (05/12/2026) ---------- */
   .famille{ grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:12px 6px 0; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); -webkit-user-select:none; user-select:none; }
   .famille::after{ content:""; flex:1; height:1px; background:var(--line); }
   .famille:first-child{ padding-top:0; }
-  .pastille{ position:absolute; z-index:4; top:-4px; right:-4px; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule); display:grid; place-items:center;
-    background:var(--danger); color:var(--sur-plein); font-size:var(--fs-mini, 12px); font-weight:700; box-shadow:0 0 0 2px var(--surface); pointer-events:none; animation:appear .45s var(--spring) backwards; }
-  .hub-id{ position:relative; }
-  .hub-id > .pastille{ top:0; left:34px; right:auto; }
-  @media (min-width:900px){ .tile--hub:not(.is-max) .hub-id > .pastille{ left:52px; } }
+  /* SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : le nombre de choses à faire, sur leur onglet. Plus rien sur les applis. */
+  .onglet-bulle{ flex:none; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule); display:grid; place-items:center;
+    background:var(--danger); color:var(--sur-plein); font-size:var(--fs-mini, 12px); font-weight:700; animation:appear .45s var(--spring) backwards; }
+  .onglet-bulle[hidden]{ display:none; }
   @media (min-width:900px){
     :is(.side-etroite,.side-rangee,.hub-max) .famille{ padding:10px 14px 0; }
     :is(.side-etroite,.side-rangee,.hub-max) .famille > span{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .famille::after{ background:var(--line); }
   }
-  @media (prefers-reduced-motion:reduce){ .pastille{ animation:none; } }
+  @media (prefers-reduced-motion:reduce){ .onglet-bulle{ animation:none; } }
 
   /* ---------- Bonjour ---------- */
   .me{ width:100%; min-height:56px; display:flex; align-items:center; gap:12px; padding:6px 12px 6px 6px; border:0; border-radius:18px; background:none; text-align:left; color:var(--ink); }
@@ -776,34 +778,6 @@
   };
   const familleDe = s => s.famille === 'aucune' ? '' : FAMILLES.some(f => f.id === s.famille) ? s.famille : FAMILLE_PAR_ADRESSE[s.url] || '';
   const rangFamille = s => { const k = FAMILLES.findIndex(f => f.id === familleDe(s)); return k < 0 ? FAMILLES.length : k; };
-  // LES PASTILLES (05/12/2026) : le chiffre des choses à faire, sur l'icône de l'appli où l'on y répond (consignes.js compte).
-  function cleApp(s){
-    if (s.hub) return 'planning';
-    try {
-      const u = new URL(s.url);
-      if (u.hostname === 'bat.myolda.com') return u.pathname === '/' ? 'bat' : null;
-      if (u.hostname === 'laser.myolda.com') return 'laser';
-      if (u.hostname === '127.0.0.1' && u.port === '47831') return 'prt';
-    } catch (_) {}
-    return null;
-  }
-  let pastilles = window.oldaPastilles || {};
-  function poserPastille(boite, s){
-    if (!boite || !s) return;
-    const n = editing ? 0 : pastilles[cleApp(s)] || 0, p = boite.querySelector(':scope > .pastille');
-    const nom = (boite.querySelector('.card') || boite).dataset.nom;
-    if (!n) { p?.remove(); if (nom) (boite.querySelector('.card') || boite).setAttribute('aria-label', nom); return; }
-    const txt = n > 9 ? '9+' : String(n), q = p || el('span', 'pastille');
-    if (q.textContent !== txt) q.textContent = txt;
-    if (!p) boite.append(q);
-    if (nom) (boite.querySelector('.card') || boite).setAttribute('aria-label', `${nom} : ${n} à faire`);
-  }
-  function majPastilles(){
-    if (!state) return;   // la bulle peut compter avant que les raccourcis soient chargés
-    grid.querySelectorAll('.tile[data-i]').forEach(t => poserPastille(t, state.shortcuts[+t.dataset.i]));
-    const h = hubIndex(); if (h >= 0) poserPastille($('#hub-id'), state.shortcuts[h]);
-  }
-  window.addEventListener('olda:pastilles', e => { pastilles = e.detail || {}; majPastilles(); });
   const LS_ORDRE = 'olda_ordre';
   const ordres = () => store.get(LS_ORDRE) || {};
   function ordonner(apps){
@@ -861,7 +835,6 @@
       fillCard(card, s);
       card.dataset.nom = s.name || 'Sans nom';
       tile.append(card);
-      poserPastille(tile, s);
       if (editing) {
         const del = el('button', 'badge del'); del.type = 'button'; del.setAttribute('aria-label', 'Supprimer ' + s.name);
         del.innerHTML = '<span>' + SVG('<path d="M18 6L6 18M6 6l12 12"/>') + '</span>';
@@ -988,6 +961,8 @@
   // (myolda.com, B2B, OLDA Pro) l'interdisent (X-Frame-Options: DENY) et s'ouvrent comme avant.
   const CADRE_OK = /(^|\.)dockbear\.workers\.dev$|^(olda|bat|planning|cotes|laser|olda-laser|tarif-laser|chiffrage|consommables|pressage|logo)\.myolda\.com$/;
   const LS_ONGLETS = 'olda_onglets';
+  // Déclaré avant de rouvrir les onglets gardés (cadreOk s'en sert) : sinon un onglet local (Fast White) ne revenait jamais.
+  const LOCAL = /^(127\.0\.0\.1|localhost)$/;
   const hubBox = $('.hub'), hubFrameBox = $('.hub-frame'), ongletsNav = $('#onglets'), ongletsListe = $('#onglets-liste');
   // Une même appli peut être ouverte deux fois (bouton Dupliquer) : chaque onglet a son id.
   const onglets = [];          // { id, url, frame } — frame créé à la première ouverture
@@ -1002,7 +977,6 @@
   }
   // Une appli locale du poste (Fast White, http://127.0.0.1:47831) s'ouvre aussi en onglet :
   // Chrome ne bloque pas le http de 127.0.0.1 / localhost dans une page https.
-  const LOCAL = /^(127\.0\.0\.1|localhost)$/;
   function cadreOk(url){
     try { const u = new URL(url); return u.protocol === 'https:' ? CADRE_OK.test(u.hostname) : u.protocol === 'http:' && LOCAL.test(u.hostname); }
     catch (_) { return false; }
@@ -1120,7 +1094,10 @@
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); ouvrirDehors(a.href);
   }));
-  const raccourci = url => state?.shortcuts.find(s => s.url === url);
+  // LES NOTIFICATIONS, UNE APPLI COMME LES AUTRES (06/12/2026, Charlie : « dans un onglet à côté du Planning ») :
+  // le compteur sous le prénom (consignes.js) l'ouvre ici, en onglet. Elle n'a pas de carte sur la grille : c'est le compteur, sa porte.
+  const NOTIFS = { name: 'Notifications', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
+  const raccourci = url => url === NOTIFS.url ? NOTIFS : state?.shortcuts.find(s => s.url === url);
   const hoteDe = u => { try { return new URL(u).hostname; } catch (_) { return u; } };
   const nomDe = url => raccourci(url)?.name || hoteDe(url);
   function ongletEl(s, o){
@@ -1134,6 +1111,7 @@
     const pareils = o ? onglets.filter(x => x.url === url) : [];
     if (pareils.length > 1) n.textContent += ' ' + (pareils.indexOf(o) + 1);
     b.append(iconEl(s), n);
+    if (url === NOTIFS.url) { b.dataset.notifs = ''; b.append(el('span', 'onglet-bulle')); }
     b.onclick = () => { if (actif !== id) montrer(id); };
     li.append(b);
     // L'onglet devant se recharge d'un clic (22/11 : « on doit pouvoir facilement recharger un onglet »)
@@ -1184,6 +1162,7 @@
         ? '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>'
         : '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>';
     }
+    bulleNotifs();
     majRecherche();
     grid.querySelectorAll('.card[data-url]').forEach(c => {
       const a = !!vue && c.dataset.url === vue;
@@ -1191,6 +1170,14 @@
       a ? c.setAttribute('aria-current', 'page') : c.removeAttribute('aria-current');
     });
   }
+  // La bulle de l'onglet Notifications : ce que consignes.js vient de relever.
+  function bulleNotifs(){
+    const b = ongletsListe.querySelector('.onglet-btn[data-notifs]'); if (!b) return;
+    const n = window.oldaConsignes?.donnees()?.maintenant?.length || 0, q = b.querySelector('.onglet-bulle');
+    q.hidden = !n; q.textContent = n > 9 ? '9+' : String(n);
+    b.setAttribute('aria-label', n ? `Notifications : ${n} à faire` : 'Notifications');
+  }
+  window.addEventListener('olda:consignes', bulleNotifs);
   $('#onglet-grand').onclick = () => setMax(!maxed);
   $('#onglet-double').onclick = () => dupliquerOnglet(actif);
   wide.addEventListener('change', majOnglets);
@@ -1729,9 +1716,9 @@
     }));
     if (!who.open) who.showModal();
   }
-  // Changement de profil : BAT Studio, déjà ouvert dans un onglet d'ici, repart avec la nouvelle personne.
+  // Changement de profil : BAT Studio et les Notifications, déjà ouverts dans un onglet d'ici, repartent avec la nouvelle personne.
   function posteAuxCadres(){
-    for (const o of onglets) if (o.frame && BAT_HOTES.test(hoteDe(o.url))) { o.frame.classList.remove('on'); o.frame.src = avecPoste(o.src || o.url); }
+    for (const o of onglets) if (o.frame && (BAT_HOTES.test(hoteDe(o.url)) || o.url === NOTIFS.url)) { o.frame.classList.remove('on'); o.frame.src = avecPoste(o.src || o.url); }
     majOnglets();
   }
   // Premier passage : on choisit avant tout, impossible de fermer sans choisir.
