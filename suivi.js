@@ -97,7 +97,7 @@
       // Le devis validé : l'auteur crée le BAT (la bulle du devis le règle toute seule quand il est fait) ; Mélina, elle, le sait.
       case 'devis-valide': return c.sorte === 'info' ? [fait('Vu')] : [{ label: 'Créer le BAT', garde: true, fn: () => { ouvrirBat('/'); } }, { label: 'Voir le planning', garde: true, fn: () => { ouvrirLien(PLANNING); } }];
       case 'devis-refuse': return [fait('Vu')];
-      case 'bat-demande': return [{ label: 'Ouvrir BAT Studio', garde: true, fn: () => { ouvrirBat('/'); } }, fait('BAT fait', 'Bien : Mélina reçoit le lien dès que tu le crées.')];
+      case 'bat-demande': return [{ label: 'Ouvrir le BAT', garde: true, fn: () => { ouvrirBat(c.lien || '/'); } }, fait('BAT fait', 'Bien : Mélina reçoit le lien dès que tu le crées.')];
       case 'tache': return [{ label: 'C’est fait', fn: async () => {
         await api(`/api/taches/${encodeURIComponent(c.tacheId)}/fait?qui=${encodeURIComponent(qui())}`, { fait: true });
         return `Bravo ! ${C.NOMS[c.de] || 'Loïc'} est prévenu.`;
@@ -489,24 +489,52 @@
   $('#sv-ajouter').onclick = async () => {
     // Julien : la réimpression se demande sur la bulle du planning (les logos déjà produits y sont).
     if (qui() === 'julien') { ouvrirLien(PLANNING); toast('Ouvre la bulle du client, puis « Réimprimer » : je préviens Charlie.'); return; }
-    await window.oldaDemandeBat.ouvrir({ chercher: produitDe, envoyer: envoyerDemandeBat });
+    // Le client se cherche parmi les bulles du planning et les derniers BAT : on les relève avant d'ouvrir (sans rien bloquer si BAT Studio ne répond pas).
+    const lire = chemin => fetch(C.BAT_API + chemin, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [cartes, index] = await Promise.all([lire('/api/planning/cartes'), lire('/api/data/projects-index.json')]);
+    const planning = (Array.isArray(cartes?.cartes) ? cartes.cartes : []).filter(c => c?.id && c.client);
+    const recents = [...new Set((Array.isArray(index) ? index : []).filter(x => x?.client).sort((x, y) => String(y.updatedAt || '').localeCompare(String(x.updatedAt || ''))).map(x => x.client))].slice(0, 40);
+    await window.oldaDemandeBat.ouvrir({ chercher: produitDe, envoyer: envoyerDemandeBat, planning, recents });
   };
 
   // LA DEMANDE DE BAT (06/12/2026, demande-bat.js) : la vraie référence (TopTex, via BAT Studio) et ses coloris ; à l'envoi,
-  // 1) la bulle « BAT en cours » du planning, créée seulement si elle n'existe pas déjà (même client + même projet = même bulle),
-  // 2) les logos importés dans le dossier du client (Dropbox, -01_ORIGINAUX_CLIENT), 3) la notification à Charlie, liée à la bulle.
+  // 1) la bulle du planning : celle du client si elle existe déjà (même nom), sinon une bulle « BAT en cours » neuve ;
+  // 2) les logos importés dans le dossier du client (Dropbox, -01_ORIGINAUX_CLIENT) ;
+  // 3) la demande rangée (data/demandes/<projet>.json) : BAT Studio s'en sert pour ouvrir le BAT PRÉREMPLI (produits, couleurs, faces) ;
+  // 4) la notification à Charlie, dont le bouton ouvre ce BAT.
   const produitDe = ref => api('/api/toptex/product', { ref });
   const sans = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const OPP_LIBRE = /^[\w-]{1,64}$/;
   async function envoyerDemandeBat(v){
-    const id = ('bat-' + [sans(v.client), sans(v.projet)].filter(Boolean).join('-')).slice(0, 60).replace(/-+$/, '');
-    await api('/api/planning', { id, zone: 'opportunite', client: v.client, projet: v.projet, siAbsente: true });
-    for (const e of v.emplacements) {
-      if (!e.fichier) continue;
-      const q = new URLSearchParams({ client: v.client, projet: v.projet, nom: `${e.nom} - ${e.fichier.name}` });
-      const r = await fetch(`${C.BAT_API}/api/opportunites/${encodeURIComponent(id)}/fichier?${q}`, { method: 'PUT', headers: { 'Content-Type': e.fichier.type || 'application/octet-stream' }, body: e.fichier }).catch(() => null);
-      if (!r?.ok) throw new Error(`Le logo « ${e.fichier.name} » n’est pas parti${r ? ' : ' + ((await r.json().catch(() => ({}))).error || 'refusé') : ' : réseau indisponible'}. Réessaie.`);
+    const b = v.bulle;
+    const estBat = b && /^bat-[\w-]{1,60}$/.test(b.id) && !/^bat-(shop|mix|cotes|plq)-|-test$|-r\d+$/.test(b.id);
+    const estOpp = b && !estBat && OPP_LIBRE.test(b.id) && !/^(bat|plq)-/.test(b.id) && b.zone === 'opportunite';
+    const pid = estBat ? b.id.slice(4) : ([sans(v.client), sans(v.projet)].filter(Boolean).join('-')).slice(0, 51).replace(/-+$/, '') || 'demande';
+    const bulleId = 'bat-' + pid, dossierId = estOpp ? b.id : bulleId;
+    if (!estBat && !estOpp) await api('/api/planning', { id: bulleId, zone: 'opportunite', client: v.client, projet: v.projet, siAbsente: true });
+    const articles = [];
+    for (const a of v.articles) {
+      const emplacements = [];
+      for (const e of a.emplacements) {
+        let logo = '';
+        if (e.fichier) {
+          logo = `${a.ref} ${e.nom} - ${e.fichier.name}`;
+          const q = new URLSearchParams({ client: v.client, projet: v.projet, nom: logo });
+          const r = await fetch(`${C.BAT_API}/api/opportunites/${encodeURIComponent(dossierId)}/fichier?${q}`, { method: 'PUT', headers: { 'Content-Type': e.fichier.type || 'application/octet-stream' }, body: e.fichier }).catch(() => null);
+          if (!r?.ok) throw new Error(`Le logo « ${e.fichier.name} » n’est pas parti${r ? ' : ' + ((await r.json().catch(() => ({}))).error || 'refusé') : ' : réseau indisponible'}. Réessaie.`);
+        }
+        emplacements.push({ nom: e.nom, logo, note: e.note });
+      }
+      articles.push({ ref: a.ref, produit: a.produit, couleur: a.couleur, emplacements });
     }
-    await api('/api/notifs', { type: 'bat-demande', de: qui(), client: v.client, projet: v.projet, projetId: id.slice(4), titre: `${v.client} : BAT demandé`, texte: v.texte, lien: '/' });
+    // Une demande de plus sur le même BAT s'ajoute à celle qui n'a pas encore été ouverte.
+    const chemin = `${C.BAT_API}/api/data/demandes/${encodeURIComponent(pid)}.json`;
+    const avant = await fetch(chemin, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const reprise = avant && !avant.traitee ? avant.articles || [] : [];
+    const dem = { pid, opp: estOpp ? b.id : (avant?.opp || ''), client: v.client, projet: v.projet, de: qui(), at: new Date().toISOString(), articles: [...reprise, ...articles], traitee: false };
+    const rd = await fetch(chemin, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dem) }).catch(() => null);
+    if (!rd?.ok) throw new Error('La demande n’a pas pu être rangée. Réessaie.');
+    await api('/api/notifs', { type: 'bat-demande', de: qui(), client: v.client, projet: v.projet, projetId: pid, titre: `${v.client} : BAT demandé`, texte: v.texte, lien: `/?demande=${encodeURIComponent(pid)}` });
     C.relever().then(peindre);
   }
 
