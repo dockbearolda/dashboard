@@ -5,7 +5,7 @@ OK
 La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
 
 - `olda.css` contient tous les jetons Montagne : 7 arrondis, 3 ombres, les écarts, les colonnes égales `--cote` 352/320 et le mouvement.
-- `olda-composants.css` contient la typographie `body.montagne` et les composants `m-…` (étapes, segmenté, tuiles, menu, fenêtre, message, résultat).
+- `olda-composants.css` contient la typographie `body.montagne` et les composants `m-…` (étapes, segmenté, tuiles, menu, fenêtre, message, récap de l’envoi `m-recap` — BAT · Devis · Lien client · EBP, toujours dans cet ordre —, résultat).
 - `controle-charte.mjs --montagne` est le contrôle. Chaque appli le copie avec `npm run charte:maj` et le lance dans `npm test`.
 - `.olda-nouveau` (olda-composants.css) est LE bouton « Nouveau … » : en haut à gauche, trait pointillé, identique partout. Le contrôle refuse un bouton « Nouveau/Nouvelle … » sans cette classe.
 - `.olda-ajouter` est en haut à gauche aussi, en tête du corps de la colonne de gauche, au-dessus de la liste. Le contrôle le refuse au pied.
