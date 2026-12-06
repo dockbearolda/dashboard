@@ -19,6 +19,15 @@
     .sv-c.sv-part { opacity: 0; transform: translateX(-12px); }
     .sv-c.sv-retard { border-color: var(--warn); }
     .sv-phrase { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
+    /* La carte épurée : le client (et le projet), puis ce qu'il y a à faire. */
+    .sv-titre { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
+    .sv-titre span { font-weight: var(--graisse-texte); color: var(--muted); }
+    .sv-quoi { margin: 0; font-size: var(--fs-note); color: var(--faint); overflow-wrap: anywhere; }
+    .sv-quoi b { color: var(--ink); font-weight: var(--graisse-forte); }
+    .sv-quoi .sv-tard { color: var(--warn); }
+    .sv-p-section { color: var(--ink); font-weight: var(--graisse-forte); }
+    /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
+    @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr) var(--cote-d); } }
     .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
     .sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); font-size: var(--fs-mini); color: var(--faint); }
     .sv-actions { display: flex; flex-wrap: wrap; gap: var(--pas-1); margin-top: var(--pas-1); }
@@ -43,7 +52,7 @@
     .sv-p-ou b { color: var(--ink); font-weight: var(--graisse-forte); }
     /* Le « ⋯ » de chaque carte (le même menu que le clic droit), collé au coin sans grossir la carte. */
     .sv-c-haut { display: flex; align-items: flex-start; gap: var(--pas-1); }
-    .sv-c-haut .sv-phrase { flex: 1; min-width: 0; }
+    .sv-c-haut > :first-child { flex: 1; min-width: 0; }
     .sv-rond { margin: -10px -12px -10px 0; }
     .sv-p-tete .sv-rond { margin: -10px -14px -10px auto; align-self: flex-start; }
     .sv-mode { align-self: flex-start; }
@@ -59,7 +68,7 @@
 </head>
 <body class="olda-coque montagne">
   <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Notifications</span></span></div></header>
-  <div class="olda-trois">
+  <div class="olda-trois sv-trois">
     <!-- À GAUCHE : ce que je fais, maintenant, le plus pressé en haut. -->
     <aside class="olda-cote olda-cote--gauche" aria-labelledby="sv-t-moi">
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>

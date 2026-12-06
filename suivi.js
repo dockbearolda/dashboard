@@ -76,7 +76,7 @@
       case 'bat-note': return [...prendre, { label: 'Ouvrir le BAT', garde: true, fn: () => { ouvrirBat(c.projetId ? `/?projet=${encodeURIComponent(c.projetId)}` : c.lien); } }, fait('BAT refait', 'Bien. Renvoie-le au client : je préviens les autres.')];
       case 'devis-note': return [...prendre, fait('Répondu')];
       case 'bat-relance': case 'bat-pret': return [
-        ...(c.copie ? [{ label: 'Copier le lien', garde: true, fn: async () => { await copier(c.copie); return 'Lien copié : colle-le dans WhatsApp.'; } }] : []),
+        ...(c.copie ? [{ label: 'Copier le lien', garde: true, copie: true, fn: async () => { await copier(c.copie); return 'Lien copié : colle-le dans WhatsApp.'; } }] : []),
         fait(c.type === 'bat-pret' ? 'Envoyé au client' : 'Client relancé', c.type === 'bat-pret' ? 'Envoyé. Je te dis quand le client répond.' : 'C’est noté.')];
       case 'bat-valide': return [{ label: 'Prendre les cotes', garde: true, fn: () => { ouvrirLien(`${PLANNING}?cotes=${encodeURIComponent(c.projetId)}`); } }];
       case 'prt-imprimer': return c.carte ? [{ label: c.rate ? 'Renvoyer' : 'Lancer la production', fn: () => envoyerPrt(c) }] : [fait('Vu')];
@@ -100,14 +100,16 @@
   }
 
   // Une réponse (bouton de la carte ou ligne du menu) : la consigne part tout de suite si c'est fini, la relève confirme.
-  async function repondre(c, a, li){
+  // MOINS DE MESSAGES (06/12/2026, Charlie : « les bulles noires à chaque action, beaucoup trop ») : une réponse ne dit plus rien,
+  // la carte qui part suffit. Un lien copié le dit sur son bouton. Restent : les erreurs, « Annuler » après archiver / supprimer.
+  async function repondre(c, a, li, bouton){
     const boutons = () => li?.querySelectorAll('.sv-actions button') || [];
     boutons().forEach(x => { x.disabled = true; });
     try {
-      const mot = await a.fn();
+      await a.fn();
       if (!a.garde) { partis.add(c.id); li?.classList.add('sv-part'); setTimeout(peindre, 250); }
       else boutons().forEach(x => { x.disabled = false; });
-      if (mot) toast(mot);
+      if (a.copie && bouton) { bouton.textContent = 'Copié'; setTimeout(() => { bouton.textContent = a.label; }, 1600); }
       if (!a.garde || c.enCharge) C.relever().then(peindre);
     } catch (e) {
       boutons().forEach(x => { x.disabled = false; });
@@ -125,28 +127,47 @@
     return b;
   }
 
+  // UNE CARTE ÉPURÉE (06/12/2026, Charlie : « juste les infos de base du projet et ce qui est à faire ») :
+  // le client et le projet, ce qu'il y a à faire en deux ou trois mots, la note du client s'il y en a une, deux boutons au plus
+  // (le reste est au clic droit). La phrase entière reste dans « Copier le message » et dans la voix du Dashboard.
+  const A_FAIRE = {
+    'bat-note': 'Modifier le BAT', 'devis-note': 'Répondre sur le devis', 'bat-valide': 'Prendre les cotes',
+    'bat-paiement': 'Le client a-t-il payé ?', 'bat-production': 'Peut-il partir en production ?',
+    'chiffrage-trotec': 'Envoyer le chiffrage au client', 'chiffrage-a-valider': 'Valider le prix',
+    'paiement-demande': 'Envoyer la demande de paiement', 'bat-pret': 'Envoyer le BAT au client',
+    'bat-demande': 'Faire le BAT', 'bat-relance': 'Relancer le client', 'prt-imprimer': 'Lancer la production',
+    'presse-fini': 'Prévenir le client', 'mix-valide': 'Créer le PRT', 'mix-note': 'Refaire la commande',
+    'laser-valide': 'Lancer la gravure', 'laser-note': 'Refaire le BAT laser',
+  };
+  const aFaire = c => c.type === 'prt-imprimer' && /réimprimer/i.test(c.phrase) ? 'Réimprimer des logos' : A_FAIRE[c.type] || '';
+  const NOTE = /-note$/;
   function carte(c, { attente = false, archive = false } = {}){
     const li = el('li', 'sv-c' + (c.enRetard && !archive ? ' sv-retard' : ''));
     li.dataset.id = c.id;
     const cle = `c:${c.id}`;
-    const haut = el('div', 'sv-c-haut');
-    haut.append(el('p', 'sv-phrase', c.phrase));
+    const quoi = aFaire(c);
+    // Sans client ni action connue (une tâche donnée à la main) : sa phrase, telle quelle.
+    const titre = quoi && c.client ? c.client : c.phrase;
+    const haut = el('div', 'sv-c-haut'), t = el('p', 'sv-titre', titre);
+    if (quoi && c.client && c.projet) t.append(el('span', '', ` · ${c.projet}`));
+    haut.append(t);
     if (CLE_OK.test(cle)) { li.dataset.cle = cle; registre.set(cle, { c, attente, archive, li }); haut.append(rondMenu(c.phrase)); }
     li.append(haut);
-    if (c.detail && c.type !== 'tache') li.append(el('p', 'sv-detail', c.detail));
-    const meta = el('div', 'sv-meta');
-    meta.append(el('span', '', ilYa(c.at)));
-    if (c.de && c.de !== qui() && !attente) meta.append(el('span', '', `· de ${C.NOMS[c.de] || c.de}`));
-    if (c.enRetard) { const p = el('span', 'olda-pastille olda-pastille--warn', 'En retard'); meta.append(p); }
-    if (c.enCharge && c.enCharge.par && c.enCharge.par !== qui()) meta.append(el('span', 'olda-pastille olda-pastille--ardoise', `${C.NOMS[c.enCharge.par]} s’en occupe`));
-    if (c.enCharge?.par === qui()) meta.append(el('span', 'olda-pastille olda-pastille--ok', 'Tu t’en occupes'));
-    if (archive) meta.append(el('span', 'olda-pastille olda-pastille--ardoise', c.cote === 'eux' ? 'Chez les autres' : 'À faire'));
-    li.append(meta);
+    const ligne = el('p', 'sv-quoi');
+    const chez = attente && c.chez && c.chez !== qui() ? `Chez ${C.NOMS[c.chez] || c.chez}` : '';
+    const mots = [chez, quoi && c.client ? quoi : ''].filter(Boolean).join(' : ');
+    if (mots) ligne.append(el('b', '', mots));
+    const quand = el('span', c.enRetard && !archive ? 'sv-tard' : '', (mots ? ' · ' : '') + ilYa(c.at) + (c.enRetard && !archive ? ' · en retard' : ''));
+    ligne.append(quand);
+    if (c.enCharge?.par) ligne.append(` · ${c.enCharge.par === qui() ? 'tu t’en occupes' : `${C.NOMS[c.enCharge.par]} s’en occupe`}`);
+    if (archive) ligne.append(` · ${c.cote === 'eux' ? 'chez les autres' : 'à faire'}`);
+    li.append(ligne);
+    if (c.detail && c.type !== 'tache') li.append(el('p', 'sv-detail', NOTE.test(c.type) ? `« ${c.detail} »` : c.detail));
     if (!attente && !archive) {
       const acts = el('div', 'sv-actions');
-      for (const a of reponses(c)) {
+      for (const a of reponses(c).slice(0, 2)) {
         const b = el('button', 'olda-btn olda-btn--secondaire olda-btn--compact', a.label); b.type = 'button';
-        b.onclick = () => repondre(c, a, li);
+        b.onclick = () => repondre(c, a, li, b);
         acts.append(b);
       }
       if (acts.childElementCount) li.append(acts);
@@ -168,6 +189,7 @@
     else if (p.chez?.length) { ou.append(`${p.mot} — attend `); ou.append(el('b', '', p.chez.map(x => x === qui() ? 'toi' : C.NOMS[x] || x).join(' et '))); }
     else ou.textContent = p.mot || 'En cours.';
     ou.append(` · ${ilYa(p.dernier)}`);
+    if (deplaces.has(p.projetId)) ou.append(el('span', 'sv-p-section', ` · Planning : ${deplaces.get(p.projetId)}`));
     box.append(tete, ol, ou);
     return box;
   }
@@ -238,13 +260,13 @@
   }
 
   // --- RANGER (ma vue seulement) : archiver, supprimer, remettre — tout de suite à l'écran, « Annuler » dans le message.
-  const MOTS = { archive: 'Archivé : retrouve-le dans Archives.', supprime: 'Retiré de ta vue.', '': 'Remis dans ta vue.' };
+  const MOTS = { archive: 'Archivé.', supprime: 'Retiré de ta vue.' };
   async function ranger(cle, etat, de, { annulable = true } = {}){
     masques.set(cle, de); peindre();
     try {
       await api('/api/consignes/vue', { qui: qui(), cle, etat });
       const avant = de === 'archives' ? 'archive' : '';
-      toast(MOTS[etat], annulable ? { action: { label: 'Annuler', onClick: () => { masques.delete(cle); ranger(cle, avant, de === 'vue' ? 'archives' : 'vue', { annulable: false }); } } } : undefined);
+      if (etat && annulable) toast(MOTS[etat], { action: { label: 'Annuler', onClick: () => { masques.delete(cle); ranger(cle, avant, de === 'vue' ? 'archives' : 'vue', { annulable: false }); } } });
     } catch (e) {
       masques.delete(cle); peindre();
       toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
@@ -254,6 +276,7 @@
 
   // --- DÉPLACER vers une section du planning (la bulle du projet ; les règles du planning s'appliquent).
   let sections = null, sectionsAt = 0;
+  const deplaces = new Map();   // projet → la section où on vient de le mettre (affichée sur sa carte)
   async function lesSections(){
     if (sections && Date.now() - sectionsAt < 60000) return sections;
     const r = await fetch(C.BAT_API + '/api/suivi/sections', { cache: 'no-store' }).catch(() => null);
@@ -265,8 +288,8 @@
   async function deplacer(p, z){
     try {
       const j = await api(`/api/suivi/${encodeURIComponent(p.projetId)}/section`, { zone: z.id, qui: qui() });
-      toast(j.inchange ? `${p.client || 'Le projet'} est déjà dans ${z.name}.` : `${p.client || 'Le projet'} passe dans ${z.name}.`);
-      C.relever().then(peindre);
+      deplaces.set(p.projetId, z.name);   // dit sur la carte du projet, sans message
+      peindre();
     } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
   }
 
@@ -325,14 +348,14 @@
     const remettre = { label: 'Remettre dans ma vue', fn: () => ranger(cle, '', 'archives') };
     if (x.c) {
       const c = x.c;
-      const copier1 = { label: 'Copier le message', fn: async () => { try { await copier([c.phrase, c.detail].filter(Boolean).join('\n')); toast('Message copié.'); } catch (e) { toast(e.message, { erreur: true }); } } };
+      const copier1 = { label: 'Copier le message', fn: async () => { try { await copier([c.phrase, c.detail].filter(Boolean).join('\n')); } catch (e) { toast(e.message, { erreur: true }); } } };
       if (x.archive) return [remettre, copier1, '-', supprimer];
       const rep = x.attente ? [] : reponses(c).map(a => ({ label: a.label, fn: () => repondre(c, a, x.li) }));
       return [...rep, ...(rep.length ? ['-'] : []), copier1, '-', archiver, supprimer];
     }
     const p = x.p;
     const nom = [p.client, p.projet].filter(Boolean).join(' · ');
-    const copierNom = { label: 'Copier le nom du client', fn: async () => { try { await copier(p.client || nom); toast('Nom copié.'); } catch (e) { toast(e.message, { erreur: true }); } } };
+    const copierNom = { label: 'Copier le nom du client', fn: async () => { try { await copier(p.client || nom); } catch (e) { toast(e.message, { erreur: true }); } } };
     const planning = { label: 'Voir le planning', fn: () => ouvrirLien(PLANNING) };
     const bat = /^devis-/.test(p.projetId) ? [] : [{ label: 'Ouvrir le BAT', fn: () => ouvrirBat(`/?projet=${encodeURIComponent(p.projetId)}`) }];
     const dep = { label: 'Déplacer vers…', sous: async () => (await lesSections()).map(z => ({ label: z.name, fn: () => deplacer(p, z) })) };
@@ -380,7 +403,6 @@
     if (!client) return toast('Il me faut le nom du client.', { erreur: true });
     try {
       await api('/api/notifs', { type: 'bat-demande', de: qui(), client, projet: String(r.projet || '').trim(), titre: `${client} : BAT demandé`, texte: String(r.note || '').trim(), lien: '/' });
-      toast('Envoyé à Charlie.');
       C.relever().then(peindre);
     } catch (e) { toast(e.message, { erreur: true }); }
   };
