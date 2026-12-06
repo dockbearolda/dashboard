@@ -532,7 +532,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 
 /* LE RÉCAP DE L'ENVOI (06/12/2026, Charlie : « dans Envoyer / Récap, rendre accessibles et visualisables rapidement
    le BAT, le devis, le PDF… homogènes sur les 2 applis ») : au pied de la colonne de droite, sous le total, au-dessus
-   du résultat et de l'action finale. Quatre tuiles, TOUJOURS dans cet ordre : BAT · Devis · Lien client · EBP.
+   du résultat et de l'action finale. Quatre tuiles, TOUJOURS dans cet ordre : BAT · Devis · Lien (le lien client) · EBP — des mots courts : une tuile tient sur deux lignes.
    Chacune : une icône, un mot, son état sur une 2e ligne. Verte = fait (validé), ambre = attend quelqu'un,
    pointillée = pas encore là (désactivée). Un clic montre ou copie, jamais ne crée.
    <div class="m-recap" role="group" aria-label="Récap">
