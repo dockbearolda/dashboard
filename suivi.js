@@ -64,8 +64,12 @@
     await api(`/api/notifs/${encodeURIComponent(c.id)}/envoi`);
     return 'Parti à la Planche. Si le PRT n’arrive pas dans 20 min, je te le redis.';
   }
+  // LE MESSAGE AU CLIENT, PRÊT (06/12/2026, Charlie : « automatiser l'envoi par WhatsApp de ce qu'on doit envoyer aux clients ») :
+  // BAT Studio l'écrit (server/consignes.mjs messageClient), WhatsApp s'ouvre avec, on choisit le client et on envoie.
+  const whatsapp = c => ({ label: 'WhatsApp', garde: true, fn: () => { window.open('https://wa.me/?text=' + encodeURIComponent(c.whatsapp), '_blank', 'noopener'); } });
   function reponses(c){
     const fait = (label = 'C’est fait', mot = 'C’est noté.') => ({ label, fn: async () => { await lu(c); return mot; } });
+    const wa = c.whatsapp ? [whatsapp(c)] : [];
     const prendre = c.partage && !c.enCharge ? [{ label: 'Je m’en occupe', garde: true, fn: async () => {
       await api(`/api/consignes/${encodeURIComponent(c.id)}/prendre?qui=${encodeURIComponent(qui())}`);
       c.enCharge = { par: qui() }; return 'C’est à toi : les autres le savent.';
@@ -75,21 +79,23 @@
       case 'bat-production': return [{ label: 'Oui, en production', fn: () => payer(c, true) }, { label: 'Pas encore', fn: () => payer(c, false) }];
       case 'bat-note': return [...prendre, { label: 'Ouvrir le BAT', garde: true, fn: () => { ouvrirBat(c.projetId ? `/?projet=${encodeURIComponent(c.projetId)}` : c.lien); } }, fait('BAT refait', 'Bien. Renvoie-le au client : je préviens les autres.')];
       case 'devis-note': return [...prendre, fait('Répondu')];
-      case 'bat-relance': case 'bat-pret': return [
-        ...(c.copie ? [{ label: 'Copier le lien', garde: true, copie: true, fn: async () => { await copier(c.copie); return 'Lien copié : colle-le dans WhatsApp.'; } }] : []),
-        fait(c.type === 'bat-pret' ? 'Envoyé au client' : 'Client relancé', c.type === 'bat-pret' ? 'Envoyé. Je te dis quand le client répond.' : 'C’est noté.')];
+      case 'bat-relance': case 'bat-pret': return [...wa,
+        fait(c.type === 'bat-pret' ? 'Envoyé au client' : 'Client relancé', c.type === 'bat-pret' ? 'Envoyé. Je te dis quand le client répond.' : 'C’est noté.'),
+        ...(c.copie ? [{ label: 'Copier le lien', garde: true, copie: true, fn: async () => { await copier(c.copie); return 'Lien copié : colle-le dans WhatsApp.'; } }] : [])];
       case 'bat-valide': return [{ label: 'Prendre les cotes', garde: true, fn: () => { ouvrirLien(`${PLANNING}?cotes=${encodeURIComponent(c.projetId)}`); } }];
       case 'prt-imprimer': return c.carte ? [{ label: c.rate ? 'Renvoyer' : 'Lancer la production', fn: () => envoyerPrt(c) }] : [fait('Vu')];
       case 'mix-valide': return [{ label: 'Créer le PRT', garde: true, fn: () => { ouvrirBat(c.lien); } }, fait()];
       case 'mix-note': return [{ label: 'Refaire la commande', garde: true, fn: () => { ouvrirBat(c.lien); } }, fait()];
-      case 'presse-fini': return [{ label: 'Client prévenu', fn: async () => {
+      case 'presse-fini': return [...wa, { label: 'Client prévenu', fn: async () => {
         if (c.carte?.id) await api(`/api/suivi/${encodeURIComponent(c.carte.id)}/prevenu`);
         await lu(c); return 'Parfait : la commande part aux archives.';
       } }];
       case 'laser-valide': return [{ label: 'Ouvrir Trotec Maker', garde: true, fn: () => { ouvrirLien(GABARITS); } }, fait('Vu')];
       case 'laser-note': return [{ label: 'Refaire le BAT', garde: true, fn: () => { ouvrirLien(GABARITS); } }, fait()];
-      case 'chiffrage-trotec': return [...(c.lien ? [{ label: 'Ouvrir le chiffrage', garde: true, fn: () => { ouvrirLien(c.lien); } }] : []), fait('Envoyé au client')];
-      case 'paiement-demande': return [fait('Demande envoyée', 'Envoyée. Je te dis quand c’est payé.')];
+      case 'chiffrage-trotec': return [...wa, fait('Envoyé au client'), ...(c.lien ? [{ label: 'Ouvrir le chiffrage', garde: true, fn: () => { ouvrirLien(c.lien); } }] : [])];
+      // Le devis validé : l'auteur crée le BAT (la bulle du devis le règle toute seule quand il est fait) ; Mélina, elle, le sait.
+      case 'devis-valide': return c.sorte === 'info' ? [fait('Vu')] : [{ label: 'Créer le BAT', garde: true, fn: () => { ouvrirBat('/'); } }, { label: 'Voir le planning', garde: true, fn: () => { ouvrirLien(PLANNING); } }];
+      case 'devis-refuse': return [fait('Vu')];
       case 'bat-demande': return [{ label: 'Ouvrir BAT Studio', garde: true, fn: () => { ouvrirBat('/'); } }, fait('BAT fait', 'Bien : Mélina reçoit le lien dès que tu le crées.')];
       case 'tache': return [{ label: 'C’est fait', fn: async () => {
         await api(`/api/taches/${encodeURIComponent(c.tacheId)}/fait?qui=${encodeURIComponent(qui())}`, { fait: true });
@@ -130,16 +136,21 @@
   // UNE CARTE ÉPURÉE (06/12/2026, Charlie : « juste les infos de base du projet et ce qui est à faire ») :
   // le client et le projet, ce qu'il y a à faire en deux ou trois mots, la note du client s'il y en a une, deux boutons au plus
   // (le reste est au clic droit). La phrase entière reste dans « Copier le message » et dans la voix du Dashboard.
+  // DES DÉCISIONS, PAS DES QUESTIONS OUVERTES (06/12/2026) : ce qui est prêt est dit, il ne reste qu'à valider d'un clic.
   const A_FAIRE = {
     'bat-note': 'Modifier le BAT', 'devis-note': 'Répondre sur le devis', 'bat-valide': 'Prendre les cotes',
-    'bat-paiement': 'Le client a-t-il payé ?', 'bat-production': 'Peut-il partir en production ?',
-    'chiffrage-trotec': 'Envoyer le chiffrage au client', 'chiffrage-a-valider': 'Valider le prix',
-    'paiement-demande': 'Envoyer la demande de paiement', 'bat-pret': 'Envoyer le BAT au client',
-    'bat-demande': 'Faire le BAT', 'bat-relance': 'Relancer le client', 'prt-imprimer': 'Lancer la production',
-    'presse-fini': 'Prévenir le client', 'mix-valide': 'Créer le PRT', 'mix-note': 'Refaire la commande',
-    'laser-valide': 'Lancer la gravure', 'laser-note': 'Refaire le BAT laser',
+    'bat-paiement': 'BAT validé : a-t-il payé ?', 'bat-production': 'BAT validé : lancer en production ?',
+    'chiffrage-trotec': 'Chiffrage prêt : l’envoyer au client', 'chiffrage-a-valider': 'Valider le prix',
+    'bat-pret': 'BAT prêt : l’envoyer au client', 'bat-demande': 'Faire le BAT', 'bat-relance': 'Pas de réponse : relancer le client',
+    'prt-imprimer': 'Cotes prises : lancer la production', 'presse-fini': 'Terminé : prévenir le client',
+    'mix-valide': 'Mix validé : créer le PRT', 'mix-note': 'Refaire la commande mix',
+    'laser-valide': 'BAT laser validé : lancer la gravure', 'laser-note': 'Modifier le BAT laser',
+    'devis-valide': 'Devis validé : faire le BAT', 'devis-refuse': 'Devis refusé',
   };
-  const aFaire = c => c.type === 'prt-imprimer' && /réimprimer/i.test(c.phrase) ? 'Réimprimer des logos' : A_FAIRE[c.type] || '';
+  const aFaire = c => c.type === 'prt-imprimer' && /réimprimer/i.test(c.phrase) ? 'Réimprimer des logos'
+    : c.type === 'prt-imprimer' && /Réassort/i.test(c.phrase) ? 'Réassort : lancer la production'
+    : c.type === 'devis-valide' && c.sorte === 'info' ? `Devis de ${C.NOMS[c.proprio] || 'l’équipe'} validé`
+    : A_FAIRE[c.type] || '';
   const NOTE = /-note$/;
   function carte(c, { attente = false, archive = false } = {}){
     const li = el('li', 'sv-c' + (c.enRetard && !archive ? ' sv-retard' : ''));
@@ -157,7 +168,8 @@
     const chez = attente && c.chez && c.chez !== qui() ? `Chez ${C.NOMS[c.chez] || c.chez}` : '';
     const mots = [chez, quoi && c.client ? quoi : ''].filter(Boolean).join(' : ');
     if (mots) ligne.append(el('b', '', mots));
-    const quand = el('span', c.enRetard && !archive ? 'sv-tard' : '', (mots ? ' · ' : '') + ilYa(c.at) + (c.enRetard && !archive ? ' · en retard' : ''));
+    if (c.livrer) ligne.append(el('span', /aujourd|demain|dépassée/.test(c.livrer) ? 'sv-tard' : '', (mots ? ' · ' : '') + c.livrer));
+    const quand = el('span', c.enRetard && !archive ? 'sv-tard' : '', (mots || c.livrer ? ' · ' : '') + ilYa(c.at) + (c.enRetard && !archive ? ' · en retard' : ''));
     ligne.append(quand);
     if (c.enCharge?.par) ligne.append(` · ${c.enCharge.par === qui() ? 'tu t’en occupes' : `${C.NOMS[c.enCharge.par]} s’en occupe`}`);
     if (archive) ligne.append(` · ${c.cote === 'eux' ? 'chez les autres' : 'à faire'}`);
@@ -185,9 +197,10 @@
     const ol = el('ol', 'sv-etapes'); ol.setAttribute('aria-label', `Étape ${p.etape} sur 6`);
     ETAPES.forEach((mot, i) => ol.append(el('li', i + 1 < p.etape ? 'sv-fait' : i + 1 === p.etape ? 'sv-ici' : '', mot)));
     const ou = el('p', 'sv-p-ou');
-    if (p.termine) ou.textContent = 'Terminé.';
+    if (p.termine) ou.textContent = `${p.mot || 'Terminé'}.`;
     else if (p.chez?.length) { ou.append(`${p.mot} — attend `); ou.append(el('b', '', p.chez.map(x => x === qui() ? 'toi' : C.NOMS[x] || x).join(' et '))); }
     else ou.textContent = p.mot || 'En cours.';
+    if (p.livrer && !p.termine) ou.append(el('b', '', ` · ${p.livrer}`));
     ou.append(` · ${ilYa(p.dernier)}`);
     if (deplaces.has(p.projetId)) ou.append(el('span', 'sv-p-section', ` · Planning : ${deplaces.get(p.projetId)}`));
     box.append(tete, ol, ou);
@@ -203,6 +216,19 @@
     };
   }
   const vide = (texte) => el('li', 'sv-vide', texte);
+  // TROIS SORTES (06/12/2026, Charlie : « nous sommes là pour valider, créer le BAT, rentrer les informations prises aux clients ») :
+  // la colonne de gauche les range dans cet ordre, puis les tâches de l'équipe, puis ce qui n'est qu'à savoir.
+  const SORTES = [['valider', 'À valider'], ['creer', 'À créer'], ['saisir', 'À saisir'], ['tache', 'Tâches'], ['info', 'Pour info']];
+  function parSorte(l){
+    const out = [];
+    for (const [s, titre] of SORTES) {
+      const g = l.filter(c => (c.sorte || (c.type === 'tache' ? 'tache' : 'valider')) === s);
+      if (!g.length) continue;
+      const h = el('li', 'sv-groupe', `${titre} · ${g.length}`); h.setAttribute('role', 'presentation');
+      out.push(h, ...g.map(c => carte(c)));
+    }
+    return out;
+  }
 
   function peindre(){
     const d = C.donnees();
@@ -226,7 +252,7 @@
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
     $('#sv-bonjour').textContent = moi.length === d.maintenant.length ? d.bonjour
       : moi.length ? (moi.length === 1 ? 'Plus qu’une chose.' : `Plus que ${moi.length} choses.`) : 'Tout est fait. Bravo.';
-    $('#sv-moi').replaceChildren(...moi.map(c => carte(c)));
+    $('#sv-moi').replaceChildren(...parSorte(moi));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
     const att = d.attente.filter(c => visible(`c:${c.id}`, 'vue'));
     $('#sv-eux').replaceChildren(...att.map(c => carte(c, { attente: true })));
