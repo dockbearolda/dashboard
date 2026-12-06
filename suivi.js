@@ -258,10 +258,6 @@
     const ar = d.archives || {};
     const arC = (ar.consignes || []).filter(c => visible(`c:${c.id}`, 'archives'));
     const arP = (ar.projets || []).filter(p => visible(`p:${p.projetId}`, 'archives'));
-    const nAr = arC.length + arP.length;
-    const seg = $('#sv-mode-archives');
-    seg.textContent = nAr ? `Archives (${nAr})` : 'Archives';
-    for (const b of document.querySelectorAll('#sv-mode button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     document.body.classList.toggle('sv-en-archives', mode === 'archives');
     if (mode === 'archives') return peindreArchives(arC, arP);
     $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets';
@@ -486,7 +482,6 @@
   });
 
   // À faire | Archives
-  for (const b of document.querySelectorAll('#sv-mode button')) b.addEventListener('click', () => { if (mode !== b.dataset.mode) { mode = b.dataset.mode; peindre(); } });
 
   $('#sv-ajouter').onclick = async () => {
     // Julien : la réimpression se demande sur la bulle du planning (les logos déjà produits y sont).
