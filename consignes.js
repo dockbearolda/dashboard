@@ -131,12 +131,8 @@
     const pourMoi = neuves.filter(x => x.de !== qui);
     if (pourMoi.length === 1) { dire(pourMoi[0].phrase); son(); }
     else if (pourMoi.length > 1) { dire(`${pourMoi.length} nouvelles choses à faire. D’abord : ${pourMoi[0].phrase}`); son(); }
-    const finies = (donnees.nouvelles || []).filter(x => !vusFinies.has(x.id));
-    for (const x of finies) vusFinies.add(x.id);
-    if (finies.length === 1) dire(finies[0].phrase, 6000);
-    else if (finies.length > 1) dire(`${finies.length} tâches terminées.`, 6000);
+    // Ce que les autres ont fini ne se dit plus (06/12/2026, « trop de bulles noires ») : c'est à droite, dans les Notifications.
   }
-  const vusFinies = new Set();
 
   // Une relève demandée pendant une autre (un geste juste fait sur la page Notifications) : elle repart dès la fin de celle-ci,
   // sinon le geste n'apparaîtrait qu'à la relève suivante (30 s).
