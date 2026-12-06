@@ -18,8 +18,16 @@
   const api = (chemin, corps) => fetch(C.BAT_API + chemin, corps === undefined ? { method: 'POST' }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
     .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Réseau indisponible, réessaie.'), { statut: r.status }); return j; });
-  const ouvrirLien = url => { if (window.oldaOuvrir) return window.oldaOuvrir(url); try { window.open(url, 'olda-' + new URL(url).host.replace(/[^\w-]/g, '-')); } catch (_) {} };
-  const ouvrirBat = lien => { try { const u = new URL(lien || '/', C.BAT + '/'); u.searchParams.set('poste', qui()); ouvrirLien(u.toString()); } catch (_) {} };
+  // Un lien ne s'ouvre que vers un site OLDA (myolda.com, nos workers, BAT Studio, ici) : jamais ailleurs.
+  const ORIGINES = new Set([location.origin, new URL(C.BAT).origin]);
+  const sitOlda = u => (u.protocol === 'https:' && /(^|\.)(myolda\.com|dockbear\.workers\.dev)$/.test(u.hostname)) || ORIGINES.has(u.origin);
+  const ouvrirLien = url => {
+    let u; try { u = new URL(url, location.href); } catch (_) { return; }
+    if (!sitOlda(u)) return toast('Ce lien ne mène pas à un site OLDA : je ne l’ouvre pas.', { erreur: true });
+    if (window.oldaOuvrir) return window.oldaOuvrir(u.href);
+    window.open(u.href, 'olda-' + u.host.replace(/[^\w-]/g, '-'));
+  };
+  const ouvrirBat = lien => { let u; try { u = new URL(lien || '/', C.BAT + '/'); } catch (_) { return; } u.searchParams.set('poste', qui()); ouvrirLien(u.href); };
 
   // Quand : « il y a 12 min », « il y a 3 h », « hier », « lundi ».
   function ilYa(iso){
