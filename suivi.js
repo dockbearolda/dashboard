@@ -227,13 +227,22 @@
   // TROIS SORTES (06/12/2026, Charlie : « nous sommes là pour valider, créer le BAT, rentrer les informations prises aux clients ») :
   // la colonne de gauche les range dans cet ordre, puis les tâches de l'équipe, puis ce qui n'est qu'à savoir.
   const SORTES = [['valider', 'À valider'], ['creer', 'À créer'], ['saisir', 'À saisir'], ['tache', 'Tâches'], ['info', 'Pour info']];
+  // Les familles sont repliées par défaut (06/12/2026) ; celles que l'on ouvre restent ouvertes aux repeints.
+  const sortesOuvertes = new Set();
   function parSorte(l){
     const out = [];
     for (const [s, titre] of SORTES) {
       const g = l.filter(c => (c.sorte || (c.type === 'tache' ? 'tache' : 'valider')) === s);
       if (!g.length) continue;
-      const h = el('li', 'sv-groupe', `${titre} · ${g.length}`); h.setAttribute('role', 'presentation');
-      out.push(h, ...g.map(c => carte(c)));
+      const ouvert = sortesOuvertes.has(s);
+      const h = el('li', 'sv-groupe', `${ouvert ? '▾' : '▸'} ${titre} · ${g.length}`);
+      h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(ouvert));
+      h.style.cursor = 'pointer'; h.style.minHeight = '44px';
+      const bascule = () => { if (sortesOuvertes.has(s)) sortesOuvertes.delete(s); else sortesOuvertes.add(s); peindre(); };
+      h.addEventListener('click', bascule);
+      h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bascule(); } });
+      out.push(h);
+      if (ouvert) out.push(...g.map(c => carte(c)));
     }
     return out;
   }
