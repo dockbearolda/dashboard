@@ -219,25 +219,13 @@
   const vide = (texte) => el('li', 'sv-vide', texte);
   // TROIS SORTES (06/12/2026, Charlie : « nous sommes là pour valider, créer le BAT, rentrer les informations prises aux clients ») :
   // la colonne de gauche les range dans cet ordre, puis les tâches de l'équipe, puis ce qui n'est qu'à savoir.
-  const SORTES = [['valider', 'À valider'], ['creer', 'À créer'], ['saisir', 'À saisir'], ['tache', 'Tâches'], ['info', 'Pour info']];
-  // Les familles sont repliées par défaut (06/12/2026) ; celles que l'on ouvre restent ouvertes aux repeints.
-  const sortesOuvertes = new Set();
+  const SORTES = ['valider', 'creer', 'saisir', 'tache', 'info'];
+  // Plus de titres de famille ni de dépliage (06/12/2026, Charlie : « je m'en fous, ça ne correspond pas à ma charte ») :
+  // les cartes se suivent à plat, rangées dans l'ordre des sortes.
   function parSorte(l){
-    const out = [];
-    for (const [s, titre] of SORTES) {
-      const g = l.filter(c => (c.sorte || (c.type === 'tache' ? 'tache' : 'valider')) === s);
-      if (!g.length) continue;
-      const ouvert = sortesOuvertes.has(s);
-      const h = el('li', 'sv-groupe', `${ouvert ? '▾' : '▸'} ${titre} · ${g.length}`);
-      h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(ouvert));
-      h.style.cursor = 'pointer'; h.style.minHeight = '44px';
-      const bascule = () => { if (sortesOuvertes.has(s)) sortesOuvertes.delete(s); else sortesOuvertes.add(s); peindre(); };
-      h.addEventListener('click', bascule);
-      h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bascule(); } });
-      out.push(h);
-      if (ouvert) out.push(...g.map(c => carte(c)));
-    }
-    return out;
+    const sorte = c => c.sorte || (c.type === 'tache' ? 'tache' : 'valider');
+    const rang = c => SORTES.indexOf(sorte(c));
+    return l.map((c, i) => [c, i]).sort((x, y) => rang(x[0]) - rang(y[0]) || x[1] - y[1]).map(([c]) => carte(c));
   }
 
   function peindre(){
@@ -256,8 +244,6 @@
     $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets';
     const moi = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
-    $('#sv-bonjour').textContent = moi.length === d.maintenant.length ? d.bonjour
-      : moi.length ? (moi.length === 1 ? 'Plus qu’une chose.' : `Plus que ${moi.length} choses.`) : 'Tout est fait. Bravo.';
     $('#sv-moi').replaceChildren(...parSorte(moi));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
     const pr = (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue'));
@@ -276,7 +262,6 @@
   function peindreArchives(arC, arP){
     $('#sv-t-moi').textContent = 'À faire · archives'; $('#sv-t-projets').textContent = 'Projets archivés';
     $('#sv-ajouter').hidden = true;
-    $('#sv-bonjour').textContent = arC.length + arP.length ? 'Clic droit (ou « ⋯ ») sur une archive : la remettre ou la supprimer.' : 'Rien d’archivé.';
     const moi = arC.filter(c => c.cote !== 'eux');
     $('#sv-moi').replaceChildren(...moi.map(c => carte(c, { archive: true })));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Aucune consigne archivée.'));
