@@ -489,13 +489,11 @@
   $('#sv-ajouter').onclick = async () => {
     // Julien : la réimpression se demande sur la bulle du planning (les logos déjà produits y sont).
     if (qui() === 'julien') { ouvrirLien(PLANNING); toast('Ouvre la bulle du client, puis « Réimprimer » : je préviens Charlie.'); return; }
-    const r = await window.oldaMessages.demander({ titre: 'Demander un BAT à Charlie', texte: 'Charlie le reçoit tout de suite. Quand il a fini, le lien t’arrive ici.', ok: 'Envoyer à Charlie',
-      champs: [{ nom: 'client', label: 'Client', type: 'texte' }, { nom: 'projet', label: 'Projet', type: 'texte' }, { nom: 'note', label: 'Ce qu’il faut (facultatif)', type: 'texte' }] });
+    const r = await window.oldaDemandeBat.ouvrir();   // demande-bat.js : client, produit, emplacements
     if (!r) return;
-    const client = String(r.client || '').trim();
-    if (!client) return toast('Il me faut le nom du client.', { erreur: true });
+    const client = r.client;
     try {
-      await api('/api/notifs', { type: 'bat-demande', de: qui(), client, projet: String(r.projet || '').trim(), titre: `${client} : BAT demandé`, texte: String(r.note || '').trim(), lien: '/' });
+      await api('/api/notifs', { type: 'bat-demande', de: qui(), client, projet: r.projet, titre: `${client} : BAT demandé`, texte: r.texte, lien: '/' });
       C.relever().then(peindre);
     } catch (e) { toast(e.message, { erreur: true }); }
   };
