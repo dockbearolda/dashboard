@@ -23,10 +23,8 @@
     .sv-titre { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
     .sv-titre span { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi { margin: 0; font-size: var(--fs-note); color: var(--faint); overflow-wrap: anywhere; }
-    .sv-quoi b { color: var(--ink); font-weight: var(--graisse-forte); }
     .sv-quoi .sv-tard { color: var(--warn); }
-    .sv-p-section { color: var(--ink); font-weight: var(--graisse-forte); }
-    .sv-groupe { margin: var(--pas-2) 0 0; font-size: var(--fs-mini); font-weight: var(--graisse-forte); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+    .sv-groupe { margin: var(--pas-2) 0 0; font-size: var(--fs-note); font-weight: var(--graisse-forte); color: var(--muted); }
     .sv-groupe:first-child { margin-top: 0; }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
@@ -48,14 +46,12 @@
     .sv-p-nom { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); color: var(--ink); overflow-wrap: anywhere; }
     .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--pas-1); }
-    .sv-etapes li { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-mini); color: var(--faint); }
-    .sv-etapes li::before { content: ""; height: 6px; border-radius: var(--radius-mini); background: var(--line); }
+    .sv-etapes li { display: block; }
+    .sv-etapes li::before { content: ""; display: block; height: 6px; border-radius: var(--radius-mini); background: var(--line); }
     .sv-etapes li.sv-fait { color: var(--muted); }
     .sv-etapes li.sv-fait::before { background: var(--ok); }
-    .sv-etapes li.sv-ici { color: var(--ink); font-weight: var(--graisse-forte); }
     .sv-etapes li.sv-ici::before { background: var(--duck); }
     .sv-p-ou { margin: 0; font-size: var(--fs-note); color: var(--muted); }
-    .sv-p-ou b { color: var(--ink); font-weight: var(--graisse-forte); }
     /* Le « ⋯ » de chaque carte (le même menu que le clic droit), collé au coin sans grossir la carte. */
     .sv-c-haut { display: flex; align-items: flex-start; gap: var(--pas-1); }
     .sv-c-haut > :first-child { flex: 1; min-width: 0; }

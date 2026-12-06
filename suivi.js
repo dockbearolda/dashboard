@@ -165,17 +165,13 @@
     haut.append(t);
     if (CLE_OK.test(cle)) { li.dataset.cle = cle; registre.set(cle, { c, attente, archive, li }); haut.append(rondMenu(c.phrase)); }
     li.append(haut);
-    const ligne = el('p', 'sv-quoi');
     const chez = attente && c.chez && c.chez !== qui() ? `Chez ${C.NOMS[c.chez] || c.chez}` : '';
     const mots = [chez, quoi && c.client ? quoi : ''].filter(Boolean).join(' : ');
-    if (mots) ligne.append(el('b', '', mots));
-    if (c.livrer) ligne.append(el('span', /aujourd|demain|dépassée/.test(c.livrer) ? 'sv-tard' : '', (mots ? ' · ' : '') + c.livrer));
-    const quand = el('span', c.enRetard && !archive ? 'sv-tard' : '', (mots || c.livrer ? ' · ' : '') + ilYa(c.at) + (c.enRetard && !archive ? ' · en retard' : ''));
-    ligne.append(quand);
-    if (c.enCharge?.par) ligne.append(` · ${c.enCharge.par === qui() ? 'tu t’en occupes' : `${C.NOMS[c.enCharge.par]} s’en occupe`}`);
-    if (archive) ligne.append(` · ${c.cote === 'eux' ? 'chez les autres' : 'à faire'}`);
-    li.append(ligne);
-    if (c.detail && c.type !== 'tache') li.append(el('p', 'sv-detail', NOTE.test(c.type) ? `« ${c.detail} »` : c.detail));
+    if (mots || c.enRetard) {
+      const ligne = el('p', 'sv-quoi', mots);
+      if (c.enRetard && !archive) ligne.append(el('span', 'sv-tard', (mots ? ' · ' : '') + 'en retard'));
+      li.append(ligne);
+    }
     const acts = el('div', 'sv-actions');
     if (!attente && !archive) {
       for (const a of reponses(c).slice(0, 2)) {
@@ -199,14 +195,11 @@
     const cle = `p:${p.projetId}`;
     if (CLE_OK.test(cle)) { box.dataset.cle = cle; registre.set(cle, { p, archive, li: box }); tete.append(rondMenu(`${p.client || 'Client'}${p.projet ? ' · ' + p.projet : ''}`)); }
     const ol = el('ol', 'sv-etapes'); ol.setAttribute('aria-label', `Étape ${p.etape} sur 6`);
-    ETAPES.forEach((mot, i) => ol.append(el('li', i + 1 < p.etape ? 'sv-fait' : i + 1 === p.etape ? 'sv-ici' : '', mot)));
+    ETAPES.forEach((mot, i) => ol.append(el('li', i + 1 < p.etape ? 'sv-fait' : i + 1 === p.etape ? 'sv-ici' : '')));
     const ou = el('p', 'sv-p-ou');
-    if (p.termine) ou.textContent = `${p.mot || 'Terminé'}.`;
-    else if (p.chez?.length) { ou.append(`${p.mot} — attend `); ou.append(el('b', '', p.chez.map(x => x === qui() ? 'toi' : C.NOMS[x] || x).join(' et '))); }
-    else ou.textContent = p.mot || 'En cours.';
-    if (p.livrer && !p.termine) ou.append(el('b', '', ` · ${p.livrer}`));
-    ou.append(` · ${ilYa(p.dernier)}`);
-    if (deplaces.has(p.projetId)) ou.append(el('span', 'sv-p-section', ` · Planning : ${deplaces.get(p.projetId)}`));
+    if (p.termine) ou.textContent = p.mot || 'Terminé';
+    else if (p.chez?.length) ou.textContent = `${p.mot} · attend ${p.chez.map(x => x === qui() ? 'toi' : C.NOMS[x] || x).join(' et ')}`;
+    else ou.textContent = p.mot || 'En cours';
     box.append(tete, ol, ou);
     const nomP = p.client || 'Ce projet';
     const acts = el('div', 'sv-actions');
