@@ -18,40 +18,34 @@
     .sv-c { display: flex; flex-direction: column; gap: var(--pas-1); padding: var(--pas-3); border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--surface); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
     .sv-c.sv-part { opacity: 0; transform: translateX(-12px); }
     .sv-c.sv-retard { border-color: var(--warn); }
-    .sv-phrase { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
-    /* La carte épurée : le client (et le projet), puis ce qu'il y a à faire. */
-    .sv-titre { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
-    .sv-titre span { font-weight: var(--graisse-texte); color: var(--muted); }
-    .sv-quoi { margin: 0; font-size: var(--fs-note); color: var(--faint); overflow-wrap: anywhere; }
+    /* UNE SEULE ÉCHELLE (06/12/2026, Charlie : « trop de polices différentes ») : tout le contenu en 16 px ; le nom en 600, le reste en 400, en gris.
+       Seuls les boutons gardent leur taille de charte (14). Plus de 12, plus de 700. */
+    .sv-titre, .sv-quoi, .sv-bonjour, .sv-vide, .sv-p-nom, .sv-p-ou, .sv-groupe, .sv-menu-attente { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); overflow-wrap: anywhere; }
+    .sv-titre, .sv-p-nom { font-weight: var(--graisse-note); color: var(--ink); }
+    .sv-titre span, .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
+    .sv-quoi, .sv-p-ou, .sv-bonjour, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi .sv-tard { color: var(--warn); }
-    .sv-groupe { margin: var(--pas-2) 0 0; font-size: var(--fs-note); font-weight: var(--graisse-forte); color: var(--muted); }
+    .sv-groupe { margin-top: var(--pas-2); font-weight: var(--graisse-note); color: var(--muted); }
     .sv-groupe:first-child { margin-top: 0; }
+    .sv-vide { padding: var(--pas-3) 0; font-weight: var(--graisse-texte); color: var(--faint); }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
-    .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
-    .sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); font-size: var(--fs-mini); color: var(--faint); }
     .sv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); margin-top: var(--pas-1); }
     /* Gérer d'un clic (06/12/2026) : « Terminé », archiver, supprimer — au bout de la ligne des réponses, collés à droite. */
     .sv-gerer { display: flex; align-items: center; gap: 2px; margin: -4px -12px -4px auto; }
     .sv-p .sv-actions { margin-top: 0; }
     .sv-p .sv-gerer { margin-right: -14px; }
-    .sv-bonjour { margin: 0; font-size: var(--fs-texte); color: var(--muted); }
-    .sv-vide { margin: 0; padding: var(--pas-3) 0; font-size: var(--fs-note); color: var(--faint); }
-    .sv-qui { display: flex; gap: var(--pas-1); }
     /* Au centre : mes projets, chacun sa ligne d'étapes. */
     .sv-projets { display: flex; flex-direction: column; gap: var(--pas-3); }
     .sv-p { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3) var(--pas-4); border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--surface); }
     .sv-p.sv-fini { opacity: .6; }
     .sv-p-tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pas-2); flex-wrap: wrap; }
-    .sv-p-nom { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); color: var(--ink); overflow-wrap: anywhere; }
-    .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--pas-1); }
     .sv-etapes li { display: block; }
     .sv-etapes li::before { content: ""; display: block; height: 6px; border-radius: var(--radius-mini); background: var(--line); }
     .sv-etapes li.sv-fait { color: var(--muted); }
     .sv-etapes li.sv-fait::before { background: var(--ok); }
     .sv-etapes li.sv-ici::before { background: var(--duck); }
-    .sv-p-ou { margin: 0; font-size: var(--fs-note); color: var(--muted); }
     /* Le « ⋯ » de chaque carte (le même menu que le clic droit), collé au coin sans grossir la carte. */
     .sv-c-haut { display: flex; align-items: flex-start; gap: var(--pas-1); }
     .sv-c-haut > :first-child { flex: 1; min-width: 0; }
@@ -60,7 +54,6 @@
     /* Le menu (clic droit ou « ⋯ ») : posé à la souris, jamais hors de l'écran. */
     .sv-menu { position: fixed; z-index: 60; max-height: calc(100vh - 16px); overflow-y: auto; }
     .sv-menu button:focus-visible { outline: none; box-shadow: var(--ring); }
-    .sv-menu-attente { margin: 0; padding: 12px; font-size: var(--fs-note); color: var(--muted); }
   </style>
   <script src="messages.js" defer></script>
   <script src="barre.js" defer></script>
