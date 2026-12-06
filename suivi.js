@@ -1,6 +1,7 @@
 /* LA PAGE NOTIFICATIONS (ex-Suivi, 06/12/2026) — chaque consigne porte ses boutons : on répond en un clic, sans chercher.
  * Ce qu'on vient de faire part tout de suite (on n'attend pas BAT Studio), puis la relève confirme.
- * Tout se gère au clic droit (ou « ⋯ ») : répondre, archiver, supprimer de ma vue, déplacer le projet vers une section du planning.
+ * Sur chaque carte, d'un clic : « Terminé » (la bulle du projet passe en Terminé), archiver, supprimer de ma vue.
+ * Le reste au clic droit (ou « ⋯ ») : répondre, copier, déplacer le projet vers une section du planning.
  * Archiver / supprimer ne touchent que MA vue (BAT Studio, vue.json) : rien ne change pour les autres ni pour le projet.
  * Les données et la voix : consignes.js ; la logique (qui, quoi, quand) : BAT Studio, server/consignes.mjs.
  */
@@ -175,19 +176,22 @@
     if (archive) ligne.append(` · ${c.cote === 'eux' ? 'chez les autres' : 'à faire'}`);
     li.append(ligne);
     if (c.detail && c.type !== 'tache') li.append(el('p', 'sv-detail', NOTE.test(c.type) ? `« ${c.detail} »` : c.detail));
+    const acts = el('div', 'sv-actions');
     if (!attente && !archive) {
-      const acts = el('div', 'sv-actions');
       for (const a of reponses(c).slice(0, 2)) {
         const b = el('button', 'olda-btn olda-btn--secondaire olda-btn--compact', a.label); b.type = 'button';
         b.onclick = () => repondre(c, a, li, b);
         acts.append(b);
       }
-      if (acts.childElementCount) li.append(acts);
     }
+    const nom = c.client || quoi || c.phrase;
+    acts.append(gerer(cle, nom, !attente && !archive && bulleConsigne(c) ? () => terminer(bulleConsigne(c), nom, { c, li }) : null, archive));
+    li.append(acts);
     return li;
   }
 
   function projet(p, { archive = false } = {}){
+    if (finis.has(p.projetId) && !p.termine) p = { ...p, termine: true, etape: 6, mot: 'Terminé' };   // « Terminé » cliqué : tout de suite, la relève confirme
     const box = el('article', 'sv-p' + (p.termine ? ' sv-fini' : ''));
     const tete = el('div', 'sv-p-tete'), nom = el('h2', 'sv-p-nom', p.client || 'Client');
     if (p.projet) { nom.append(' '); nom.append(el('span', '', `· ${p.projet}`)); }
@@ -204,6 +208,10 @@
     ou.append(` · ${ilYa(p.dernier)}`);
     if (deplaces.has(p.projetId)) ou.append(el('span', 'sv-p-section', ` · Planning : ${deplaces.get(p.projetId)}`));
     box.append(tete, ol, ou);
+    const nomP = p.client || 'Ce projet';
+    const acts = el('div', 'sv-actions');
+    acts.append(gerer(cle, nomP, !p.termine && !archive && ID_OK.test(p.projetId) ? () => terminer(p.projetId, nomP, { p }) : null, archive));
+    box.append(acts);
     return box;
   }
 
@@ -317,6 +325,65 @@
       deplaces.set(p.projetId, z.name);   // dit sur la carte du projet, sans message
       peindre();
     } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
+  }
+
+  // --- GÉRER D'UN CLIC, SUR LA CARTE (06/12/2026, Charlie : « dans les bulles on doit pouvoir gérer directement la suppression,
+  // l'archivage, l'envoi dans Terminé du dossier ») : « Terminé », archiver, supprimer — sans ouvrir de menu.
+  // « Terminé » passe la bulle du projet en Terminé dans le planning, comme en la glissant : le planning garde ses règles et
+  // fait le reste (reliquat, Mélina et l'auteur prévenus pour le client, historique) ; BAT Studio règle ce qui restait à faire
+  // sur ce projet. « Annuler » la ramène d'où elle vient.
+  const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
+  const finis = new Set();   // projets qu'on vient de passer en Terminé : montrés terminés tout de suite
+  const SANS_TERMINE = new Set(['presse-fini', 'tache', 'devis-refuse', 'devis-valide', 'devis-note', 'bat-demande']);
+  const bulleConsigne = c => {
+    if (c.sorte === 'info' || SANS_TERMINE.has(c.type)) return '';
+    const id = c.carte?.id || c.projetId || '';
+    return ID_OK.test(id) ? id : '';
+  };
+  function rond(icone, label, fn, danger){
+    const b = el('button', 'olda-rond' + (danger ? ' olda-rond--danger' : '')); b.type = 'button';
+    b.setAttribute('aria-label', label); b.title = label;
+    b.innerHTML = `<span class="olda-i olda-i--${icone}" aria-hidden="true"></span>`;
+    b.onclick = fn;
+    return b;
+  }
+  function gerer(cle, nom, finir, archive){
+    const g = el('span', 'sv-gerer');
+    if (finir) {
+      const t = el('button', 'olda-btn olda-btn--texte olda-btn--compact'); t.type = 'button';
+      t.innerHTML = '<span class="olda-i olda-i--valider" aria-hidden="true"></span>';
+      t.append(' Terminé'); t.title = `Passer ${nom} en Terminé dans le planning`;
+      t.onclick = () => { t.disabled = true; finir(); };
+      g.append(t);
+    }
+    if (CLE_OK.test(cle)) {
+      g.append(archive ? rond('retour', `Remettre ${nom} dans ma vue`, () => ranger(cle, '', 'archives'))
+        : rond('boite', `Archiver ${nom}`, () => ranger(cle, 'archive', 'vue')));
+      g.append(rond('supprimer', `Supprimer ${nom} de ma vue`, () => ranger(cle, 'supprime', archive ? 'archives' : 'vue'), true));
+    }
+    return g;
+  }
+  async function terminer(id, nom, { c, p, li }){
+    const montrer = () => {
+      if (c) { partis.add(c.id); li?.classList.add('sv-part'); setTimeout(peindre, 250); }
+      if (p) { finis.add(p.projetId); peindre(); }
+    };
+    const defaire = () => { if (c) partis.delete(c.id); if (p) finis.delete(p.projetId); peindre(); };
+    montrer();
+    try {
+      const j = await api(`/api/suivi/${encodeURIComponent(id)}/section`, { zone: 'termine', qui: qui() });
+      if (!j.inchange && j.de && j.de !== 'termine') toast(`${nom} : terminé.`, { action: { label: 'Annuler', onClick: () => revenir(id, j.de, defaire) } });
+    } catch (e) {
+      defaire();
+      toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
+    }
+    C.relever().then(peindre);
+  }
+  async function revenir(id, zone, defaire){
+    defaire();
+    try { await api(`/api/suivi/${encodeURIComponent(id)}/section`, { zone, qui: qui() }); }
+    catch (e) { toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
+    C.relever().then(peindre);
   }
 
   // --- LE MENU (clic droit ou « ⋯ ») : ce qu'on peut faire de l'élément, au même endroit pour tout.
