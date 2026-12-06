@@ -2,9 +2,8 @@
  *
  *   <script src="https://olda.myolda.com/bulle.js" defer></script>
  *
- * Trois bulles : la discussion, les Tâches (la blanche, le centre : les notifications de BAT Studio et du
- * planning, et les tâches que Loïc envoie depuis la discussion ; on y répond, on n'en sort pas) et la
- * To Do List (l'orange, à soi seul).
+ * Deux bulles : la discussion et la To Do List (l'orange, à soi seul). La bulle Tâches est partie le
+ * 06/12/2026 : les notifications sont devenues des consignes (consignes.js, la page Suivi).
  * Elles flottent au-dessus de l'appli, dans leur propre Shadow DOM (ni ses styles ni ses raccourcis
  * clavier ne fuient dans l'appli, et inversement). Les messages passent par BAT Studio (/api/chat,
  * WebSocket /api/chat/ws). Qui écrit : le prénom choisi sur l'appareil (pas de PIN, choix assumé) ;
@@ -376,24 +375,7 @@
   .todo-projet{ max-width:100%; font-size:var(--fs-note, 14px); font-weight:600; line-height:1.3; color:var(--encre); opacity:.75; overflow-wrap:anywhere;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
   .todo-i.fait .todo-projet{ opacity:.45; }
-  .todo-logos{ display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
-  .todo-logos:empty{ display:none; }
-  .todo-logo{ margin:0; width:96px; display:flex; flex-direction:column; gap:3px; }
-  .todo-logo-v{ height:64px; display:grid; place-items:center; border-radius:9px; overflow:hidden; font-size:var(--fs-mini, 12px); font-weight:700; color:var(--encre); opacity:.85;
-    background:repeating-conic-gradient(#d4dae0 0 25%, #eef1f4 0 50%) 50% / 12px 12px; }
-  .todo-logo-v img{ max-width:calc(100% - 8px); max-height:56px; object-fit:contain; }
-  .todo-logo figcaption{ font-size:var(--fs-mini, 12px); line-height:1.25; color:var(--encre); opacity:.75; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .todo-note{ max-width:100%; margin-top:2px; padding:6px 9px; border-radius:9px; background:rgba(var(--duck-rgb),.08); font-size:var(--fs-note, 14px); line-height:1.35; color:var(--encre); overflow-wrap:anywhere; }
-  .todo-demande{ white-space:pre-line; background:var(--danger-bg,#fce8e6); }
-  /* LA PRODUCTION EN ATTENTE (28/11/2026, Charlie) : les références de la commande, à cocher ; ce qui est coché part. */
-  .todo-refs{ list-style:none; margin:4px 0 0; padding:0; width:100%; display:flex; flex-direction:column; gap:4px; }
-  .todo-ref{ min-height:44px; padding:6px 10px; border:1px solid var(--ligne); border-radius:12px; background:#fff; display:flex; align-items:center; gap:10px; cursor:pointer; }
-  .todo-ref input{ width:22px; height:22px; margin:0; flex-shrink:0; accent-color:var(--duck); cursor:pointer; }
-  .todo-ref-t{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .todo-ref-n{ font-size:var(--fs-note, 14px); font-weight:600; line-height:1.3; color:var(--encre); overflow-wrap:anywhere; }
-  .todo-ref-e{ font-size:var(--fs-mini, 12px); line-height:1.3; color:var(--muted); }
-  .todo-ref:has(input:checked){ border-color:var(--duck); background:rgba(var(--duck-rgb),.07); }
-  .todo-ref:has(input:focus-visible){ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
   .todo-acts{ display:flex; flex-wrap:wrap; gap:6px; width:100%; margin-top:6px; }
   .todo-act{ flex:1 1 0; height:44px; padding:0 12px; border:1px solid var(--ligne); border-radius:12px; background:#fff; color:var(--encre);
     font-family:var(--main); font-size:var(--fs-note, 14px); font-weight:700; line-height:1; white-space:nowrap; cursor:pointer;
@@ -413,7 +395,6 @@
   .todo-vider{ flex:1; min-width:0; min-height:44px; padding:0 10px; border:0; background:none; font-size:var(--fs-note, 14px); font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .todo-vider + .todo-vider:not([hidden]){ border-left:1px solid var(--ligne); }
   .todo-vider:hover{ color:var(--danger); }
-  .todo-revenir:hover{ color:var(--duck); }
   /* Rayée : le trait passe, puis la ligne s'en va. Revenue (Ctrl Z) : elle se rallume. */
   .todo-i.part{ animation:partir .3s ease-in .55s forwards; pointer-events:none; }
   @keyframes partir{ to{ opacity:0; transform:translateX(12px); } }
@@ -512,27 +493,6 @@
     <ul class="todo-list" id="todo-list" aria-label="Tâches"></ul>
     <div class="todo-pied" id="todo-pied" hidden>
       <button type="button" class="todo-vider" id="todo-vider"></button>
-    </div>
-  </section>
-</div>
-<div class="todo mis is-min" id="mis" hidden>
-  <button type="button" class="todo-orb" id="mis-orb" aria-label="Ouvrir mes tâches">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.7"/></svg>
-    <span class="todo-n" id="mis-n" hidden></span>
-  </button>
-  <section class="todo-panel" id="mis-panel" aria-label="Tâches" tabindex="-1">
-    <header class="todo-head" id="mis-head">
-      <span class="chat-grip" aria-hidden="true"></span>
-      <h2 class="todo-t">Tâches</h2>
-      <small class="todo-c" id="mis-c" aria-live="polite"></small>
-      <button type="button" class="chat-x" id="mis-x" aria-label="Réduire les tâches" title="Réduire (Échap)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
-      </button>
-    </header>
-    <ul class="todo-list" id="mis-list" aria-label="Tâches"></ul>
-    <div class="todo-pied" id="mis-pied" hidden>
-      <button type="button" class="todo-vider todo-revenir" id="mis-revenir" hidden></button>
-      <button type="button" class="todo-vider" id="mis-vider" hidden></button>
     </div>
   </section>
 </div>
@@ -732,10 +692,10 @@
   chatOrb.onclick = () => { if (!vientDeGlisser && !appuiLongPris()) basculer(true); };
   $('#chat-x').onclick = () => basculer(false);
   chatPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculer(false); chatOrb.focus(); } });
-  addEventListener('resize', () => { if (!chat.hidden) { appliquerTaille(); placer(); } if (!todo.hidden) placerT(); if (!mis.hidden) misF.placer(); });
+  addEventListener('resize', () => { if (!chat.hidden) { appliquerTaille(); placer(); } if (!todo.hidden) placerT(); });
   // Le clavier monte ou descend, un champ prend ou perd la main : chaque panneau ouvert se repose.
   let replacer = 0;
-  const toutReplacer = () => { cancelAnimationFrame(replacer); replacer = requestAnimationFrame(() => { if (!chat.hidden) placer(); if (!todo.hidden) placerT(); if (!mis.hidden) misF.placer(); }); };
+  const toutReplacer = () => { cancelAnimationFrame(replacer); replacer = requestAnimationFrame(() => { if (!chat.hidden) placer(); if (!todo.hidden) placerT(); }); };
   window.visualViewport?.addEventListener('resize', toutReplacer);
   window.visualViewport?.addEventListener('scroll', toutReplacer);
   root.addEventListener('focusin', toutReplacer);
@@ -1282,25 +1242,12 @@
   // Mélina et Loïc, un BAT validé à lancer si le client a payé ; Julien, les cotes à prendre ;
   // Charlie, la production (l'imprimante de la bulle PRT, les demandes de PRT).
   // Le clic droit (un appui long au doigt) sur une bulle la cache sur ce site.
-  const LS_TODO = 'olda_todo', LS_TODO_POS = 'olda_todo_pos', LS_TODO_VUS = 'olda_todo_vus', LS_CACHES = 'olda_caches';
+  const LS_TODO = 'olda_todo', LS_TODO_POS = 'olda_todo_pos', LS_CACHES = 'olda_caches';
   const todo = $('#todo'), todoOrb = $('#todo-orb'), todoPanel = $('#todo-panel'), todoList = $('#todo-list'), todoTxt = $('#todo-txt');
-  const ORB_T = 56, BAT_ORIGINE = (() => { try { return new URL(BAT).origin; } catch (_) { return ''; } })();
-  const caches = Object.assign({ todo: false, chat: false, mis: false }, store.get(LS_CACHES) || {});
+  const ORB_T = 56;
+  const caches = Object.assign({ todo: false, chat: false }, store.get(LS_CACHES) || {});
   const todoPos = lirePos(LS_TODO_POS, { x: null, y: null, ouvert: false });
-  const todoVus = new Set(store.get(LS_TODO_VUS) || []);
-  let taches = [], notifsT = [], todoMinuterie = null, rayes = new Set();
-  // RAYÉE = PARTIE, CTRL Z LA RAMÈNE (22/11/2026) : une notification cochée s'en va après son trait.
-  // Ctrl Z (⌘ Z sur Mac) ou « Faire revenir » rallume les 5 dernières rayées, une à une ;
-  // rayer une revenue la renvoie. Les revenues et l'heure où on les a rayées restent sur l'appareil.
-  const LS_TODO_REV = 'olda_todo_revenues', RETOURS = 5, MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
-  let revenues = new Set(), rayeesA = {}, partantes = new Set();
-  function lireRev(){
-    const r = store.get(LS_TODO_REV), ok = r && r.qui === me()?.id;
-    revenues = new Set(ok && Array.isArray(r.ids) ? r.ids : []);
-    rayeesA = ok && r.a && typeof r.a === 'object' ? r.a : {};
-  }
-  const garderRev = () => store.set(LS_TODO_REV, { qui: me()?.id, ids: [...revenues], a: rayeesA });
-
+  let taches = [], todoMinuterie = null, rayes = new Set();
   // --- Place et taille, comme la bulle de discussion ---
   const tailleT = () => todoPos.ouvert ? { w: todoPanel.offsetWidth || 340, h: todoPanel.offsetHeight || 480 } : { w: ORB_T, h: ORB_T };
   function bornerT(){
@@ -1370,157 +1317,14 @@
   todo.addEventListener('transitionend', () => { todo.style.transition = ''; });
   // Celle qu'on touche ou qu'on ouvre passe devant l'autre.
   // Au-dessus de tout, comme la messagerie ; des deux, celle qu'on touche passe devant.
-  const devant = n => { for (const b of [todo, chat, mis]) b.style.zIndex = b === n ? 36 : 35; };
+  const devant = n => { for (const b of [todo, chat]) b.style.zIndex = b === n ? 36 : 35; };
   todo.addEventListener('pointerdown', () => devant(todo), true);
   chat.addEventListener('pointerdown', () => devant(chat), true);
   todoOrb.onclick = () => { if (!vientDeGlisserT && !appuiLongPris()) basculerT(true); };
   $('#todo-x').onclick = () => basculerT(false);
   todoPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculerT(false); todoOrb.focus(); } });
 
-  // --- UNE NOTIFICATION, UNE LIGNE (22/11/2026) : qui a fait quoi, pour quel client. ---
-  // Ni étiquette ni détails : la réponse (« Fait », « Oui, payé »…) reste en dessous.
-  // Un nom de client trop long tient en ses initiales : « Le temps des cerises » → « LTC ».
-  const PETITS = new Set(['de', 'des', 'du', 'd', 'la', 'le', 'les', 'l', 'et', 'à', 'a', 'au', 'aux', 'en', '&']);
-  function nomCourt(nom){
-    const n = String(nom).trim();
-    if (n.length <= 14) return n;
-    const mots = n.replace(/\([^)]*\)/g, ' ').split(/[\s'’-]+/).filter(m => /\p{L}|\d/u.test(m));
-    const gardes = mots.filter((m, i) => i === 0 || !PETITS.has(m.toLowerCase()));
-    const sigle = gardes.map(m => m.match(/[\p{L}\d]/u)[0]).join('').toUpperCase();
-    return sigle.length >= 2 ? sigle : n;
-  }
-  // LA RÉIMPRESSION D'UN LOGO (27/11/2026, Charlie : « quand Julien me relance un logo, les logos ne s'affichent pas ») :
-  // la bulle de la réimpression (bat-…-r1) et ce qu'elle demande, puis ses logos en vignettes (`logos` de la notification ;
-  // l'image vient de sa fiche PRT, BAT Studio en fait un PNG à Dropbox, même pour un PDF).
-  const estReimpression = n => n.type === 'prt-imprimer' && (/demande une réimpression/.test(n.texte || '') || /-r\d+$/.test(n.carte?.id || ''));
-  // CE QUE LE CLIENT DEMANDE (28/11/2026, Le Carpaccio : « on ne sait pas où voir ses modifications ») :
-  // le texte qu'il a écrit sur son lien, tel quel, sous la ligne — tant que ce n'est pas fait.
-  function demandeClient(n){
-    if (n.type !== 'bat-note' || n.lu || !String(n.texte || '').trim()) return null;
-    const d = el('span', 'todo-note todo-demande'); d.textContent = String(n.texte).trim();
-    return d;
-  }
-  // LA PRODUCTION EN ATTENTE (28/11/2026, Charlie : « ce que je coche part en production ») : la commande
-  // en lots — par taille du vêtement quand il a une référence (« NS300 · Noir · M »), par logo sinon et
-  // pour la boutique (BAT Studio les découpe). Un lot aujourd'hui, un autre demain ; chacun se relance à
-  // tout moment (« si j'ai un problème »). Pour Charlie seul.
-  // UN LOT LANCÉ QUITTE LA BULLE (01/12/2026, Charlie : « j'ai lancé les logos OLDA 220 mm : ils doivent être
-  // supprimés de la bulle et partir dans les DTF ») : seuls les lots pas encore partis restent cochables ; tout
-  // parti, la ligne s'en va (le planning les montre en Print DTF). Un PRT pas arrivé la ramène (« Renvoyer »).
-  const estProduction = n => n.type === 'prt-imprimer' && !!n.carte && Array.isArray(n.refs) && n.refs.length > 0;
-  const refsAttente = n => (n.refs || []).filter(r => !n.envois?.[r.ref]);
-  const toutParti = n => estProduction(n) && !n.rate && !refsAttente(n).length;
-  const cochesP = new Map();   // id de la notification → lots cochés (gardés d'une relève à l'autre)
-  const cochees = n => { if (!cochesP.has(n.id)) cochesP.set(n.id, new Set()); return cochesP.get(n.id); };
-  // → { detail, boutons } : les cases, puis « Envoyer en production (n) » (et « Tout cocher » au-delà de 3).
-  function production(n, apres){
-    const coche = cochees(n), cases = [];
-    const box = el('ul', 'todo-refs');
-    const b = el('button', 'todo-act oui'); b.type = 'button';
-    const tout = el('button', 'todo-act'); tout.type = 'button';
-    const lots = refsAttente(n);
-    for (const ref of [...coche]) if (!lots.some(r => r.ref === ref)) coche.delete(ref);   // parti entre-temps
-    const maj = () => {
-      const k = lots.filter(r => coche.has(r.ref)).length;
-      b.disabled = !k; b.textContent = b.title = k ? `Envoyer en production${lots.length > 1 ? ` (${k})` : ''}` : 'Coche ce qui part';
-      tout.textContent = tout.title = k === lots.length ? 'Tout décocher' : 'Tout cocher';
-      cases.forEach(([cb, ref]) => { cb.checked = coche.has(ref); });
-    };
-    for (const r of lots) {
-      const li = el('li'), lab = el('label', 'todo-ref'), cb = el('input');
-      cb.type = 'checkbox';
-      cb.onchange = () => { if (cb.checked) coche.add(r.ref); else coche.delete(r.ref); maj(); };
-      cases.push([cb, r.ref]);
-      const t = el('span', 'todo-ref-t'), nm = el('span', 'todo-ref-n'), e = el('span', 'todo-ref-e');
-      nm.textContent = r.ref;
-      e.textContent = [r.pieces ? `${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : '', 'À lancer'].filter(Boolean).join(' · ');
-      t.append(nm, e); lab.append(cb, t); li.append(lab); box.append(li);
-    }
-    tout.onclick = () => { const tous = lots.every(r => coche.has(r.ref)); lots.forEach(r => (tous ? coche.delete(r.ref) : coche.add(r.ref))); maj(); };
-    b.onclick = async () => {
-      const refs = lots.map(r => r.ref).filter(ref => coche.has(ref));
-      if (!refs.length) return;
-      b.disabled = true;
-      try { await envoyerPrtT(n, refs); coche.clear(); toast(`En production : ${refs.join(', ')}.`); apres?.(); }
-      catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); maj(); }
-    };
-    maj();
-    const boutons = !lots.length ? [] : lots.length > 3 ? [tout, b] : [b];
-    // Un PRT pas arrivé : « Renvoyer » refait le dernier envoi.
-    if (n.rate && n.dernier?.length) {
-      const r = el('button', 'todo-act go'); r.type = 'button'; r.textContent = r.title = 'Renvoyer';
-      r.onclick = async () => { r.disabled = true; try { await envoyerPrtT(n, n.dernier); toast('Renvoyé à la Planche : le PRT se recrée.'); apres?.(); } catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); r.disabled = false; } };
-      boutons.unshift(r);
-    }
-    return { detail: lots.length ? box : null, boutons };
-  }
-  function vignettesReimpression(n){
-    const box = el('div', 'todo-logos');
-    for (const l of n.logos) {
-      const f = el('figure', 'todo-logo'), v = el('span', 'todo-logo-v'), img = new Image();
-      img.alt = ''; img.decoding = 'async'; img.draggable = false;
-      img.src = `${BAT_API}/api/dropbox/prt?id=${encodeURIComponent(n.carte.id)}&nom=${encodeURIComponent(l.fichier)}&apercu=1`;
-      img.onerror = () => { v.textContent = (String(l.fichier).match(/\.(\w+)$/)?.[1] || 'logo').toUpperCase(); };
-      v.append(img);
-      const c = el('figcaption'); c.textContent = [l.nom || l.fichier, l.vue, `${l.largeur_mm} mm`, `× ${l.quantite}`].filter(Boolean).join(' · ');
-      f.title = c.textContent; f.append(v, c); box.append(f);
-    }
-    return box;
-  }
-  function ligneNotif(n, court = true){
-    const t = String(n.titre || ''), x = String(n.texte || '');
-    const raccourcir = v => (court ? nomCourt(v) : String(v).trim()).toLocaleUpperCase('fr');   // les clients, toujours en majuscules
-    const avant = t.replace(/^Rappel — /, '').split(' : ')[0];
-    const client = raccourcir(avant.split(' · ')[0].replace(/\s*\(Pro\)$/, '')) || 'un client';
-    // L'auteur : celui que la notification nomme, sinon celui que son ancien texte citait.
-    const nomme = profilDe(n.de)?.name
-      || (n.type === 'prt-imprimer' && x.match(/^Cotes prises par ([^:]+?) :/)?.[1]) || '';
-    switch (n.type) {
-      case 'bat-valide':
-        if (/ : payé, en PRT$/.test(t)) return `${nomme || 'Le bureau'} a validé le paiement de ${client}`;
-        if (/ : lancé en production, en PRT$/.test(t)) return `${nomme || 'Le bureau'} a lancé ${client} en production`;
-        return `${client} a validé son BAT`;
-      // Une commande mix (BAT Studio, « Commande mix client ») suit le circuit d'un BAT.
-      case 'mix-valide': return /crée le PRT/.test(t) ? `${client} a validé sa commande mix : crée le PRT` : `${client} : commande mix ${/feu vert/.test(t) ? 'lancée' : 'payée'}, à envoyer en production`;
-      case 'bat-paiement': case 'bat-production': return /Commande mix/.test(t) ? `${client} a validé sa commande mix` : `${client} a validé son BAT`;
-      // La demande du client (28/11/2026) : ses mots, en entier, dans le cadre dessous (demandeClient).
-      case 'bat-note': return `${client} demande une modification de son BAT`;
-      case 'bat-relance': return `${client} n’a pas répondu au BAT`;
-      // BAT laser (gabarits-laser, 25/11/2026) : le client valide sur /bat/<id>, ou dit ce qu'il faut changer.
-      case 'laser-valide': return `${client} a validé son BAT laser`;
-      case 'laser-note': { const d = x.length > 90 ? x.slice(0, 89) + '…' : x; return d ? `${client} demande une modif : « ${d} »` : `${client} demande une modif de son BAT laser`; }
-      // Le PRT n'est pas arrivé dans le planning 20 min après l'envoi (server/notifs.mjs verifierPrts).
-      // Une commande mix ou boutique envoyée en production (27/11/2026) : « à imprimer », comme les cotes prises.
-      // Une réimpression demandée depuis la Presse (planning, 27/11/2026) : avant, elle se lisait « Julien a validé les cotes ».
-      case 'prt-imprimer': return n.rate ? `PRT de ${client} pas arrivé : à renvoyer` : estProduction(n) ? (refsAttente(n).length ? `Production en attente : ${client}` : `${client} en production`) : estReimpression(n) ? `${nomme || 'L’atelier'} relance un logo de ${client} : à réimprimer` : /envoyées en production/.test(x) ? `${client} : PRT à imprimer` : nomme ? `${nomme} a validé les cotes de ${client}` : `Cotes prises pour ${client}`;
-      case 'presse-fini': return `La commande ${client} est terminée`;
-      default: return t;
-    }
-  }
-
-  // LE PROJET DE LA NOTIFICATION (24/11/2026, Charlie : un client a souvent plusieurs projets en cours).
-  // BAT Studio et le planning l'envoient (`projet`) ; une notification d'avant le dit dans son titre
-  // (« CLIENT · Projet : … »). Rien quand la ligne le dit déjà (« … a validé sa commande mix »).
-  function projetNotif(n){
-    const t = String(n.titre || ''), x = String(n.texte || '');
-    let p = String(n.projet || '').trim();
-    if (!p) {
-      const avant = t.replace(/^Rappel — /, '').split(' : ')[0], i = avant.indexOf(' · ');
-      if (i > 0) p = avant.slice(i + 3);
-    }
-    p = p.replace(/\s*\(Pro\)$/, '').replace(/^Réassort boutique\s*·\s*/i, '').trim();
-    return p && !ligneNotif(n, false).toLocaleLowerCase('fr').includes(p.toLocaleLowerCase('fr')) ? p : '';
-  }
-  // La ligne et son projet, d'un trait (l'info au survol de la bulle, la case à cocher lue à voix haute).
-  const ligneEtProjet = n => { const p = projetNotif(n); return p ? `${ligneNotif(n)} · ${p}` : ligneNotif(n); };
-
-  // --- Afficher (les notifications, dans la bulle Tâches ; la To Do List, ici) ---
-  const notifsVisibles = () => notifsT.filter(n => (!n.lu && !toutParti(n)) || revenues.has(n.id) || partantes.has(n.id));
-  // Les 5 dernières rayées (ici ou ailleurs), la plus récente d'abord ; celles déjà revenues comptent.
-  const rayeeLe = n => Date.parse(rayeesA[n.id] || n.lu) || 0;
-  const aFaireRevenir = () => notifsT.filter(n => n.lu).sort((a, b) => rayeeLe(b) - rayeeLe(a)).slice(0, RETOURS)
-    .filter(n => !revenues.has(n.id) && !partantes.has(n.id));
-  const notifsAFaire = () => notifsT.filter(n => !n.lu && !toutParti(n));
+  // --- Afficher la To Do List ---
   function majCompteT(){
     const n = taches.filter(t => !t.fait).length, c = $('#todo-n');
     c.hidden = !n || todoPos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
@@ -1544,23 +1348,6 @@
     if (ouvrir) { const o = el('button', 'todo-ic'); o.type = 'button'; o.title = 'Ouvrir'; o.setAttribute('aria-label', 'Ouvrir : ' + texte); o.innerHTML = SVG('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'); o.onclick = ouvrir; li.append(o); }
     if (suppr) { const d = el('button', 'todo-ic'); d.type = 'button'; d.title = 'Supprimer'; d.setAttribute('aria-label', 'Supprimer : ' + texte); d.innerHTML = SVG('<path d="M6 6l12 12M18 6L6 18"/>'); d.onclick = suppr; li.append(d); }
     return li;
-  }
-  // Les lignes des notifications (bulle Tâches) ; le trait de celles qu'on vient de cocher ne se joue qu'une fois.
-  let rayesN = new Set();
-  function lignesNotifs(){
-    const out = notifsVisibles().map(n => {
-      const cocher = !n.lu ? () => cocherNotif(n) : revenues.has(n.id) ? () => rayerNotif(n) : null;
-      const prod = !n.lu && estProduction(n) ? production(n, renderMis) : null;
-      const li = ligneT({ texte: ligneNotif(n), projet: projetNotif(n), detail: prod ? prod.detail : !n.lu && estReimpression(n) && n.carte && n.logos?.length ? vignettesReimpression(n) : demandeClient(n), quand: n.at, fait: !!n.lu, cocher, actions: prod ? prod.boutons : boutonsNotif(n), note: !n.lu && n.note?.texte });
-      li.dataset.id = n.id;
-      if (partantes.has(n.id)) li.classList.add('part');
-      const entier = ligneNotif(n, false);
-      if (entier !== ligneNotif(n)) li.querySelector('.todo-tx').title = entier;   // le nom complet, au survol
-      if (rayesN.has(n.id)) li.classList.add('raye');
-      return li;
-    });
-    rayesN = new Set();
-    return out;
   }
   function renderTodo(){
     const p = me(); if (!p) return;
@@ -1607,183 +1394,6 @@
   function supprimerTache(t){ taches = taches.filter(x => x !== t); sauverT(); }
   $('#todo-vider').onclick = () => { taches = taches.filter(t => !t.fait); sauverT(); };
 
-  // --- Les notifications pour moi : cocher = lu ---
-  function cocherNotif(n){
-    if (n.lu) return;
-    n.lu = new Date().toISOString();
-    fetch(`${BAT_API}/api/notifs/${encodeURIComponent(n.id)}/lu`, { method: 'POST' }).catch(() => {});
-    rayerNotif(n);
-  }
-  // Le trait, puis la ligne part (elle reste lue chez BAT Studio).
-  function rayerNotif(n){
-    // Le focus vient dans la liste (Safari ne le donne pas au clic) : Ctrl Z marche aussitôt.
-    const garderFocus = !saisie(root.activeElement || document.activeElement);
-    rayeesA[n.id] = new Date().toISOString(); revenues.delete(n.id); garderRev();
-    partantes.add(n.id); rayesN.add(n.id); renderMis();
-    if (garderFocus) $('#mis-panel').focus({ preventScroll: true });
-    setTimeout(() => { if (partantes.delete(n.id)) renderMis(); }, reduced.matches ? 300 : 900);
-  }
-  function faireRevenir(){
-    const n = aFaireRevenir()[0];
-    if (!n) return toast(`Plus rien à faire revenir : seules les ${RETOURS} dernières rayées reviennent.`);
-    revenues.add(n.id); garderRev();
-    if (!misF.pos.ouvert) misF.basculer(true);
-    renderMis();
-    const li = [...misList.children].find(x => x.dataset.id === n.id);
-    if (li) { li.classList.add('revient'); li.scrollIntoView({ block: 'nearest' }); }
-  }
-  $('#mis-revenir').onclick = faireRevenir;
-  const estAnnuler = e => (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z');
-  const saisie = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-  // Dans la bulle Tâches : partout (elle n'a plus de champ).
-  $('#mis-panel').addEventListener('keydown', e => {
-    if (!estAnnuler(e) || saisie(e.target)) return;
-    e.preventDefault(); faireRevenir();
-  });
-  // Sur le Dashboard, n'importe où (les applis gardent leur propre Ctrl Z).
-  if (DASHBOARD) document.addEventListener('keydown', e => {
-    if (!estAnnuler(e) || e.defaultPrevented || mis.hidden || !me() || saisie(e.composedPath()[0])) return;
-    e.preventDefault(); faireRevenir();
-  });
-  // LA RÉPONSE EN UN CLIC (21/11/2026) : « tout le travail doit être déjà mâché, on n'a plus qu'à
-  // cliquer ». Chaque notification arrive avec sa question et ses réponses ; répondre la coche.
-  const PLANCHE = 'http://127.0.0.1:47831/bat';   // la Planche DTF de Fast White, sur le poste
-  // Un seul onglet par appli (25/11/2026) : sur le Dashboard, dans son onglet à lui ; ailleurs, l'onglet
-  // du navigateur nommé d'après le site — re-cliquer y ramène au lieu d'ouvrir une fenêtre de plus.
-  const ouvrirLien = url => {
-    if (window.oldaOuvrir) return window.oldaOuvrir(url);
-    try { window.open(url, 'olda-' + new URL(url).host.replace(/[^\w-]/g, '-')); } catch (_) {}
-  };
-  function ouvrirBatT(lien){
-    let u; try { u = new URL(lien || '/', BAT + '/'); } catch (_) { return; }
-    if (u.origin !== BAT_ORIGINE) return;   // le lien ne mène que chez BAT Studio
-    u.searchParams.set('poste', me()?.id || '');
-    ouvrirLien(u.toString());
-  }
-  // « PRENDRE LES COTES » (30/11/2026, Charlie : « tout doit se passer depuis les bulles, je ne veux pas qu'il aille
-  // dans BAT Studio ») : la bulle des cotes du planning — dans le planning ouvert ici, sinon le planning ?cotes=.
-  const PLANNING = myolda ? 'https://planning.myolda.com/' : 'https://planning-olda.dockbear.workers.dev/';
-  function ouvrirCotesT(n){
-    let projet = n.projetId || '';
-    if (!projet) try { projet = new URL(n.lien || '/', BAT + '/').searchParams.get('atelier') || ''; } catch (_) {}
-    if (!/^[\w-]{1,60}$/.test(projet)) return ouvrirBatT(n.lien);
-    if (typeof window.oldaCotes === 'function') return window.oldaCotes(projet);
-    ouvrirLien(`${PLANNING}?cotes=${encodeURIComponent(projet)}`);
-  }
-  const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
-  const ouvrirGabaritsT = () => ouvrirLien(GABARITS);
-  // direct : « Envoyer en production » — la Planche crée le PRT d'elle-même (rien d'autre sur la planche).
-  // `refs` : les lots cochés — la Planche ne pose que leurs logos (Fast White, 28/11/2026).
-  const ouvrirPlancheT = (c, direct, refs = []) => ouvrirLien(`${PLANCHE}?id=${encodeURIComponent(c.id)}&zone=${encodeURIComponent(c.zone)}${direct ? '&auto=1' : ''}${refs.map(r => '&ref=' + encodeURIComponent(r)).join('')}`);
-  // ENVOYER UN PRT (22/11/2026) : la Planche s'ouvre, BAT Studio note l'heure. Si 20 min plus tard
-  // aucun PRT n'est arrivé sur la bulle du planning (Planche fermée, connexion impossible, RIP raté),
-  // la notification revient : aucun PRT oublié. Pas noté (réseau) : la ligne reste à faire chez BAT Studio.
-  async function envoyerPrtT(n, refs){
-    ouvrirPlancheT(n.carte, true, refs || []);   // tout de suite, dans le clic : sinon le navigateur bloque la fenêtre
-    const r = await fetch(`${BAT_API}/api/notifs/${encodeURIComponent(n.id)}/envoi`, refs
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refs }) } : { method: 'POST' }).catch(() => null);
-    if (!r?.ok) { if (refs) throw new Error('La Planche est ouverte, mais BAT Studio n’a pas noté l’envoi : réessaie.'); return; }
-    const j = await r.json().catch(() => ({}));
-    if (j.notif) { for (const k of Object.keys(n)) if (!(k in j.notif)) delete n[k]; Object.assign(n, j.notif); }
-    else { n.envoi = new Date().toISOString(); delete n.rate; }
-  }
-  // « Le client a-t-il payé ? » (Mélina / Loïc, un BAT de Charlie) ou « part en production ? » (celui qui a
-  // fait le BAT, 26/11/2026) — Oui : la bulle part dans PRT avec la règle, Julien est prévenu ; Non : la question
-  // revient le lendemain matin. Le serveur coche aussi la question de l'autre.
-  async function payerT(n, paye){
-    const r = await fetch(`${BAT_API}/api/suivi/${encodeURIComponent(n.projetId)}/paiement`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paye, qui: me()?.id || '' }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok && r.status !== 404) throw new Error(j.error || 'Erreur ' + r.status);   // 404 : déjà réglé
-    toast(n.type === 'bat-production'
-      ? (paye ? (/Commande mix/.test(n.titre || '') ? 'En production : la commande mix est débloquée dans PRT.' : 'En production : Julien est prévenu, cotes à prendre.') : 'Noté : la question reviendra demain matin.')
-      : (paye ? (/Commande mix/.test(n.titre || '') ? 'Payé : la commande mix est débloquée dans PRT.' : 'Payé : Julien est prévenu, cotes à prendre.') : 'Noté : non payé, la question reviendra demain matin.'));
-  }
-  async function prevenuT(n){
-    if (!n.carte?.id) return;   // une notification d'avant : rien à ranger
-    const r = await fetch(`${BAT_API}/api/suivi/${encodeURIComponent(n.carte.id)}/prevenu`, { method: 'POST' });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
-    toast('Client prévenu : la commande est aux Archives.');
-  }
-  // Le texte prêt à coller (le lien du client, le message « commande prête »).
-  async function copierT(n){
-    try { await navigator.clipboard.writeText(n.copie); }
-    catch (_) { const t = document.createElement('textarea'); t.value = n.copie; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw new Error('Copie refusée par le navigateur.'); }
-    toast('Copié : colle-le dans WhatsApp.');
-  }
-  // Ce que demande la notification : [{ label, cls, fn }] ; une réponse coche la ligne.
-  // ON RÉPOND, ON N'OUVRE PAS (25/11/2026, Charlie : « tout doit se gérer depuis le centre, ils n'ont plus qu'à
-  // valider ou non ») : plus de « Ouvrir le planning / la presse / Ouvrir » ; les bulles du planning ouvrent
-  // déjà les cartes. Restent seulement les boutons vers ce qui ne se fait qu'ailleurs : Créer le PRT, Refaire
-  // le BAT, Prendre les cotes, Trotec Maker.
-  function reponsesNotif(n){
-    const vu = { label: 'Vu', cls: 'oui', fn: () => {} };
-    switch (n.type) {
-      case 'bat-paiement': return n.projetId
-        ? [{ label: 'Oui, payé', cls: 'oui', fn: () => payerT(n, true) }, { label: 'Non', cls: 'non', fn: () => payerT(n, false) }]
-        : [];
-      case 'bat-production': return n.projetId
-        ? [{ label: 'Oui, en production', cls: 'oui', fn: () => payerT(n, true) }, { label: 'Pas encore', cls: 'non', fn: () => payerT(n, false) }]
-        : [];
-      case 'bat-relance': return n.copie ? [{ label: 'Copier le lien', cls: 'go', fn: () => copierT(n) }] : [];
-      case 'laser-valide': return [{ label: 'Ouvrir Trotec Maker', cls: 'go', fn: ouvrirGabaritsT }, { label: 'Vu', cls: 'oui', fn: () => {} }];
-      case 'laser-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: ouvrirGabaritsT }];
-      case 'bat-valide': return [{ label: 'Prendre les cotes', cls: 'go', fn: () => ouvrirCotesT(n) }];
-      case 'bat-note': return [{ label: 'Refaire le BAT', cls: 'go', fn: () => ouvrirBatT(n.projetId ? `/?projet=${encodeURIComponent(n.projetId)}` : n.lien) }];
-      case 'prt-imprimer': return n.carte
-        ? [{ label: n.rate ? 'Renvoyer' : 'En production', cls: 'oui', fn: () => envoyerPrtT(n) }]
-        : [vu];
-      // Une commande mix validée par le client (25/11/2026) : la suite, c'est le PRT, dans BAT Studio.
-      case 'mix-valide': return [{ label: 'Créer le PRT', cls: 'go', fn: () => ouvrirBatT(n.lien) }];
-      // « Client prévenu » range la bulle du planning : de Terminé aux Archives.
-      // Mélina et Loïc n'ont que ce bouton à toucher (22/11/2026) ; l'un répond, c'est coché chez l'autre.
-      case 'presse-fini': return [{ label: 'Client prévenu', cls: 'oui', fn: () => prevenuT(n) }];
-      // La note d'un client sur sa commande mix, le BAT atelier : le travail se fait dans BAT Studio.
-      case 'mix-note': return [{ label: 'Refaire la commande', cls: 'go', fn: () => ouvrirBatT(n.lien) }];
-      default: return [vu];
-    }
-  }
-  const FAIT = { 'laser-valide': 'Vu', 'laser-note': 'Refait', 'prt-imprimer': 'Envoyé', 'bat-paiement': 'Répondu', 'bat-production': 'Répondu', 'bat-relance': 'Lien copié', 'presse-fini': 'Client prévenu' };
-  function boutonsNotif(n){
-    const liste = reponsesNotif(n);
-    if (!liste.length) return [];
-    if (n.lu) {
-      const f = el('span', 'todo-act ok'); f.innerHTML = SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
-      f.append(FAIT[n.type] || 'Fait');
-      // RENVOYER (22/11/2026) : un PRT mal parti (Planche fermée, envoi raté) se renvoie d'ici.
-      // La Planche remplace le PRT de ce BAT, jamais de doublon.
-      if (n.type === 'prt-imprimer' && n.carte) {
-        const r = el('button', 'todo-act go'); r.type = 'button'; r.textContent = r.title = 'Renvoyer';
-        r.onclick = () => { envoyerPrtT(n); toast('Renvoyé à la Planche : le PRT se recrée.'); };
-        return [f, r];
-      }
-      return [f];
-    }
-    return liste.map(a => {
-      const b = el('button', 'todo-act ' + (a.cls || '')); b.type = 'button'; b.textContent = a.label; b.title = a.label;
-      b.onclick = async () => {
-        b.disabled = true;
-        try { await a.fn(); cocherNotif(n); }
-        catch (e) { toast(e.message || 'Réseau indisponible, réessaie.'); b.disabled = false; }
-      };
-      return b;
-    });
-  }
-  function nouvellesNotifs(){
-    // Un PRT revenu (pas arrivé) sonne de nouveau : sa clé change.
-    const cle = n => n.rate ? `${n.id}/${n.rate}` : n.id;
-    const neuves = notifsT.filter(n => !n.lu && !todoVus.has(cle(n)));
-    if (!neuves.length) return;
-    neuves.forEach(n => todoVus.add(cle(n))); store.set(LS_TODO_VUS, [...todoVus].slice(-300));
-    if (!misF.pos.ouvert) misOrb.classList.add('has-new');
-    $('#rappel').classList.add('neuf');
-    // Les notifications n'arrivent qu'ici, dans « Tâches » : la bulle sonne, rien d'autre ne s'affiche.
-    // SON PROPRE GESTE NE SONNE PAS (27/11/2026) : la commande mix que Charlie envoie lui-même arrive
-    // dans « À imprimer » (le filet des 20 min), sans sonner.
-    const p = me();
-    if (p && !enPause(p.id) && neuves.some(n => n.de !== p.id)) sonner();
-  }
-
   // --- Relever : à l'ouverture, au retour sur l'onglet, et chaque demi-minute ---
   let releveT = false;
   async function relireT(){
@@ -1792,299 +1402,50 @@
     try {
       const c = store.get(LS_TODO);
       if (c?.aEnvoyer && c.qui === p.id) await envoyerT();
-      const [rt, rn] = await Promise.all([
-        fetch(`${BAT_API}/api/todo?qui=${encodeURIComponent(p.id)}`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${BAT_API}/api/notifs?pour=${encodeURIComponent(p.id)}`, { cache: 'no-store' }).catch(() => null),
-      ]);
+      // Les notifications ne vivent plus ici (06/12/2026) : la page Suivi et consignes.js les portent.
+      const rt = await fetch(`${BAT_API}/api/todo?qui=${encodeURIComponent(p.id)}`, { cache: 'no-store' }).catch(() => null);
       if (me() !== p) return;
       const d = store.get(LS_TODO);
       if (rt?.ok && !(d?.aEnvoyer && d.qui === p.id)) {
         const { items } = await rt.json().catch(() => ({}));
         if (Array.isArray(items)) { taches = items; store.set(LS_TODO, { qui: p.id, items, aEnvoyer: false, v: 0 }); }
       }
-      if (rn?.ok) {
-        const { notifs } = await rn.json().catch(() => ({}));
-        if (Array.isArray(notifs)) {
-          notifsT = notifs; nouvellesNotifs();
-          // Revenue mais remise « à faire » ou oubliée chez BAT Studio : on n'en garde plus trace.
-          const lues = new Set(notifs.filter(n => n.lu).map(n => n.id));
-          revenues = new Set([...revenues].filter(id => lues.has(id)));
-          rayeesA = Object.fromEntries(Object.entries(rayeesA).filter(([id]) => lues.has(id)));
-          garderRev();
-        }
-      }
-      renderTodo(); renderMis();
+      renderTodo();
     } finally { releveT = false; }
   }
-  setInterval(() => { if (!document.hidden) { relireT(); relireM(); } }, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { relireT(); relireM(); } });
-  addEventListener('online', () => { relireT(); relireM(); });
+  setInterval(() => { if (!document.hidden) relireT(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relireT(); });
+  addEventListener('online', () => relireT());
 
   function todoRelancer(){
     const p = me(), c = store.get(LS_TODO);
     taches = c && c.qui === p?.id && Array.isArray(c.items) ? c.items : [];
-    notifsT = []; partantes = new Set(); lireRev(); diffuserPastilles();
     todo.classList.toggle('is-min', !todoPos.ouvert);
     appliquerCaches();
     if (p) { renderTodo(); relireT(); }
-    misRelancer();
-  }
-
-  // ---------- Une bulle flottante : pastille ⇄ panneau, déplacée au doigt, aimantée aux bords, place gardée ----------
-  // Le même geste que la discussion et la to do list. defaut({ w, h }) dit où la poser la première fois.
-  function flottante({ boite, orb, panel, tete, cle, ouvert, defaut, auOuvrir, auBasculer }){
-    const pos = lirePos(cle, { x: null, y: null, ouvert });
-    const taille = () => pos.ouvert ? { w: panel.offsetWidth || 340, h: panel.offsetHeight || 480 } : { w: ORB, h: ORB };
-    const f = { pos, vientDeGlisser: false, glisse: null };
-    function borner(){
-      const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
-      if (pos.x == null) { if (boite.hidden || vw < 200 || vh < 200) return; Object.assign(pos, defaut({ w, h })); store.set(cle, pos); }
-      pos.x = Math.min(Math.max(MARGE, pos.x), Math.max(MARGE, bordDroit() - w - MARGE));
-      pos.y = Math.min(Math.max(MARGE, pos.y), Math.max(MARGE, vh - h - MARGE));
-    }
-    f.placer = () => { borner(); boite.style.transform = `translate3d(${Math.round(pos.x)}px,${Math.round(horsClavier(boite, panel, pos.y))}px,0)`; };
-    const garder = () => store.set(cle, pos);
-    f.basculer = ouvrir => {
-      if (ouvrir === pos.ouvert) return;
-      const vw = innerWidth, vh = innerHeight;
-      if (ouvrir) {
-        const droite = pos.x + ORB / 2 > vw / 2, bas = pos.y + ORB / 2 > vh / 2;
-        pos.ouvert = true; boite.classList.remove('is-min');
-        const { w, h } = taille();
-        panel.style.setProperty('--ox', droite ? '100%' : '0'); panel.style.setProperty('--oy', bas ? '100%' : '0');
-        pos.x = droite ? pos.x + ORB - w : pos.x; pos.y = bas ? pos.y + ORB - h : pos.y;
-        f.placer(); auOuvrir();
-      } else {
-        const { w, h } = taille();
-        const droite = pos.x + w / 2 > vw / 2, bas = pos.y + h / 2 > vh / 2;
-        pos.ouvert = false; boite.classList.add('is-min');
-        pos.x = droite ? pos.x + w - ORB : pos.x; pos.y = bas ? pos.y + h - ORB : pos.y;
-        f.placer();
-      }
-      garder(); auBasculer();
-    };
-    f.lacher = () => { f.glisse = null; boite.classList.remove('drag'); };
-    for (const poignee of [orb, tete]) {
-      poignee.addEventListener('pointerdown', e => {
-        const bt = e.target.closest('button');
-        if (e.button > 0 || (bt && bt !== e.currentTarget)) return;
-        f.glisse = { id: e.pointerId, x0: e.clientX, y0: e.clientY, px: pos.x, py: pos.y, bouge: false };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      });
-      poignee.addEventListener('pointermove', e => {
-        const g = f.glisse; if (!g || e.pointerId !== g.id) return;
-        const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-        if (!g.bouge && Math.hypot(dx, dy) < 3) return;
-        if (!g.bouge) { g.bouge = true; boite.classList.add('drag'); boite.style.transition = 'none'; }
-        pos.x = g.px + dx; pos.y = g.py + dy; f.placer();
-      });
-      const lacher = e => {
-        const g = f.glisse; if (!g || e.pointerId !== g.id) return;
-        f.lacher(); if (!g.bouge) return;
-        f.vientDeGlisser = true; setTimeout(() => { f.vientDeGlisser = false; }, 0);
-        borner();
-        const { w, h } = taille(), dX = bordDroit() - w - MARGE, dY = innerHeight - h - MARGE;
-        const colle = v => v - MARGE < AIMANT ? MARGE : null;
-        const x = colle(pos.x) ?? (dX - pos.x < AIMANT ? dX : pos.x), y = colle(pos.y) ?? (dY - pos.y < AIMANT ? dY : pos.y);
-        boite.style.transition = (x !== pos.x || y !== pos.y) && !reduced.matches ? 'transform .45s cubic-bezier(.34,1.4,.64,1)' : '';
-        pos.x = x; pos.y = y; f.placer(); garder();
-      };
-      poignee.addEventListener('pointerup', lacher);
-      poignee.addEventListener('pointercancel', lacher);
-    }
-    boite.addEventListener('transitionend', () => { boite.style.transition = ''; });
-    boite.addEventListener('pointerdown', () => devant(boite), true);
-    orb.onclick = () => { if (!f.vientDeGlisser && !appuiLongPris()) f.basculer(true); };
-    panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); f.basculer(false); orb.focus(); } });
-    return f;
   }
 
   // ---------- Les tâches que Loïc donne (24/11/2026) : BAT Studio, /api/taches (server/taches.mjs) ----------
-  // « Une bulle où l'on reçoit uniquement ce qu'on doit faire. Depuis Tâches, Loïc doit pouvoir nous envoyer
-  // des tâches, comme vider les poubelles ; une fois terminé on valide la tâche et Loïc est informé. »
-  // Chacun : ses tâches reçues, cochées ici (celles faites restent rayées jusqu'au soir : un doigt qui glisse
-  // se rattrape). Loïc : écrire, toucher les prénoms, envoyer ; il voit qui a fini (son, pastille, message).
-  // Depuis le 25/11/2026, les notifications pour moi (BAT, paiements, PRT…) arrivent ici aussi, pour chacun,
-  // Loïc compris : tout ce qu'on doit faire est dans Tâches. La To Do List (au-dessus) reste à soi seul.
-  // LE CENTRE (25/11/2026, Charlie : « tout doit se gérer depuis le centre, ils n'ont plus qu'à valider ou non ») :
-  // Tâches est la bulle blanche. Loïc envoie ses tâches depuis la discussion (bouton Tâche) et les suit
-  // ici, sous les siennes : qui a fini, en cours, effacer les terminées. La bulle « Pour l'équipe » est retirée.
+  // Loïc les envoie depuis la discussion (bouton Tâche). Depuis le 06/12/2026, la bulle Tâches est partie :
+  // chacun les reçoit dans sa page Suivi (consignes.js), avec les autres consignes de la journée, et Loïc y
+  // voit qui a fini.
   const CHEFS = ['loic'];
-  const LS_MIS = 'olda_taches', LS_MIS_POS = 'olda_taches_pos', LS_MIS_VUS = 'olda_taches_vus';
-  const mis = $('#mis'), misOrb = $('#mis-orb'), misList = $('#mis-list');
-  let missions = [], misRayes = new Set(), misEclat = new Set(), releveM = false;
-  const misVus = new Set(store.get(LS_MIS_VUS) || []);
-  const misAttente = new Map();   // id → fait, le temps que BAT Studio confirme (une relève ne la décoche pas entre-temps)
   const chef = () => CHEFS.includes(me()?.id);
-  const aujourdhui = iso => !!iso && new Date(iso).toDateString() === new Date().toDateString();
-  const recues = () => { const p = me(); return missions.filter(t => t.pour === p?.id && (!t.fait || aujourdhui(t.fait))); };
-  const donnees = () => { const p = me(); return missions.filter(t => t.de === p?.id); };
   const misNom = id => profilDe(id)?.name || '?';
-  const misF = flottante({
-    // Ouverte d'office sur le Dashboard quand elle tient à côté de la discussion ouverte.
-    boite: mis, orb: misOrb, panel: $('#mis-panel'), tete: $('#mis-head'), cle: LS_MIS_POS, ouvert: OUVRIR_SEUL && innerWidth >= 960,
-    // La première fois : à gauche de la To Do List (ou de la discussion si elle est cachée).
-    defaut: ({ w, h }) => enBasADroite(rectTodo() || rectChat(), w, h),
-    auOuvrir: () => { devant(mis); misOrb.classList.remove('has-new'); voirMis(); relireM(); relireT(); },
-    auBasculer: () => majCompteM(),
-  });
-  $('#mis-x').onclick = () => misF.basculer(false);
-  const garderMis = () => store.set(LS_MIS, { qui: me()?.id, taches: missions.filter(t => !t.wait) });
-  const posterM = async (chemin, corps) => {
-    const r = await fetch(`${BAT_API}/api/taches${chemin}?qui=${encodeURIComponent(me()?.id || '')}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps || {}) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || 'Réseau indisponible, réessaie.'), { statut: r.status });
-    return j;
-  };
-
-  // --- Afficher ---
-  function majCompteM(){
-    const a = recues().filter(t => !t.fait).length + notifsAFaire().length, fin = donnees().filter(t => t.fait && !t.vu).length, enCours = donnees().filter(t => !t.fait).length;
-    const n = a + fin, c = $('#mis-n'), finT = fin && `${fin} terminée${fin > 1 ? 's' : ''}`;
-    c.hidden = !n || misF.pos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
-    $('#mis-c').textContent = [a && `${a} à faire`, finT, enCours && `${enCours} en cours`].filter(Boolean).join(' · ');
-    misOrb.setAttribute('aria-label', n ? `Tâches : ${[a && `${a} à faire`, finT].filter(Boolean).join(', ')}` : 'Ouvrir mes tâches');
-    diffuserPastilles();
-  }
-  // LES PASTILLES DE LA BARRE (05/12/2026, Charlie : « voir qui a besoin de moi sans ouvrir la bulle ») : chaque
-  // notification à faire se compte sur l'appli où l'on y répond ; le Dashboard dessine le chiffre sur son icône
-  // (événement « olda:pastilles », ou window.oldaPastilles à la première peinture). Même compte que la bulle Tâches.
-  const APP_DE = {
-    'bat-paiement': 'bat', 'bat-production': 'bat', 'bat-note': 'bat', 'bat-relance': 'bat', 'mix-valide': 'bat', 'mix-note': 'bat',
-    'bat-valide': 'planning', 'presse-fini': 'planning',   // les cotes à prendre, « Client prévenu » : ça se fait dans le planning
-    'laser-valide': 'laser', 'laser-note': 'laser',
-    'prt-imprimer': 'prt',                                  // la production en attente : Fast White
-  };
-  function diffuserPastilles(){
-    const c = {};
-    for (const n of notifsAFaire()) { const a = APP_DE[n.type]; if (a) c[a] = (c[a] || 0) + 1; }
-    window.oldaPastilles = c;
-    window.dispatchEvent(new CustomEvent('olda:pastilles', { detail: c }));
-  }
-  function renderMis(){
-    const p = me(); if (!p) return;
-    const recent = t => Date.parse(t.fait || t.at) || 0, out = [];
-    // Les miennes : celles que Loïc m'a données (la plus récente en haut), les notifications,
-    // puis les tâches faites aujourd'hui.
-    const recue = t => {
-      const li = ligneT({ texte: t.texte, quand: t.fait || t.at, qui: t.fait ? 'Fait' : `De ${misNom(t.de)}`, fait: !!t.fait, cocher: () => cocherMis(t) });
-      if (misRayes.has(t.id)) li.classList.add('raye');
-      return li;
-    };
-    const miennes = recues().sort((a, b) => recent(b) - recent(a));
-    out.push(...miennes.filter(t => !t.fait).map(recue), ...lignesNotifs(), ...miennes.filter(t => t.fait).map(recue));
-    // Celles que j'ai données (Loïc) : les juste finies, puis en cours, puis les finies déjà vues.
-    const rang = t => t.fait ? (t.vu && !misEclat.has(t.id) ? 2 : 0) : 1;
-    for (const t of donnees().sort((a, b) => rang(a) - rang(b) || recent(b) - recent(a))) {
-      const li = ligneT({ texte: t.texte, quand: t.fait || t.at, qui: t.fait ? `✓ Fait par ${misNom(t.pour)}` : `Pour ${misNom(t.pour)}`, fait: !!t.fait, suppr: t.wait ? null : () => retirerMis(t) });
-      if (t.wait) li.classList.add('wait');
-      if (misEclat.has(t.id)) li.classList.add('revient');
-      out.push(li);
-    }
-    if (!out.length) { const v = el('li', 'todo-vide'); v.textContent = 'Aucune tâche pour l’instant ✌️'; out.push(v); }
-    misList.replaceChildren(...out);
-    misRayes = new Set(); misEclat = new Set();
-    const finies = donnees().filter(t => t.fait).length, vider = $('#mis-vider');
-    vider.hidden = !finies; vider.textContent = `Effacer les terminées (${finies})`;
-    const retours = aFaireRevenir().length, revenir = $('#mis-revenir');
-    revenir.hidden = !retours; revenir.textContent = `↶ Faire revenir (${retours})`;
-    revenir.title = `Faire revenir la dernière notification rayée (${MAC ? '⌘' : 'Ctrl'} Z)`;
-    $('#mis-pied').hidden = vider.hidden && revenir.hidden;
-    majCompteM();
-  }
-  // --- Cocher : aussitôt chez moi, Loïc l'apprend à sa prochaine relève ---
-  async function cocherMis(t){
-    const avant = t.fait, fait = !t.fait;
-    t.fait = fait ? new Date().toISOString() : null; t.vu = null;
-    misAttente.set(t.id, t.fait);
-    if (fait) misRayes.add(t.id);
-    garderMis(); renderMis();
-    try {
-      const { tache } = await posterM(`/${encodeURIComponent(t.id)}/fait`, { fait });
-      if (tache) Object.assign(t, tache);
-      if (fait) toast(`Bravo ! ${misNom(t.de)} est prévenu.`);
-    } catch (e) {
-      if (e.statut === 404) missions = missions.filter(x => x !== t);   // retirée par Loïc entre-temps
-      else t.fait = avant;
-      toast(e.message);
-    } finally { misAttente.delete(t.id); garderMis(); renderMis(); }
-  }
-
-  // --- Donner (Loïc, depuis la discussion) : la ligne paraît tout de suite, en attente, puis BAT Studio la confirme ---
   async function donnerTache(brut, pour){
     const p = me(), texte = String(brut || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!p || !texte || !pour.length) return true;
-    const at = new Date().toISOString();
-    const temp = pour.map(x => ({ id: 'w' + nouvelId(), de: p.id, pour: x, texte, at, fait: null, vu: null, wait: true }));
-    missions = [...temp, ...missions]; renderMis();
-    let ok = true;
     try {
-      const { taches = [] } = await posterM('', { texte, pour });
-      missions = [...taches, ...missions.filter(t => !temp.includes(t))];
+      const r = await fetch(`${BAT_API}/api/taches?qui=${encodeURIComponent(p.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte, pour }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Réseau indisponible, réessaie.'), { statut: r.status });
       toast(`Tâche envoyée à ${pour.map(misNom).join(', ').replace(/, ([^,]*)$/, ' et $1')}.`);
+      window.oldaConsignes?.relever();
+      return true;
     } catch (err) {
-      missions = missions.filter(t => !temp.includes(t)); ok = false;
       toast(err.statut ? err.message : 'Réseau indisponible : la tâche n’est pas partie.');
+      return false;
     }
-    garderMis(); renderMis();
-    return ok;
-  }
-  async function retirerMis(t){
-    const avant = missions;
-    missions = missions.filter(x => x !== t); garderMis(); renderMis();
-    try { await posterM(`/${encodeURIComponent(t.id)}/retirer`); }
-    catch (e) { missions = avant; garderMis(); renderMis(); toast(e.message); }
-  }
-  $('#mis-vider').onclick = async () => {
-    const avant = missions, p = me();
-    missions = missions.filter(t => !(t.de === p?.id && t.fait)); garderMis(); renderMis();
-    try { await posterM('/effacer'); }
-    catch (e) { missions = avant; garderMis(); renderMis(); toast(e.message); }
-  };
-  // Loïc a la bulle ouverte sous les yeux : les tâches finies sont vues (elles s'éclairent une fois).
-  function voirMis(){
-    const l = donnees().filter(t => t.fait && !t.vu);
-    if (!l.length || !misF.pos.ouvert || document.hidden) return;
-    const at = new Date().toISOString();
-    l.forEach(t => { t.vu = at; misEclat.add(t.id); });
-    garderMis(); renderMis();
-    posterM('/vu').catch(() => {});
-  }
-
-  // --- Du neuf : une tâche pour moi, ou (Loïc) une tâche finie. Le son de la bulle, une fois. ---
-  function nouveautesM(){
-    const p = me(); if (!p) return;
-    const cle = t => t.pour === p.id ? 'r' + t.id : `f${t.id}/${t.fait}`;
-    const neuves = missions.filter(t => !t.wait && ((t.pour === p.id && !t.fait) || (t.de === p.id && t.fait && !t.vu)) && !misVus.has(cle(t)));
-    if (!neuves.length) return;
-    neuves.forEach(t => misVus.add(cle(t))); store.set(LS_MIS_VUS, [...misVus].slice(-300));
-    const finies = neuves.filter(t => t.de === p.id), recue = neuves.filter(t => t.pour === p.id);
-    if (!misF.pos.ouvert) misOrb.classList.add('has-new');
-    $('#rappel').classList.add('neuf');
-    if (!enPause(p.id)) sonner();
-    if (finies.length === 1) toast(`${misNom(finies[0].pour)} a terminé : ${finies[0].texte}`);
-    else if (finies.length > 1) toast(`${finies.length} tâches terminées`);
-    else if (recue.length === 1) toast(`Nouvelle tâche de ${misNom(recue[0].de)} : ${recue[0].texte}`);
-    else toast(`${recue.length} nouvelles tâches`);
-  }
-  async function relireM(){
-    const p = me(); if (!p || releveM) return;
-    releveM = true;
-    try {
-      const r = await fetch(`${BAT_API}/api/taches?qui=${encodeURIComponent(p.id)}`, { cache: 'no-store' }).catch(() => null);
-      if (!r?.ok || me() !== p) return;
-      const { taches } = await r.json().catch(() => ({}));
-      if (!Array.isArray(taches)) return;
-      for (const t of taches) if (misAttente.has(t.id)) t.fait = misAttente.get(t.id);
-      missions = [...missions.filter(t => t.wait), ...taches];
-      garderMis(); nouveautesM(); renderMis(); voirMis();
-    } finally { releveM = false; }
-  }
-  function misRelancer(){
-    const p = me(), c = store.get(LS_MIS);
-    missions = c && c.qui === p?.id && Array.isArray(c.taches) ? c.taches : [];
-    mis.classList.toggle('is-min', !misF.pos.ouvert);
-    if (p) { renderMis(); relireM(); }
   }
 
   // --- Cacher / afficher, site par site : clic droit, ou appui long au doigt ---
@@ -2093,17 +1454,15 @@
     const p = me();
     chat.hidden = (!p && DASHBOARD) || caches.chat;
     todo.hidden = !p || caches.todo;
-    mis.hidden = !p || caches.mis;
-    rappel.hidden = !(chat.hidden && todo.hidden && mis.hidden && (caches.chat || caches.todo || caches.mis));
+    rappel.hidden = !(chat.hidden && todo.hidden && (caches.chat || caches.todo));
     if (!chat.hidden) placer();
     if (!todo.hidden) placerT();
-    if (!mis.hidden) misF.placer();
   }
   function cacher(k, v){
     caches[k] = v; store.set(LS_CACHES, caches); ctx.hidden = true;
     appliquerCaches();
-    const nom = { todo: 'La To Do List', mis: 'La bulle Tâches', chat: 'La messagerie' }[k];
-    toast(!v ? `${nom} est de retour.` : [chat, todo, mis].every(b => b.hidden) ? 'Tout est caché sur ce site : le petit point en bas à droite les remet.' : `${nom} est cachée sur ce site. Clic droit sur une autre bulle pour la remettre.`);
+    const nom = { todo: 'La To Do List', chat: 'La messagerie' }[k];
+    toast(!v ? `${nom} est de retour.` : [chat, todo].every(b => b.hidden) ? 'Tout est caché sur ce site : le petit point en bas à droite les remet.' : `${nom} est cachée sur ce site. Clic droit sur une autre bulle pour la remettre.`);
   }
   const ICO_CACHER = '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 5 10 7a17 17 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17 17 0 0 0 2 12c1 2 5 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
   const ICO_VOIR = '<path d="M2 12c1-2 5-7 10-7s9 5 10 7c-1 2-5 7-10 7S3 14 2 12z"/><circle cx="12" cy="12" r="3"/>';
@@ -2111,7 +1470,6 @@
     const ligne = (txt, ico, fn) => { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.innerHTML = SVG(ico); b.append(txt); b.onclick = fn; return b; };
     ctx.replaceChildren(
       ligne(caches.todo ? 'Afficher la To Do List' : 'Cacher la To Do List', caches.todo ? ICO_VOIR : ICO_CACHER, () => cacher('todo', !caches.todo)),
-      ligne(caches.mis ? 'Afficher les Tâches' : 'Cacher les Tâches', caches.mis ? ICO_VOIR : ICO_CACHER, () => cacher('mis', !caches.mis)),
       ligne(caches.chat ? 'Afficher la messagerie' : 'Cacher la messagerie', caches.chat ? ICO_VOIR : ICO_CACHER, () => cacher('chat', !caches.chat)));
     ctx.hidden = false;
     const w = ctx.offsetWidth, h = ctx.offsetHeight;
@@ -2125,21 +1483,21 @@
     e.preventDefault(); e.stopPropagation();
     ouvrirCtx(e.clientX, e.clientY);
   }
-  for (const n of [chat, todo, mis, rappel]) n.addEventListener('contextmenu', surClicDroit);
+  for (const n of [chat, todo, rappel]) n.addEventListener('contextmenu', surClicDroit);
   rappel.onclick = () => { rappel.classList.remove('neuf'); ouvrirCtx(innerWidth, innerHeight - 52); };   // juste au-dessus du point
   document.addEventListener('pointerdown', e => { if (!ctx.hidden && !ctx.contains(e.composedPath()[0])) ctx.hidden = true; });
   ctx.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); ctx.hidden = true; } });
   // Au doigt (iPhone : pas de clic droit), un appui long sur la pastille ou l'en-tête ouvre le même menu.
   let appui = null, appuiLong = false;
   const appuiLongPris = () => { const v = appuiLong; appuiLong = false; return v; };
-  for (const n of [chatOrb, $('#chat-head'), todoOrb, $('#todo-head'), misOrb, $('#mis-head')]) {
+  for (const n of [chatOrb, $('#chat-head'), todoOrb, $('#todo-head')]) {
     n.style.webkitTouchCallout = 'none';
     n.addEventListener('pointerdown', e => {
       appuiLong = false;
       if (e.pointerType === 'mouse') return;
       clearTimeout(appui?.t);
       const x = e.clientX, y = e.clientY;
-      appui = { x, y, t: setTimeout(() => { appui = null; appuiLong = true; glisse = null; glisseT = null; misF.lacher(); chat.classList.remove('drag'); todo.classList.remove('drag'); ouvrirCtx(x, y); }, 550) };
+      appui = { x, y, t: setTimeout(() => { appui = null; appuiLong = true; glisse = null; glisseT = null; chat.classList.remove('drag'); todo.classList.remove('drag'); ouvrirCtx(x, y); }, 550) };
     });
     n.addEventListener('pointermove', e => { if (appui && Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 10) { clearTimeout(appui.t); appui = null; } });
     for (const t of ['pointerup', 'pointercancel']) n.addEventListener(t, () => { if (appui) { clearTimeout(appui.t); appui = null; } });
@@ -2182,7 +1540,7 @@
   // (qui m'a écrit et quoi, qui est là, ce qui attend dans Tâches et la To Do List) ; il se refait s'il change sous la souris.
   // Tous les title de la bulle passent par elle (gardés en aria-description pour les lecteurs d'écran).
   const info = $('#info'), INFO_DELAI = 150, INFO_CHAUD = 500, INFO_MAX = 5;
-  const INFO_SEL = '#chat-orb, #todo-orb, #mis-orb, [data-info]';
+  const INFO_SEL = '#chat-orb, #todo-orb, [data-info]';
   const survol = matchMedia('(hover:hover)');
   let infoCible = null, infoTempo = null, infoFin = 0, infoXY = null, infoRaf = 0;
   const extrait = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -2216,20 +1574,9 @@
     if (!n) return ['To Do List · rien à faire'];
     return [`${n} à faire`, ...tout.slice(0, INFO_MAX).map(x => '• ' + extrait(x, 70)), ...(n > INFO_MAX ? [`+ ${pluriel(n - INFO_MAX, 'autre')}`] : [])];
   }
-  function infoMis(){
-    if (!me()) return null;
-    const a = [...recues().filter(t => !t.fait).map(t => t.texte), ...notifsAFaire().map(ligneEtProjet)];
-    const fin = donnees().filter(t => t.fait && !t.vu), enCours = donnees().filter(t => !t.fait);
-    if (!a.length && !fin.length && !enCours.length) return ['Tâches · rien à faire'];
-    const l = [];
-    if (a.length) l.push(`${a.length} à faire`, ...a.slice(0, INFO_MAX).map(x => '• ' + extrait(x, 70)), ...(a.length > INFO_MAX ? [`+ ${pluriel(a.length - INFO_MAX, 'autre')}`] : []));
-    if (fin.length) l.push(`${pluriel(fin.length, 'tâche')} terminée${fin.length > 1 ? 's' : ''}`, ...fin.slice(0, INFO_MAX).map(t => `✓ ${misNom(t.pour)} : ${extrait(t.texte, 60)}`));
-    if (enCours.length) l.push(`${enCours.length} en cours`);
-    return l;
-  }
   function infoMontrer(){
     const c = infoCible, r = c?.isConnected && c.getBoundingClientRect();
-    const l = r && r.width && (c === chatOrb ? infoChat() : c === todoOrb ? infoTodo() : c === misOrb ? infoMis() : [c.dataset.info]);
+    const l = r && r.width && (c === chatOrb ? infoChat() : c === todoOrb ? infoTodo() : [c.dataset.info]);
     if (!l?.[0]) return infoCacher();
     const [t, ...reste] = l, b = el('b'); b.textContent = t;
     info.replaceChildren(b, ...reste.map(x => { const s = el('span'); s.textContent = x; return s; }));
@@ -2253,7 +1600,7 @@
     if (chaud) infoMontrer(); else infoTempo = setTimeout(infoMontrer, INFO_DELAI);
   }
   root.addEventListener('pointerover', e => {
-    if (e.pointerType === 'touch' || !survol.matches || e.buttons || glisse || glisseT || misF.glisse) return;
+    if (e.pointerType === 'touch' || !survol.matches || e.buttons || glisse || glisseT) return;
     infoXY = [e.clientX, e.clientY];
     const c = e.target.closest?.(INFO_SEL + ', [title]');
     if (c) infoViser(c);
@@ -2283,5 +1630,5 @@
 
   (document.body || document.documentElement).append(hote);
   chatRelancer();
-  window.oldaBulle = { relancer: chatRelancer, ouvrir: () => basculer(true), todo: () => { basculerT(true); devant(todo); }, taches: () => { misF.basculer(true); devant(mis); } };
+  window.oldaBulle = { relancer: chatRelancer, ouvrir: () => basculer(true), todo: () => { basculerT(true); devant(todo); } };
 })();

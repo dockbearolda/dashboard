@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- LE SUIVI (06/12/2026) : ce que chacun doit faire, dit comme quelqu'un à côté, et où en est chaque projet.
+     Remplace la bulle Tâches. Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
+     Charte Montagne : à gauche ce que je fais, au centre mes projets en grand, à droite ce qui attend les autres. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Suivi · OLDA</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="fonts/inter.css">
+  <link rel="stylesheet" href="olda.css">
+  <link rel="stylesheet" href="olda-composants.css">
+  <style>
+    .olda-ajouter[hidden] { display: none; }
+    .sv-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--pas-2); }
+    .sv-c { display: flex; flex-direction: column; gap: var(--pas-1); padding: var(--pas-3); border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--surface); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+    .sv-c.sv-part { opacity: 0; transform: translateX(-12px); }
+    .sv-c.sv-retard { border-color: var(--warn); }
+    .sv-phrase { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
+    .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+    .sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); font-size: var(--fs-mini); color: var(--faint); }
+    .sv-actions { display: flex; flex-wrap: wrap; gap: var(--pas-1); margin-top: var(--pas-1); }
+    .sv-bonjour { margin: 0; font-size: var(--fs-texte); color: var(--muted); }
+    .sv-vide { margin: 0; padding: var(--pas-3) 0; font-size: var(--fs-note); color: var(--faint); }
+    .sv-qui { display: flex; gap: var(--pas-1); }
+    /* Au centre : mes projets, chacun sa ligne d'étapes. */
+    .sv-projets { display: flex; flex-direction: column; gap: var(--pas-3); }
+    .sv-p { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3) var(--pas-4); border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--surface); }
+    .sv-p.sv-fini { opacity: .6; }
+    .sv-p-tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pas-2); flex-wrap: wrap; }
+    .sv-p-nom { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-forte); color: var(--ink); overflow-wrap: anywhere; }
+    .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
+    .sv-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--pas-1); }
+    .sv-etapes li { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-mini); color: var(--faint); }
+    .sv-etapes li::before { content: ""; height: 6px; border-radius: var(--radius-mini); background: var(--line); }
+    .sv-etapes li.sv-fait { color: var(--muted); }
+    .sv-etapes li.sv-fait::before { background: var(--ok); }
+    .sv-etapes li.sv-ici { color: var(--ink); font-weight: var(--graisse-forte); }
+    .sv-etapes li.sv-ici::before { background: var(--duck); }
+    .sv-p-ou { margin: 0; font-size: var(--fs-note); color: var(--muted); }
+    .sv-p-ou b { color: var(--ink); font-weight: var(--graisse-forte); }
+  </style>
+  <script src="messages.js" defer></script>
+  <script src="barre.js" defer></script>
+  <script src="consignes.js" defer></script>
+</head>
+<body class="olda-coque montagne">
+  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Suivi</span></span></div></header>
+  <div class="olda-trois">
+    <!-- À GAUCHE : ce que je fais, maintenant, le plus pressé en haut. -->
+    <aside class="olda-cote olda-cote--gauche" aria-labelledby="sv-t-moi">
+      <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
+      <div class="olda-cote__corps">
+        <button type="button" class="olda-ajouter" id="sv-ajouter" hidden><span class="olda-i olda-i--plus" aria-hidden="true"></span><span id="sv-ajouter-t">Demander un BAT à Charlie</span></button>
+        <p class="sv-bonjour" id="sv-bonjour" aria-live="polite">Un instant…</p>
+        <ul class="sv-liste" id="sv-moi" aria-label="Ce que je dois faire"></ul>
+      </div>
+    </aside>
+    <!-- AU CENTRE : mes projets, où ils en sont et chez qui ils attendent. -->
+    <main class="olda-centre" aria-labelledby="sv-t-projets">
+      <div class="olda-centre__largeur">
+        <div class="olda-centre__tete"><h1 class="olda-titre-page" id="sv-t-projets">Mes projets</h1></div>
+        <div class="sv-projets" id="sv-projets"></div>
+      </div>
+    </main>
+    <!-- À DROITE : ce qui attend chez les autres, et ce qu'ils viennent de finir. -->
+    <aside class="olda-cote olda-cote--droite" aria-labelledby="sv-t-eux">
+      <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-eux">Chez les autres</h2></div>
+      <div class="olda-cote__corps">
+        <ul class="sv-liste" id="sv-nouvelles" aria-label="Fini par les autres"></ul>
+        <ul class="sv-liste" id="sv-eux" aria-label="En attente chez les autres"></ul>
+      </div>
+    </aside>
+  </div>
+  <script src="suivi.js" defer></script>
+</body>
+</html>

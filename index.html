@@ -514,6 +514,7 @@
           <span class="me-txt"><small id="b-who-hi">Bonjour</small><b id="b-who-name"></b></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
+        <div data-consignes></div>
       </div>
       <nav class="bento" id="bento" aria-label="Apps"></nav>
     </aside>
@@ -693,6 +694,7 @@
 <script src="icones-apps.js"></script>
 <script src="fiches.js" defer onload="oldaRecherche()"></script>
 <script src="bulle.js" data-dashboard defer></script>
+<script src="consignes.js" defer></script>
 
 <script>
 (() => {
@@ -774,7 +776,7 @@
   };
   const familleDe = s => s.famille === 'aucune' ? '' : FAMILLES.some(f => f.id === s.famille) ? s.famille : FAMILLE_PAR_ADRESSE[s.url] || '';
   const rangFamille = s => { const k = FAMILLES.findIndex(f => f.id === familleDe(s)); return k < 0 ? FAMILLES.length : k; };
-  // LES PASTILLES (05/12/2026) : le chiffre des choses à faire, sur l'icône de l'appli où l'on y répond (bulle.js compte).
+  // LES PASTILLES (05/12/2026) : le chiffre des choses à faire, sur l'icône de l'appli où l'on y répond (consignes.js compte).
   function cleApp(s){
     if (s.hub) return 'planning';
     try {
@@ -1741,8 +1743,8 @@
   syncWho();
   if (!me()) openWho();
 
-  // Les notifications (BAT, paiements, remarques, PRT…) arrivent dans la bulle « Tâches » (bulle.js),
-  // nulle part ailleurs : plus de bandeau en haut du Dashboard (23/11/2026).
+  // Les notifications sont des consignes (05/12/2026, consignes.js) : le compteur sous le prénom,
+  // une phrase quand il en arrive une, et la page Suivi pour tout voir. Plus de bulle « Tâches ».
 
   // ---------- Toast ----------
   function toast(msg, action, fn){ return window.oldaMessages.toast(msg, action ? { action: { label: action, onClick: fn } } : {}); }
