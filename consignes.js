@@ -44,9 +44,7 @@
   style.textContent = [
     '.ob-suivi{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:0 6px;padding:0 12px 0 10px;border:1px solid var(--line,#d6dde3);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#202930);font:inherit;font-size:var(--fs-note,14px);font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}',
     '.ob-suivi[hidden]{display:none}',
-    '[data-consignes] .ob-suivi{display:flex;width:100%;min-height:44px;margin:8px 0 0}',
-    '[data-consignes] .ob-suivi[hidden]{display:none}',
-    // La bulle : le nombre de choses à faire, la seule de l'écran (06/12/2026, Charlie : « seule Notifications a des bulles »).
+        // La bulle : le nombre de choses à faire, la seule de l'écran (06/12/2026, Charlie : « seule Notifications a des bulles »).
     '.ob-suivi b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--danger,#d93025);color:#fff;font-size:var(--fs-mini,12px);font-weight:700}',
     '.ob-suivi i{width:8px;height:8px;border-radius:50%;background:var(--ok,#1e8e3e)}',
     '.ob-suivi.ob-calme{color:var(--muted,#5b6b78);font-weight:400}',
@@ -60,16 +58,14 @@
   let bouton = null;
   function poserBouton(){
     if (bouton?.isConnected || surSuivi) return bouton;
-    // Sa place : la barre des applis, ou celle que la page lui garde (le Dashboard, sous le prénom).
-    const marque = document.querySelector('.ob-barre .ob-marque'), place = document.querySelector('[data-consignes]');
-    if (!marque && !place) return null;
+    // Sa place : à DROITE, avec les outils, avant Réglages — la barre des applis (.ob-bout) ou celle du Dashboard (#onglets-acts).
+    // Jamais à gauche ni dans le fil d'Ariane (06/12/2026, Charlie).
+    const barre = document.querySelector('.ob-barre'), outils = document.querySelector('.ob-barre .ob-bout, #onglets-acts');
+    if (!barre && !outils) return null;
     bouton = document.createElement('button');
     bouton.type = 'button'; bouton.className = 'ob-suivi'; bouton.hidden = true;
     bouton.addEventListener('click', ouvrir);
-    // Jamais dans le fil d'Ariane (06/12/2026, Charlie) : à droite de la barre, avec les outils, avant Réglages.
-    const barre = marque?.closest('.ob-barre'), outils = barre?.querySelector('.ob-bout');
-    if (place) place.append(bouton);
-    else if (outils) outils.prepend(bouton);
+    if (outils) outils.prepend(bouton);
     else { bouton.style.marginLeft = 'auto'; barre.append(bouton); }
     return bouton;
   }
@@ -167,7 +163,7 @@
   const lancer = () => { poserBouton(); relever(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lancer); else lancer();
   // Une barre posée plus tard (une appli qui la monte en JS) : le compteur la rejoint.
-  if (!surSuivi) new MutationObserver(() => { if (!bouton?.isConnected && document.querySelector('.ob-barre .ob-marque, [data-consignes]')) peindre(); })
+  if (!surSuivi) new MutationObserver(() => { if (!bouton?.isConnected && document.querySelector('.ob-barre, #onglets-acts')) peindre(); })
     .observe(document.documentElement, { childList: true, subtree: true });
   setInterval(() => { if (!document.hidden) relever(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) relever(); });
