@@ -4,7 +4,7 @@
  * Posé dans chaque appli par barre.js (rien à ajouter dans les applis). Il :
  *   — relève les consignes de la personne au poste (BAT Studio, GET /api/consignes, server/consignes.mjs) :
  *     au chargement, au retour sur l'onglet, et chaque demi-minute ;
- *   — met dans la barre, à côté de « Dashboard », un compteur « 3 à faire » qui ouvre les Notifications (un onglet du Dashboard) ;
+ *   — met dans la barre, à droite de la barre, un compteur « 3 à faire » qui ouvre les Notifications (un onglet du Dashboard) ;
  *   — DIT ce qui arrive, comme quelqu'un à côté : un bonjour le matin (une fois par jour), puis chaque
  *     nouvelle consigne en une phrase (« DUPONT demande une modification du BAT : refais-le »), avec « Voir » ;
  *   — SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : plus de chiffre sur les icônes des applis.
@@ -39,7 +39,7 @@
   const VUS = 'olda_consignes_vues';
   let vus = new Set(); try { vus = new Set(JSON.parse(lire(VUS) || '[]')); } catch (_) {}
 
-  // --- Le compteur dans la barre : « 3 à faire », à côté de « Dashboard » ---
+  // --- Le compteur dans la barre : « 3 à faire », à droite, hors du fil d'Ariane ---
   const style = document.createElement('style');
   style.textContent = [
     '.ob-suivi{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:0 6px;padding:0 12px 0 10px;border:1px solid var(--line,#d6dde3);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#202930);font:inherit;font-size:var(--fs-note,14px);font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}',
@@ -66,8 +66,11 @@
     bouton = document.createElement('button');
     bouton.type = 'button'; bouton.className = 'ob-suivi'; bouton.hidden = true;
     bouton.addEventListener('click', ouvrir);
-    const olda = marque?.querySelector('.ob-olda');
-    if (place) place.append(bouton); else if (olda) olda.after(bouton); else marque.prepend(bouton);
+    // Jamais dans le fil d'Ariane (06/12/2026, Charlie) : à droite de la barre, avec les outils, avant Réglages.
+    const barre = marque?.closest('.ob-barre'), outils = barre?.querySelector('.ob-bout');
+    if (place) place.append(bouton);
+    else if (outils) outils.prepend(bouton);
+    else { bouton.style.marginLeft = 'auto'; barre.append(bouton); }
     return bouton;
   }
   function peindre(neuf){
