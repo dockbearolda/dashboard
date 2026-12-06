@@ -100,6 +100,9 @@
     :is(.side-etroite,.side-rangee,.hub-max) .me{ padding:6px; justify-content:center; }
     :is(.side-etroite,.side-rangee,.hub-max) .me-txt, :is(.side-etroite,.side-rangee,.hub-max) .me > svg, :is(.side-etroite,.side-rangee,.hub-max) .card-name{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .bento{ grid-template-columns:minmax(0,1fr); gap:6px; }
+    /* La colonne étroite : Notifications = sa bulle seule (le mot n'y tient pas, on ne le coupe pas). */
+    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi{ justify-content:center; padding:0; }
+    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi-t{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .bento .card{ justify-content:center; padding:8px; min-height:56px; }
     /* le nom de l'appli, en bulle à droite de l'icône (survol, clic, clavier) */
     #rail-nom{ position:fixed; z-index:31; left:0; top:0; padding:7px 12px; border-radius:10px; background:var(--ink); color:#fff; font-size:var(--fs-note); font-weight:600; white-space:nowrap;
@@ -513,6 +516,7 @@
           <span class="me-txt"><small id="b-who-hi">Bonjour</small><b id="b-who-name"></b></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
+        <div data-consignes></div>
       </div>
       <nav class="bento" id="bento" aria-label="Apps"></nav>
     </aside>
@@ -1092,7 +1096,7 @@
   }));
   // LES NOTIFICATIONS, UNE APPLI COMME LES AUTRES (06/12/2026, Charlie : « dans un onglet à côté du Planning ») :
   // le compteur sous le prénom (consignes.js) l'ouvre ici, en onglet. Elle n'a pas de carte sur la grille : c'est le compteur, sa porte.
-  const NOTIFS = { name: 'À faire', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
+  const NOTIFS = { name: 'Notifications', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
   const raccourci = url => url === NOTIFS.url ? NOTIFS : state?.shortcuts.find(s => s.url === url);
   const hoteDe = u => { try { return new URL(u).hostname; } catch (_) { return u; } };
   const nomDe = url => raccourci(url)?.name || hoteDe(url);
