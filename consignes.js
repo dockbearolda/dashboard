@@ -4,7 +4,7 @@
  * Posé dans chaque appli par barre.js (rien à ajouter dans les applis). Il :
  *   — relève les consignes de la personne au poste (BAT Studio, GET /api/consignes, server/consignes.mjs) :
  *     au chargement, au retour sur l'onglet, et chaque demi-minute ;
- *   — met dans la barre, à droite de la barre, un compteur « 3 à faire » qui ouvre les Notifications (un onglet du Dashboard) ;
+ *   — met dans la barre, en haut à gauche du Dashboard, un compteur « 3 à faire » qui ouvre les Notifications (un onglet du Dashboard) ;
  *   — DIT ce qui arrive, comme quelqu'un à côté : un bonjour le matin (une fois par jour), puis chaque
  *     nouvelle consigne en une phrase (« DUPONT demande une modification du BAT : refais-le »), avec « Voir » ;
  *   — SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : plus de chiffre sur les icônes des applis.
@@ -39,11 +39,13 @@
   const VUS = 'olda_consignes_vues';
   let vus = new Set(); try { vus = new Set(JSON.parse(lire(VUS) || '[]')); } catch (_) {}
 
-  // --- Le compteur dans la barre : « 3 à faire », à droite, hors du fil d'Ariane ---
+  // --- Le compteur dans la barre : « 3 à faire », en haut à gauche du Dashboard, jamais dans une appli ---
   const style = document.createElement('style');
   style.textContent = [
     '.ob-suivi{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:0 6px;padding:0 12px 0 10px;border:1px solid var(--line,#d6dde3);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#202930);font:inherit;font-size:var(--fs-note,14px);font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}',
     '.ob-suivi[hidden]{display:none}',
+    '[data-consignes] .ob-suivi{display:flex;width:100%;min-height:44px;margin:8px 0 0}',
+    '[data-consignes] .ob-suivi[hidden]{display:none}',
         // La bulle : le nombre de choses à faire, la seule de l'écran (06/12/2026, Charlie : « seule Notifications a des bulles »).
     '.ob-suivi b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--danger,#d93025);color:#fff;font-size:var(--fs-mini,12px);font-weight:700}',
     '.ob-suivi i{width:8px;height:8px;border-radius:50%;background:var(--ok,#1e8e3e)}',
@@ -58,15 +60,14 @@
   let bouton = null;
   function poserBouton(){
     if (bouton?.isConnected || surSuivi) return bouton;
-    // Sa place : à DROITE, avec les outils, avant Réglages — la barre des applis (.ob-bout) ou celle du Dashboard (#onglets-acts).
-    // Jamais à gauche ni dans le fil d'Ariane (06/12/2026, Charlie).
-    const barre = document.querySelector('.ob-barre'), outils = document.querySelector('.ob-barre .ob-bout, #onglets-acts');
-    if (!barre && !outils) return null;
+    // Sa seule place : en haut à gauche du Dashboard, sous le prénom ([data-consignes]). JAMAIS dans la barre d'une appli
+    // ni dans son fil d'Ariane (06/12/2026, Charlie).
+    const place = document.querySelector('[data-consignes]');
+    if (!place) return null;
     bouton = document.createElement('button');
     bouton.type = 'button'; bouton.className = 'ob-suivi'; bouton.hidden = true;
     bouton.addEventListener('click', ouvrir);
-    if (outils) outils.prepend(bouton);
-    else { bouton.style.marginLeft = 'auto'; barre.append(bouton); }
+    place.append(bouton);
     return bouton;
   }
   function peindre(neuf){
@@ -163,7 +164,7 @@
   const lancer = () => { poserBouton(); relever(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lancer); else lancer();
   // Une barre posée plus tard (une appli qui la monte en JS) : le compteur la rejoint.
-  if (!surSuivi) new MutationObserver(() => { if (!bouton?.isConnected && document.querySelector('.ob-barre, #onglets-acts')) peindre(); })
+  if (!surSuivi) new MutationObserver(() => { if (!bouton?.isConnected && document.querySelector('[data-consignes]')) peindre(); })
     .observe(document.documentElement, { childList: true, subtree: true });
   setInterval(() => { if (!document.hidden) relever(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) relever(); });
