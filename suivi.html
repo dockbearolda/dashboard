@@ -26,6 +26,8 @@
     .sv-quoi b { color: var(--ink); font-weight: var(--graisse-forte); }
     .sv-quoi .sv-tard { color: var(--warn); }
     .sv-p-section { color: var(--ink); font-weight: var(--graisse-forte); }
+    .sv-groupe { margin: var(--pas-2) 0 0; font-size: var(--fs-mini); font-weight: var(--graisse-forte); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+    .sv-groupe:first-child { margin-top: 0; }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr) var(--cote-d); } }
     .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
