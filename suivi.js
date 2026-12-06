@@ -219,13 +219,24 @@
   const vide = (texte) => el('li', 'sv-vide', texte);
   // TROIS SORTES (06/12/2026, Charlie : « nous sommes là pour valider, créer le BAT, rentrer les informations prises aux clients ») :
   // la colonne de gauche les range dans cet ordre, puis les tâches de l'équipe, puis ce qui n'est qu'à savoir.
-  const SORTES = ['valider', 'creer', 'saisir', 'tache', 'info'];
-  // Plus de titres de famille ni de dépliage (06/12/2026, Charlie : « je m'en fous, ça ne correspond pas à ma charte ») :
-  // les cartes se suivent à plat, rangées dans l'ordre des sortes.
+  const SORTES = [['valider', 'À valider'], ['creer', 'À créer'], ['saisir', 'À saisir'], ['tache', 'Tâches'], ['info', 'Pour info']];
+  // Les familles sont repliées par défaut (06/12/2026, Charlie) ; celles que l'on ouvre restent ouvertes aux repeints.
+  const sortesOuvertes = new Set();
   function parSorte(l){
-    const sorte = c => c.sorte || (c.type === 'tache' ? 'tache' : 'valider');
-    const rang = c => SORTES.indexOf(sorte(c));
-    return l.map((c, i) => [c, i]).sort((x, y) => rang(x[0]) - rang(y[0]) || x[1] - y[1]).map(([c]) => carte(c));
+    const out = [];
+    for (const [s, titre] of SORTES) {
+      const g = l.filter(c => (c.sorte || (c.type === 'tache' ? 'tache' : 'valider')) === s);
+      if (!g.length) continue;
+      const ouvert = sortesOuvertes.has(s);
+      const h = el('li', 'sv-groupe', `${ouvert ? '▾' : '▸'} ${titre} · ${g.length}`);
+      h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(ouvert));
+      const bascule = () => { if (sortesOuvertes.has(s)) sortesOuvertes.delete(s); else sortesOuvertes.add(s); peindre(); };
+      h.addEventListener('click', bascule);
+      h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bascule(); } });
+      out.push(h);
+      if (ouvert) out.push(...g.map(c => carte(c)));
+    }
+    return out;
   }
 
   function peindre(){

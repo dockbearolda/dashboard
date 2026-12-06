@@ -25,6 +25,9 @@
     .sv-titre span, .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi, .sv-p-ou, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi .sv-tard { color: var(--warn); }
+    .sv-groupe { margin: var(--pas-2) 0 0; min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-texte); line-height: var(--ligne-texte); font-weight: var(--graisse-note); color: var(--muted); }
+    .sv-groupe:first-child { margin-top: 0; }
+    .sv-groupe:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-mini); }
     .sv-vide { padding: var(--pas-3) 0; font-weight: var(--graisse-texte); color: var(--faint); }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
