@@ -61,8 +61,6 @@
     .sv-c-haut > :first-child { flex: 1; min-width: 0; }
     .sv-rond { margin: -10px -12px -10px 0; }
     .sv-p-tete .sv-rond { margin: -10px -14px -10px auto; align-self: flex-start; }
-    .sv-mode { align-self: flex-start; }
-    .sv-mode button { min-height: var(--cible); }
     /* Le menu (clic droit ou « ⋯ ») : posé à la souris, jamais hors de l'écran. */
     .sv-menu { position: fixed; z-index: 60; max-height: calc(100vh - 16px); overflow-y: auto; }
     .sv-menu button:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -80,10 +78,6 @@
     <aside class="olda-cote olda-cote--gauche" aria-labelledby="sv-t-moi">
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
       <div class="olda-cote__corps">
-        <div class="m-segmente sv-mode" id="sv-mode" role="group" aria-label="Afficher">
-          <button type="button" data-mode="faire" aria-pressed="true">À faire</button>
-          <button type="button" data-mode="archives" aria-pressed="false" id="sv-mode-archives">Archives</button>
-        </div>
         <button type="button" class="olda-ajouter" id="sv-ajouter" hidden><span class="olda-i olda-i--plus" aria-hidden="true"></span><span id="sv-ajouter-t">Demander un BAT à Charlie</span></button>
         <p class="sv-bonjour" id="sv-bonjour" aria-live="polite">Un instant…</p>
         <ul class="sv-liste" id="sv-moi" aria-label="Ce que je dois faire"></ul>
