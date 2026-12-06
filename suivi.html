@@ -25,9 +25,16 @@
     .sv-titre span, .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi, .sv-p-ou, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi .sv-tard { color: var(--warn); }
-    .sv-groupe { margin: var(--pas-2) 0 0; min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-texte); line-height: var(--ligne-texte); font-weight: var(--graisse-note); color: var(--muted); }
+    /* La bulle de famille : une pilule (nom · pastille du nombre · chevron), comme le bouton Notifications. */
+    .sv-groupe { display: flex; align-items: center; gap: var(--pas-2); box-sizing: border-box; min-height: 44px; margin: var(--pas-2) 0 0; padding: 0 var(--pas-3) 0 var(--pas-3); border: 1px solid var(--card-border); border-radius: var(--pilule); background: var(--surface); cursor: pointer; font-size: var(--fs-texte); line-height: var(--ligne-texte); font-weight: var(--graisse-note); color: var(--ink); transition: background-color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease); }
     .sv-groupe:first-child { margin-top: 0; }
-    .sv-groupe:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-mini); }
+    .sv-g-nom { flex: 1; min-width: 0; }
+    .sv-g-n { min-width: 24px; height: 24px; padding: 0 var(--pas-1); box-sizing: border-box; display: grid; place-items: center; border-radius: var(--pilule); background: var(--duck); color: var(--surface); font-size: var(--fs-note); font-weight: var(--graisse-note); }
+    .sv-g-v { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-2) var(--ease); }
+    .sv-ouvert .sv-g-v { transform: rotate(180deg); }
+    .sv-ouvert { border-color: var(--duck); }
+    @media (hover: hover) { .sv-groupe:hover { background: var(--hover); } }
+    .sv-groupe:focus-visible { outline: none; box-shadow: var(--ring); }
     .sv-vide { padding: var(--pas-3) 0; font-weight: var(--graisse-texte); color: var(--faint); }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }

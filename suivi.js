@@ -228,7 +228,10 @@
       const g = l.filter(c => (c.sorte || (c.type === 'tache' ? 'tache' : 'valider')) === s);
       if (!g.length) continue;
       const ouvert = sortesOuvertes.has(s);
-      const h = el('li', 'sv-groupe', `${ouvert ? '▾' : '▸'} ${titre} · ${g.length}`);
+      // Une bulle : le nom de la famille, son nombre dans une pastille, un chevron qui se tourne à l'ouverture.
+      const h = el('li', 'sv-groupe' + (ouvert ? ' sv-ouvert' : ''));
+      h.append(el('span', 'sv-g-nom', titre), el('span', 'sv-g-n', String(g.length)));
+      h.insertAdjacentHTML('beforeend', '<svg class="sv-g-v" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
       h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(ouvert));
       const bascule = () => { if (sortesOuvertes.has(s)) sortesOuvertes.delete(s); else sortesOuvertes.add(s); peindre(); };
       h.addEventListener('click', bascule);
