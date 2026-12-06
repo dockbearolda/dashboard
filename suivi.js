@@ -516,14 +516,16 @@
     for (const a of v.articles) {
       const emplacements = [];
       for (const e of a.emplacements) {
-        let logo = '';
+        let logo = '', chemin = '';
         if (e.fichier) {
           logo = `${a.ref} ${e.nom} - ${e.fichier.name}`;
           const q = new URLSearchParams({ client: v.client, projet: v.projet, nom: logo });
           const r = await fetch(`${C.BAT_API}/api/opportunites/${encodeURIComponent(dossierId)}/fichier?${q}`, { method: 'PUT', headers: { 'Content-Type': e.fichier.type || 'application/octet-stream' }, body: e.fichier }).catch(() => null);
-          if (!r?.ok) throw new Error(`Le logo « ${e.fichier.name} » n’est pas parti${r ? ' : ' + ((await r.json().catch(() => ({}))).error || 'refusé') : ' : réseau indisponible'}. Réessaie.`);
+          const j = r ? await r.json().catch(() => ({})) : {};
+          if (!r?.ok) throw new Error(`Le logo « ${e.fichier.name} » n’est pas parti${r ? ' : ' + (j.error || 'refusé') : ' : réseau indisponible'}. Réessaie.`);
+          chemin = typeof j.chemin === 'string' ? j.chemin : '';   // où Dropbox l'a rangé (BAT Studio le pose sur sa face)
         }
-        emplacements.push({ nom: e.nom, logo, note: e.note });
+        emplacements.push({ nom: e.nom, logo, chemin, note: e.note });
       }
       articles.push({ ref: a.ref, produit: a.produit, couleur: a.couleur, emplacements });
     }
