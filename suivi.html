@@ -32,7 +32,11 @@
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr) var(--cote-d); } }
     .sv-detail { margin: 0; font-size: var(--fs-note); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
     .sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); font-size: var(--fs-mini); color: var(--faint); }
-    .sv-actions { display: flex; flex-wrap: wrap; gap: var(--pas-1); margin-top: var(--pas-1); }
+    .sv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1); margin-top: var(--pas-1); }
+    /* Gérer d'un clic (06/12/2026) : « Terminé », archiver, supprimer — au bout de la ligne des réponses, collés à droite. */
+    .sv-gerer { display: flex; align-items: center; gap: 2px; margin: -4px -12px -4px auto; }
+    .sv-p .sv-actions { margin-top: 0; }
+    .sv-p .sv-gerer { margin-right: -14px; }
     .sv-bonjour { margin: 0; font-size: var(--fs-texte); color: var(--muted); }
     .sv-vide { margin: 0; padding: var(--pas-3) 0; font-size: var(--fs-note); color: var(--faint); }
     .sv-qui { display: flex; gap: var(--pas-1); }
