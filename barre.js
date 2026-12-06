@@ -193,7 +193,7 @@
     if (!nav) return;
     var c = cibleRetour(), mot = c.nom ? 'Retour à ' + c.nom : 'Retour';
     if (c.nom === 'Dashboard') mot = 'Retour au Dashboard';
-    nav.retour.setAttribute('aria-label', mot); nav.retour.title = mot;
+    if (nav.retour) { nav.retour.setAttribute('aria-label', mot); nav.retour.title = mot; }
   }
 
   // ---- Le fil
@@ -360,31 +360,11 @@
     var barre = doc.querySelector('.ob-barre'), marque = barre && barre.querySelector('.ob-marque');
     if (!marque || barre.__obNav) return;
     barre.__obNav = true;
-    var retour = doc.createElement('button');
-    retour.type = 'button'; retour.className = 'ob-retour'; retour.innerHTML = svg(CHEVRON_G);
-    retour.addEventListener('click', function () { fermerApps(); cibleRetour().go(); });
-    retour.addEventListener('pointerenter', majRetour); retour.addEventListener('focus', majRetour);
-    marque.parentNode.insertBefore(retour, marque);
+    var retour = null;   // pas de flèche : le fil commence directement par le nom de l'appli (06/12/2026, Charlie)
     // « OLDA » : le menu de toutes les apps (⌘/Ctrl-clic : le Dashboard dans un onglet, comme un lien).
     var olda = marque.querySelector('.ob-olda');
-    if (olda) {
-      // LE FIL COMMENCE PAR LE NOM DE L'APPLI (06/12/2026, Charlie) : « Dashboard » n'en fait plus partie. Le menu des apps
-      // devient un bouton seul (la maison), posé avant le fil, hors de lui.
-      olda.replaceChildren();
-      olda.insertAdjacentHTML('beforeend', '<span class="ob-olda-i">' + svg(MAISON) + '</span>');
-      marque.parentNode.insertBefore(olda, marque);
-      if (olda.tagName === 'A') olda.href = DASH;
-      olda.setAttribute('aria-label', 'Dashboard : toutes les apps'); olda.title = 'Dashboard : toutes les apps';
-      olda.setAttribute('aria-haspopup', 'true'); olda.setAttribute('aria-expanded', 'false'); olda.setAttribute('aria-controls', 'ob-apps');
-      // la petite flèche : un <svg> nu (une appli qui vise « .ob-marque span » ne la touche pas)
-      if (!olda.querySelector('.ob-olda-v')) olda.insertAdjacentHTML('beforeend', '<svg class="ob-olda-v" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + VERS_BAS + '</svg>');
-      olda.addEventListener('click', function (e) {
-        if (modif(e)) return;
-        e.preventDefault(); e.stopImmediatePropagation();
-        if (menuOuvert()) fermerApps(); else ouvrirApps();
-      }, true);
-      olda.addEventListener('pointerenter', chargerApps, { once: true });
-    }
+    if (olda) olda.remove();   // ni maison ni « Dashboard » : le fil commence par le nom de l'appli
+    olda = null;
     // Le nom de l'appli : son accueil. Un bouton à elle (BAT Studio) garde son geste.
     var app = marque.querySelector('.ob-app') || marque.querySelector(':scope > span');
     var aElle = !!(app && app.matches('button, a'));
