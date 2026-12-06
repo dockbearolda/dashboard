@@ -489,14 +489,26 @@
   $('#sv-ajouter').onclick = async () => {
     // Julien : la réimpression se demande sur la bulle du planning (les logos déjà produits y sont).
     if (qui() === 'julien') { ouvrirLien(PLANNING); toast('Ouvre la bulle du client, puis « Réimprimer » : je préviens Charlie.'); return; }
-    const r = await window.oldaDemandeBat.ouvrir();   // demande-bat.js : client, produit, emplacements
-    if (!r) return;
-    const client = r.client;
-    try {
-      await api('/api/notifs', { type: 'bat-demande', de: qui(), client, projet: r.projet, titre: `${client} : BAT demandé`, texte: r.texte, lien: '/' });
-      C.relever().then(peindre);
-    } catch (e) { toast(e.message, { erreur: true }); }
+    await window.oldaDemandeBat.ouvrir({ chercher: produitDe, envoyer: envoyerDemandeBat });
   };
+
+  // LA DEMANDE DE BAT (06/12/2026, demande-bat.js) : la vraie référence (TopTex, via BAT Studio) et ses coloris ; à l'envoi,
+  // 1) la bulle « BAT en cours » du planning, créée seulement si elle n'existe pas déjà (même client + même projet = même bulle),
+  // 2) les logos importés dans le dossier du client (Dropbox, -01_ORIGINAUX_CLIENT), 3) la notification à Charlie, liée à la bulle.
+  const produitDe = ref => api('/api/toptex/product', { ref });
+  const sans = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  async function envoyerDemandeBat(v){
+    const id = ('bat-' + [sans(v.client), sans(v.projet)].filter(Boolean).join('-')).slice(0, 60).replace(/-+$/, '');
+    await api('/api/planning', { id, zone: 'opportunite', client: v.client, projet: v.projet, siAbsente: true });
+    for (const e of v.emplacements) {
+      if (!e.fichier) continue;
+      const q = new URLSearchParams({ client: v.client, projet: v.projet, nom: `${e.nom} - ${e.fichier.name}` });
+      const r = await fetch(`${C.BAT_API}/api/opportunites/${encodeURIComponent(id)}/fichier?${q}`, { method: 'PUT', headers: { 'Content-Type': e.fichier.type || 'application/octet-stream' }, body: e.fichier }).catch(() => null);
+      if (!r?.ok) throw new Error(`Le logo « ${e.fichier.name} » n’est pas parti${r ? ' : ' + ((await r.json().catch(() => ({}))).error || 'refusé') : ' : réseau indisponible'}. Réessaie.`);
+    }
+    await api('/api/notifs', { type: 'bat-demande', de: qui(), client: v.client, projet: v.projet, projetId: id.slice(4), titre: `${v.client} : BAT demandé`, texte: v.texte, lien: '/' });
+    C.relever().then(peindre);
+  }
 
   async function demarrer(){
     if (!qui()) {
