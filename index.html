@@ -449,10 +449,6 @@
   .qui-liste button:focus-visible{ outline:3px solid rgba(107,129,145,.45); outline-offset:2px; }
   @media (hover:hover){ .qui-liste button:hover{ border-color:var(--duck-focus); } }
   @media (max-width:420px){ .qui-liste{ grid-template-columns:repeat(2,1fr); } }
-  .ctx-app{ position:fixed; z-index:40; min-width:240px; padding:6px; border-radius:16px; background:#fff; box-shadow:0 0 0 1px rgba(74,98,116,.12), 0 18px 40px rgba(42,58,72,.22); animation:appear .18s ease-out; }
-  .ctx-app button{ display:flex; align-items:center; width:100%; min-height:44px; padding:0 12px; border:0; border-radius:10px; background:none; font-size:var(--fs-texte); font-weight:600; text-align:left; color:var(--ink); }
-  .ctx-app button:hover,.ctx-app button:focus-visible{ background:#f1f4f6; outline:none; }
-  .ctx-app button.danger{ color:var(--danger); }
 
   /* Les toasts et les confirmations : messages.js (source unique, le même dans toutes les applis OLDA, toasts en haut) */
 
@@ -491,7 +487,6 @@
   html[data-habit="melina"] .card--add .card-icon{ background:none; box-shadow:inset 0 0 0 1.5px rgba(154,85,113,.35); }
   html[data-habit="melina"] .editing .bento .card{ border-color:rgba(154,85,113,.32); }
   html[data-habit="melina"] .side-tirer{ box-shadow:inset 0 0 0 1px rgba(154,85,113,.14), 0 6px 18px rgba(110,60,85,.14); }
-  html[data-habit="melina"] .ctx-app{ box-shadow:0 0 0 1px rgba(154,85,113,.12), 0 18px 40px rgba(110,60,85,.22); }
   html[data-habit="melina"] :is(.card.actif){ box-shadow:0 0 0 2px rgba(199,154,173,.28), var(--shadow); }
   html[data-habit="melina"] :is(.card:focus-visible, .field input:focus){ box-shadow:0 0 0 3px rgba(199,154,173,.28), var(--shadow); }
   html[data-habit="melina"] .tile.drop .card{ box-shadow:0 0 0 3px rgba(199,154,173,.32), var(--shadow); }
@@ -648,7 +643,6 @@
     </div>
   </div>
 </dialog>
-<div class="ctx-app" id="ctx-app" role="menu" hidden></div>
 
 <dialog id="who" aria-labelledby="who-title">
   <div class="sheet">
@@ -693,6 +687,7 @@
 </dialog>
 
 <script src="messages.js"></script>
+<script src="selection.js"></script>
 <script src="icones-apps.js"></script>
 <script src="fiches.js" defer onload="oldaRecherche()"></script>
 <script src="bulle.js" data-dashboard defer></script>
@@ -1447,27 +1442,22 @@
   // Fermée avec des choix pas encore publiés et pas de jeton sur ce poste : on le demande une fois.
   mesApps.addEventListener('close', () => { if (state?.dirty && !store.raw(LS_TOKEN)) askToken(); });
   $('#b-nouvelle-app').onclick = () => { mesApps.close(); openSheet(-1); };
-  const ctx = $('#ctx-app');
-  const fermerCtx = () => { ctx.hidden = true; };
-  grid.addEventListener('contextmenu', e => {
-    if (editing || drag) return;
-    const tile = e.target.closest('.tile[data-i]'); if (!tile) return;
-    e.preventDefault();
-    const s = state.shortcuts[+tile.dataset.i];
-    const ligne = (txt, fn, cls) => { const b = el('button', cls || ''); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = txt; b.onclick = () => { fermerCtx(); fn(); }; return b; };
-    ctx.replaceChildren(
-      ligne('Ouvrir dans un onglet du navigateur', () => window.open(s.url, '_blank', 'noopener')),
-      ligne('Retirer de mes apps', () => { garderApp(s.url, false); toast(`« ${s.name} » retirée de tes apps`, 'Annuler', () => garderApp(s.url, true)); }, 'danger'),
-      ligne('Mes apps…', ouvrirMesApps));
-    ctx.hidden = false;
-    const r = ctx.getBoundingClientRect();
-    ctx.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + 'px';
-    ctx.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
-    ctx.querySelector('button').focus();
+  // LE MENU ET LA SÉLECTION COMMUNS (selection.js, 07/12/2026) : clic droit sur une app, ⌘/Maj + clic pour en cocher
+  // plusieurs. Archiver = la retirer de MES apps (sur ce poste, « Mes apps… » la remet) ; Supprimer = l'ôter du Dashboard
+  // de tout le monde (à publier), après confirmation. Rien pendant l'édition ni pendant un glisser.
+  window.oldaSelection.liste(grid, {
+    items: '.tile[data-i]', id: n => state.shortcuts[+n.dataset.i]?.url || '',
+    nom: url => state.shortcuts.find(s => s.url === url)?.name || 'Sans nom',
+    mot: { un: 'app', plusieurs: 'apps', feminin: true },
+    actif: () => !editing && !drag?.on,
+    actions: ids => ids.length > 1 ? [] : [
+      { label: 'Ouvrir dans un onglet du navigateur', fn: () => window.open(ids[0], '_blank', 'noopener') },
+      { label: 'Mes apps…', fn: ouvrirMesApps }],
+    archiver: ids => ids.forEach(url => garderApp(url, false)),
+    desarchiver: ids => ids.forEach(url => garderApp(url, true)),
+    supprimer: ids => { state.shortcuts = state.shortcuts.filter(s => !ids.includes(s.url)); commit(); },
+    definitif: ids => `${ids.length > 1 ? 'Elles disparaissent' : 'Elle disparaît'} du Dashboard de tout le monde dès que tu publies. Pour ${ids.length > 1 ? 'les' : 'la'} retirer seulement de tes apps : Archiver.`,
   });
-  document.addEventListener('pointerdown', e => { if (!ctx.hidden && !ctx.contains(e.target)) fermerCtx(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ctx.hidden) fermerCtx(); });
-  window.addEventListener('blur', fermerCtx);
 
   // ---------- Feuille d'édition ----------
   const sheet = $('#sheet'), fName = $('#f-name'), fUrl = $('#f-url'), fFam = $('#f-fam');

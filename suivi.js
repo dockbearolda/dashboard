@@ -1,7 +1,8 @@
 /* LA PAGE NOTIFICATIONS (ex-Suivi, 06/12/2026) — chaque consigne porte ses boutons : on répond en un clic, sans chercher.
  * Ce qu'on vient de faire part tout de suite (on n'attend pas BAT Studio), puis la relève confirme.
  * Sur chaque carte, d'un clic : « Terminé » (la bulle du projet passe en Terminé), archiver, supprimer de ma vue.
- * Le reste au clic droit (ou « ⋯ ») : répondre, copier, déplacer le projet vers une section du planning.
+ * Le reste au clic droit (ou « ⋯ ») : répondre, copier, déplacer le projet vers une section du planning — le menu et la
+ * sélection multiple communs (selection.js) : ⌘/Maj + clic coche plusieurs cartes, Archiver / Supprimer agit sur toutes.
  * Archiver / supprimer ne touchent que MA vue (BAT Studio, vue.json) : rien ne change pour les autres ni pour le projet.
  * Les données et la voix : consignes.js ; la logique (qui, quoi, quand) : BAT Studio, server/consignes.mjs.
  */
@@ -130,7 +131,7 @@
     b.setAttribute('aria-label', `Plus d’actions : ${nom}`); b.title = 'Plus d’actions';
     b.setAttribute('aria-haspopup', 'menu');
     b.innerHTML = '<span class="olda-i olda-i--menu" aria-hidden="true"></span>';
-    b.addEventListener('click', () => { const r = b.getBoundingClientRect(); menuDe(b.closest('[data-cle]'), { x: r.right, y: r.bottom + 4, droite: true, source: b }); });
+    b.addEventListener('click', () => { const r = b.getBoundingClientRect(), n = b.closest('[data-cle]'); selDe(n.dataset.cle).ouvrirMenu(n, { x: r.right, y: r.bottom + 4, droite: true, source: b }); });
     return b;
   }
 
@@ -245,7 +246,7 @@
   function peindre(){
     const d = C.donnees();
     if (!d) return;
-    if (menu) { repeindre = true; return; }   // un menu ouvert ne disparaît pas sous la souris : on redessine à sa fermeture
+    if (menuOuvert()) { repeindre = true; return; }   // un menu ouvert ne disparaît pas sous la souris : on redessine à sa fermeture
     registre.clear();
     const cles = clesDe(d);
     for (const [cle, de] of masques) if (!cles[de].has(cle)) masques.delete(cle);
@@ -283,18 +284,13 @@
     if (!arP.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', 'Aucun projet archivé. « Archiver » sur un projet le range ici, sans rien changer pour les autres.'));
   }
 
-  // --- RANGER (ma vue seulement) : archiver, supprimer, remettre — tout de suite à l'écran, « Annuler » dans le message.
-  const MOTS = { archive: 'Archivé.', supprime: 'Retiré de ta vue.' };
-  async function ranger(cle, etat, de, { annulable = true } = {}){
-    masques.set(cle, de); peindre();
-    try {
-      await api('/api/consignes/vue', { qui: qui(), cle, etat });
-      const avant = de === 'archives' ? 'archive' : '';
-      if (etat && annulable) toast(MOTS[etat], { action: { label: 'Annuler', onClick: () => { masques.delete(cle); ranger(cle, avant, de === 'vue' ? 'archives' : 'vue', { annulable: false }); } } });
-    } catch (e) {
-      masques.delete(cle); peindre();
-      toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true });
-    }
+  // --- RANGER (ma vue seulement) : archiver, supprimer, remettre — tout de suite à l'écran ; selection.js dit le résultat
+  // (« Annuler » compris) et demande confirmation avant de supprimer. Une erreur remet tout et remonte à selection.js.
+  async function ranger(cles, etat, de){
+    for (const cle of cles) masques.set(cle, de);
+    peindre();
+    try { for (const cle of cles) await api('/api/consignes/vue', { qui: qui(), cle, etat }); }
+    catch (e) { for (const cle of cles) masques.delete(cle); peindre(); C.relever().then(peindre); throw e; }
     C.relever().then(peindre);
   }
 
@@ -349,9 +345,9 @@
       g.append(t);
     }
     if (CLE_OK.test(cle) && !compact) {
-      g.append(archive ? rond('retour', `Remettre ${nom} dans ma vue`, () => ranger(cle, '', 'archives'))
-        : rond('boite', `Archiver ${nom}`, () => ranger(cle, 'archive', 'vue')));
-      g.append(rond('supprimer', `Supprimer ${nom} de ma vue`, () => ranger(cle, 'supprime', archive ? 'archives' : 'vue'), true));
+      g.append(archive ? rond('retour', `Remettre ${nom} dans ma vue`, () => selDe(cle).remettre([cle]))
+        : rond('boite', `Archiver ${nom}`, () => selDe(cle).archiver([cle])));
+      g.append(rond('supprimer', `Supprimer ${nom} de ma vue`, () => selDe(cle).supprimer([cle]), true));
     }
     return g;
   }
@@ -378,65 +374,16 @@
     C.relever().then(peindre);
   }
 
-  // --- LE MENU (clic droit ou « ⋯ ») : ce qu'on peut faire de l'élément, au même endroit pour tout.
-  let menu = null, menuSource = null, repeindre = false;
-  function fermerMenu(){
-    if (!menu) return;
-    const s = menuSource; menu.remove(); menu = null; menuSource = null;
-    if (s?.isConnected && (document.activeElement === document.body || !document.activeElement)) s.focus({ preventScroll: true });
-    if (repeindre) { repeindre = false; peindre(); }
-  }
-  function remplirMenu(items){
-    menu.replaceChildren();
-    for (const it of items) {
-      if (it === '-') { menu.append(el('hr')); continue; }
-      const b = el('button', it.danger ? 'm-menu__danger' : '', it.label); b.type = 'button';
-      b.setAttribute('role', 'menuitem');
-      if (it.sous) b.setAttribute('aria-haspopup', 'menu');
-      b.addEventListener('click', () => {
-        if (it.retour) { remplirMenu(it.retour); placerMenu(); return; }
-        if (it.sous) return ouvrirSous(it);
-        fermerMenu(); it.fn();
-      });
-      menu.append(b);
-    }
-    menu.querySelector('button')?.focus({ preventScroll: true });
-  }
-  function placerMenu(){
-    const { x, y, droite } = menu._ou, r = menu.getBoundingClientRect(), m = 8;
-    let l = droite ? x - r.width : x, t = y;
-    if (l + r.width > innerWidth - m) l = innerWidth - r.width - m;
-    if (t + r.height > innerHeight - m) t = Math.max(m, (droite ? y - 8 - 44 : y) - r.height);
-    menu.style.left = Math.max(m, l) + 'px'; menu.style.top = Math.max(m, t) + 'px';
-  }
-  function ouvrirMenu(items, ou){
-    fermerMenu();
-    menu = el('div', 'm-menu sv-menu'); menu.setAttribute('role', 'menu');
-    menu._ou = ou; menuSource = ou.source || null;
-    document.body.append(menu);
-    remplirMenu(items); placerMenu();
-  }
-  // Un sous-menu (« Déplacer vers… ») prend la place du menu, avec « Retour » en tête.
-  async function ouvrirSous(it){
-    const m = menu;
-    m.replaceChildren(el('p', 'sv-menu-attente', 'Un instant…'));
-    let items;
-    try { items = await it.sous(); } catch (e) { if (menu === m) fermerMenu(); return toast(e.message, { erreur: true }); }
-    if (menu !== m) return;
-    remplirMenu([{ label: '‹ Retour', retour: it.parent }, '-', ...items]);
-    placerMenu();
-  }
-  function itemsDe(cle){
-    const x = registre.get(cle); if (!x) return null;
-    const archiver = { label: 'Archiver', fn: () => ranger(cle, 'archive', 'vue') };
-    const supprimer = { label: x.p ? 'Supprimer de ma vue' : 'Supprimer', danger: true, fn: () => ranger(cle, 'supprime', x.archive ? 'archives' : 'vue') };
-    const remettre = { label: 'Remettre dans ma vue', fn: () => ranger(cle, '', 'archives') };
+  // --- LE MENU ET LA SÉLECTION : le standard commun (selection.js) — clic droit, ⌘/Maj + clic, la case ronde,
+  // Archiver / Supprimer (avec confirmation) pour un élément ou toute la sélection. Ici, les actions propres seulement.
+  function actionsDe(cle){
+    const x = registre.get(cle); if (!x) return [];
     if (x.c) {
       const c = x.c;
       const copier1 = { label: 'Copier le message', fn: async () => { try { await copier([c.phrase, c.detail].filter(Boolean).join('\n')); } catch (e) { toast(e.message, { erreur: true }); } } };
-      if (x.archive) return [remettre, copier1, '-', supprimer];
+      if (x.archive) return [copier1];
       const rep = x.attente ? [] : reponses(c).map(a => ({ label: a.label, fn: () => repondre(c, a, x.li) }));
-      return [...rep, ...(rep.length ? ['-'] : []), copier1, '-', archiver, supprimer];
+      return [...rep, ...(rep.length ? ['-'] : []), copier1];
     }
     const p = x.p;
     const nom = [p.client, p.projet].filter(Boolean).join(' · ');
@@ -444,36 +391,32 @@
     const planning = { label: 'Voir le planning', fn: () => ouvrirLien(PLANNING) };
     const bat = /^devis-/.test(p.projetId) ? [] : [{ label: 'Ouvrir le BAT', fn: () => ouvrirBat(`/?projet=${encodeURIComponent(p.projetId)}`) }];
     const dep = { label: 'Déplacer vers…', sous: async () => (await lesSections()).map(z => ({ label: z.name, fn: () => deplacer(p, z) })) };
-    if (x.archive) return [remettre, dep, planning, ...bat, copierNom, '-', supprimer];
-    return [dep, planning, ...bat, copierNom, '-', archiver, supprimer];
+    return [dep, planning, ...bat, copierNom];
   }
-  function menuDe(cible, ou){
-    const items = cible && itemsDe(cible.dataset.cle);
-    if (!items) return;
-    for (const it of items) if (it?.sous) it.parent = items;
-    ouvrirMenu(items, ou);
-  }
-  document.addEventListener('contextmenu', e => {
-    const cible = e.target.closest?.('[data-cle]');
-    if (!cible || e.target.closest('.sv-menu')) return;
-    if (String(getSelection?.() || '').trim() && cible.contains(getSelection().anchorNode)) return;   // un texte sélectionné : le menu du navigateur (Copier)
-    e.preventDefault();
-    menuDe(cible, { x: e.clientX, y: e.clientY, source: cible.querySelector('.sv-rond') });
+  const nomDe = cle => {
+    const x = registre.get(cle);
+    if (x?.c) return x.c.client || aFaire(x.c) || x.c.phrase;
+    if (x?.p) return [x.p.client || 'Client', x.p.projet].filter(Boolean).join(' · ');
+    return '';
+  };
+  const gestion = mot => ({
+    items: '[data-cle]', id: n => n.dataset.cle, nom: nomDe, mot,
+    actions: ids => (ids.length === 1 ? actionsDe(ids[0]) : []),
+    archive: () => mode === 'archives',
+    archiver: ids => ranger(ids, 'archive', 'vue'),
+    desarchiver: ids => ranger(ids, '', 'archives'),
+    remettre: 'Remettre dans ma vue',
+    supprimer: ids => ranger(ids, 'supprime', mode === 'archives' ? 'archives' : 'vue'),
+    definitif: ids => `${ids.length > 1 ? 'Ils sont retirés' : 'Il est retiré'} de ta vue seulement : rien ne change pour les autres ni pour le projet.`,
   });
-  document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) fermerMenu(); }, true);
-  addEventListener('resize', fermerMenu);
-  addEventListener('blur', fermerMenu);
-  document.addEventListener('scroll', e => { if (menu && !menu.contains(e.target)) fermerMenu(); }, true);
-  document.addEventListener('keydown', e => {
-    if (!menu) return;
-    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); fermerMenu(); return; }
-    const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
-    const aller = k => { e.preventDefault(); bs[(k + bs.length) % bs.length]?.focus(); };
-    if (e.key === 'ArrowDown') aller(i + 1);
-    else if (e.key === 'ArrowUp') aller(i < 0 ? -1 : i - 1);
-    else if (e.key === 'Home') aller(0);
-    else if (e.key === 'End') aller(-1);
-  });
+  const S = window.oldaSelection;
+  const selMoi = S.liste($('#sv-moi'), gestion({ un: 'consigne', plusieurs: 'consignes', feminin: true }));
+  const selProjets = S.liste($('#sv-projets'), gestion({ un: 'projet', plusieurs: 'projets' }));
+  const selDe = cle => (cle.startsWith('c:') ? selMoi : selProjets);
+  const menuOuvert = () => S.ouvert();
+  // Un menu ouvert ne disparaît pas sous la souris : on redessine à sa fermeture.
+  let repeindre = false;
+  addEventListener('olda:menu-ferme', () => { if (repeindre) { repeindre = false; peindre(); } });
 
   // À faire | Archives
 
@@ -545,6 +488,6 @@
     const s = JSON.stringify(e.detail);
     if (s !== dernier) { dernier = s; peindre(); }
   });
-  setInterval(() => { if (!menu) peindre(); }, 60000);   // « il y a 12 min » avance
+  setInterval(() => { if (!menuOuvert()) peindre(); }, 60000);   // « il y a 12 min » avance
   if (window.oldaMessages) demarrer(); else addEventListener('load', demarrer);
 })();

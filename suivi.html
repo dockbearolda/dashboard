@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- LES NOTIFICATIONS (ex-Suivi, 06/12/2026) : ce que chacun doit faire, dit comme quelqu'un à côté, et où en est chaque projet.
-     Remplace la bulle Tâches. S'ouvre dans un onglet du Dashboard (le compteur sous le prénom). Tout se gère au clic droit. Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
+     Remplace la bulle Tâches. S'ouvre dans un onglet du Dashboard (le compteur sous le prénom). Tout se gère au clic droit, seul ou à plusieurs (selection.js). Les données : BAT Studio, GET /api/consignes (server/consignes.mjs), via consignes.js.
      Charte Montagne : à gauche ce que je fais, au centre mes projets en grand (plus de colonne « Chez les autres », 06/12/2026). -->
 <html lang="fr">
 <head>
@@ -20,10 +20,10 @@
     .sv-c.sv-retard { border-color: var(--warn); }
     /* UNE SEULE ÉCHELLE (06/12/2026, Charlie : « trop de polices différentes ») : tout le contenu en 16 px ; le nom en 600, le reste en 400, en gris.
        Seuls les boutons gardent leur taille de charte (14). Plus de 12, plus de 700. */
-    .sv-titre, .sv-quoi, .sv-vide, .sv-p-nom, .sv-p-ou, .sv-menu-attente { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); overflow-wrap: anywhere; }
+    .sv-titre, .sv-quoi, .sv-vide, .sv-p-nom, .sv-p-ou { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); overflow-wrap: anywhere; }
     .sv-titre, .sv-p-nom { font-weight: var(--graisse-note); color: var(--ink); }
     .sv-titre span, .sv-p-nom span { font-weight: var(--graisse-texte); color: var(--muted); }
-    .sv-quoi, .sv-p-ou, .sv-menu-attente { font-weight: var(--graisse-texte); color: var(--muted); }
+    .sv-quoi, .sv-p-ou { font-weight: var(--graisse-texte); color: var(--muted); }
     .sv-quoi .sv-tard { color: var(--warn); }
     /* La bulle de famille : une pilule (nom · pastille du nombre · chevron), comme le bouton Notifications. */
     .sv-groupe { display: flex; align-items: center; gap: var(--pas-2); box-sizing: border-box; min-height: 44px; margin: var(--pas-2) 0 0; padding: 0 var(--pas-3) 0 var(--pas-3); border: 1px solid var(--card-border); border-radius: var(--pilule); background: var(--surface); cursor: pointer; font-size: var(--fs-texte); line-height: var(--ligne-texte); font-weight: var(--graisse-note); color: var(--ink); transition: background-color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease); }
@@ -59,11 +59,9 @@
     .sv-c-haut > :first-child { flex: 1; min-width: 0; }
     .sv-rond { margin: -10px -12px -10px 0; }
     .sv-p-tete .sv-rond { margin: -10px -14px -10px auto; align-self: flex-start; }
-    /* Le menu (clic droit ou « ⋯ ») : posé à la souris, jamais hors de l'écran. */
-    .sv-menu { position: fixed; z-index: 60; max-height: calc(100vh - 16px); overflow-y: auto; }
-    .sv-menu button:focus-visible { outline: none; box-shadow: var(--ring); }
   </style>
   <script src="messages.js" defer></script>
+  <script src="selection.js" defer></script>
   <script src="barre.js" defer></script>
   <script src="consignes.js" defer></script>
   <script src="demande-bat.js" defer></script>
