@@ -72,3 +72,10 @@
 .bc-remarque__tete { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-2); margin: 0; }
 .bc-remarque__quoi { font-size: var(--fs-mini); color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .bc-remarque__texte { margin: 0; font-size: var(--fs-note); line-height: var(--ligne-texte); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+/* Les fichiers d'un projet (07/12/2026) : une ligne par fichier, le nom entier (jamais coupé), sa taille à droite. */
+.bc-fichiers { display: flex; flex-direction: column; gap: var(--pas-1); }
+.bc-fichier { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--pas-2); min-height: var(--cible); padding: var(--pas-1) var(--pas-2); border-radius: var(--radius-ligne); color: inherit; text-decoration: none; }
+.bc-fichier:hover { background: var(--surface-doux); }
+.bc-fichier:focus-visible { outline: none; box-shadow: var(--ring); }
+.bc-fichier__nom { font-size: var(--fs-note); overflow-wrap: anywhere; }
+.bc-fichier__taille { font-size: var(--fs-mini); color: var(--muted); white-space: nowrap; }

@@ -262,6 +262,7 @@
       else {
         bloc.append(rangee(TYPES[p.type] || 'Projet', [APPS[p.source] || p.source, p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ')));
         if (p.reference) bloc.append(rangee('Référence', p.reference));
+        bloc.append(recapBase(p));
       }
       const liens = el('div', 'bc-liens');
       if (p.url) liens.append(lien(p, 'Ouvrir dans ' + (APPS[p.source] || 'son app')));
@@ -401,6 +402,67 @@
     }
     return boite;
   }
+  // ------------------------------------------------------------ LES FICHIERS D'UN PROJET (la base commune)
+  // Charlie (07/12/2026) : « dans le projet doivent apparaître le PDF, le lien client et les fichiers de découpe : tout ce
+  // dont j'ai besoin pour chaque projet s'y trouve ». Les apps (Trotec Maker…) envoient chaque fichier fait pour un client
+  // dans la base commune (olda-base, element_fichiers) ; le lien client est le champ `lien` de l'élément. Le même récap
+  // que BAT Studio — BAT · Découpe · Devis · Lien —, puis tous les fichiers, chacun s'ouvre (un PDF dans un onglet).
+  const fichiersDe = new Map();   // source|ref → { charge } | { erreur } | [fichiers]
+  const GENRES = { bat: 'BAT', production: 'Découpe', devis: 'Devis', fichier: 'Fichier' };
+  const ORDRE = ['bat', 'production', 'devis', 'fichier'];
+  const urlFichier = (f) => '/base/fichiers/' + f.id;
+  function lireFichiers(p) {
+    const k = cle(p);
+    if (fichiersDe.has(k) && !fichiersDe.get(k).erreur) return;
+    fichiersDe.set(k, { charge: true });
+    const fin = (v) => { fichiersDe.set(k, v); if (projetChoisi() && cle(projetChoisi()) === k) rendreFiche(); };
+    api('/elements/' + p.source + '/' + encodeURIComponent(p.ref) + '/fichiers')
+      .then((d) => fin((d.fichiers || []).slice().sort((a, b) => ORDRE.indexOf(a.genre) - ORDRE.indexOf(b.genre) || a.nom.localeCompare(b.nom, 'fr', { numeric: true }))),
+        () => fin({ erreur: true }));
+  }
+  function recapBase(p) {
+    lireFichiers(p);
+    const v = fichiersDe.get(cle(p)) || { charge: true };
+    const liste = Array.isArray(v) ? v : [];
+    const att = v.charge ? '…' : 'pas encore';
+    const de = (g) => liste.filter((f) => f.genre === g);
+    const [bat] = de('bat'), dec = de('production'), [dv] = de('devis');
+    const valide = p.etat === 'valide', modif = p.etat === 'modif';
+    const boite = el('div', 'bc-pieces');
+    const grille = el('div', 'm-recap');
+    grille.setAttribute('role', 'group'); grille.setAttribute('aria-label', 'Récap : BAT, découpe, devis, lien client');
+    grille.append(
+      tuile('bat', 'BAT', bat ? 'PDF' : att, { ouvrir: bat && urlFichier(bat), ton: bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: bat ? 'Voir le BAT : ' + bat.nom : 'Pas encore de BAT en PDF' }),
+      tuile('telecharger', 'Découpe', dec.length ? dec.length + (dec.length > 1 ? ' fichiers' : ' fichier') : att, { ouvrir: dec[0] && urlFichier(dec[0]), titre: dec.length ? 'Ouvrir ' + dec[0].nom + (dec.length > 1 ? ' (tous sont listés dessous)' : '') : 'Pas encore de fichier de découpe' }),
+      tuile('devis', 'Devis', dv ? 'PDF' : att, { ouvrir: dv && urlFichier(dv), titre: dv ? 'Voir le devis : ' + dv.nom : 'Pas encore de devis' }),
+      tuile('lien', 'Lien', p.lien ? (valide ? 'validé' : modif ? 'remarque' : 'copier') : 'à envoyer', { copier: p.lien, ton: p.lien && (valide ? 'ok' : 'attente'), titre: p.lien ? 'Copier le lien client : ' + p.lien : 'Pas encore de lien client' }),
+    );
+    boite.append(grille);
+    if (p.lien) {
+      const a = el('a', 'olda-btn olda-btn--doux olda-btn--compact bc-lien');
+      a.href = p.lien; a.target = '_blank'; a.rel = 'noopener';
+      a.append(el('span', 'olda-i olda-i--lien'), el('span', '', 'Ouvrir la page du client'));
+      a.firstChild.setAttribute('aria-hidden', 'true');
+      boite.append(a);
+    }
+    if (v.erreur) boite.append(el('p', 'bc-muet bc-pieces__note', 'Les fichiers ne se lisent pas : rechargez la page dans un instant.'));
+    else if (liste.length) {
+      // La colonne ne défile pas : les 8 plus utiles (BAT, découpes, devis), le nombre des autres dessous.
+      const MAX = 8, ul = el('div', 'bc-fichiers');
+      for (const f of liste.slice(0, MAX)) {
+        const a = el('a', 'bc-fichier');
+        a.href = urlFichier(f); a.target = '_blank'; a.rel = 'noopener';
+        a.title = 'Ouvrir ' + f.nom;
+        a.append(el('span', 'olda-pastille', GENRES[f.genre] || 'Fichier'), el('span', 'bc-fichier__nom', f.nom), el('span', 'bc-fichier__taille', taille(f.taille)));
+        ul.append(a);
+      }
+      boite.append(ul);
+      if (liste.length > MAX) boite.append(el('p', 'bc-muet bc-pieces__note', '+ ' + (liste.length - MAX) + ' autres fichiers'));
+    }
+    return boite;
+  }
+  const taille = (o) => (o >= 1e6 ? (o / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : Math.max(1, Math.round(o / 1e3)) + ' Ko');
+
   // Une tuile du récap : <a> qui montre (ouvrir), <button> qui copie (copier), ou <button disabled> (pointillée).
   function tuile(icone, nom, mot, { ouvrir, copier, ton, titre }) {
     const t = el(ouvrir ? 'a' : 'button', 'm-recap__piece' + (ton ? ' m-recap__piece--' + ton : ''));
