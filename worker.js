@@ -55,6 +55,13 @@ export default {
     if (url.pathname.startsWith('/catalogue/')) {
       return env.CATALOGUE.fetch(new Request('https://catalogue.interne' + url.pathname.slice('/catalogue'.length) + url.search, request));
     }
+    // LA VERSION PUBLIÉE (07/12/2026) : mise-a-jour.js la compare à celle de la page ouverte et recharge le Dashboard
+    // des collègues à la prochaine absence. Change à chaque « wrangler deploy » (liaison version_metadata).
+    if (url.pathname === '/version') {
+      return new Response(JSON.stringify({ id: env.VERSION.id, depuis: env.VERSION.timestamp }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' },
+      });
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     const r = await env.ASSETS.fetch(request);
     const h = new Headers(r.headers);
