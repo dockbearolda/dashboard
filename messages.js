@@ -16,6 +16,16 @@
  *            | 'client' (07/12/2026) : la recherche commune (recherche.js) — derniers clients au focus, suggestions en
  *              tapant ; un client choisi remplit les champs encore vides de la fenêtre nommés email, telephone, adresse,
  *              siret, societe ou code, et la réponse porte clientId (sa fiche dans la base commune, sinon null).
+ *            | 'telephone' (07/12/2026) : OBLIGATOIRE, « 0 » accepté (le client n'en a pas donné). Rendu au format
+ *              0690123456 ; « Ouvrir WhatsApp » sous le champ ouvre la discussion. Déjà connu du client (base commune) :
+ *              pré-rempli. Avec un champ « client », le numéro va dans la fiche du client à la validation.
+ *
+ *   oldaTelephone (07/12/2026, même règle que olda-base/src/telephone.js — les garder pareilles) :
+ *     normaliser(v) → '0690123456' | '+17215551234' (étranger) | '0' (pas de numéro) | '' (illisible)
+ *     whatsapp(v, texte?) → 'https://wa.me/590690123456…' ou '' (0, absent, illisible)
+ *     message(v) → '' si le numéro va, sinon ce qu'il faut dire (« Le téléphone, ou 0 s'il n'en donne pas. »)
+ *     enregistrer({ client, clientId, telephone }) → Promise : le numéro dans la fiche du client (base commune)
+ *     connu(nom, clientId?) → Promise<'0690123456' | ''> : le numéro déjà dans la fiche de ce client (pré-remplir)
  *
  * Les toasts paraissent EN HAUT, au centre, dans toutes les applis (22/11/2026, Charlie : en bas
  * ils gênaient). Réglages par l'appli (variables CSS sur :root) : --olda-message-haut (écart au
@@ -78,6 +88,15 @@
   .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
   .champ :is(input,select):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
+  .champ .erreur{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--rouge); }
+  .tel-suite{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
+  .tel-suite small{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--encre-2); }
+  .wa{ flex:none; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border-radius:var(--pilule, 999px);
+    border:1px solid var(--filet); color:var(--ardoise); font-size:var(--fs-note, 14px); font-weight:600; text-decoration:none; }
+  .wa:hover{ background:var(--survol); }
+  .wa:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+  .wa[aria-disabled="true"]{ opacity:.45; pointer-events:none; }
+  .wa svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .pied{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--filet); }
   .btn{ min-height:44px; padding:0 18px; border-radius:var(--pilule, 999px); border:1px solid transparent;
     display:inline-flex; align-items:center; justify-content:center; font-size:var(--fs-texte, 16px); font-weight:600; white-space:nowrap;
@@ -113,6 +132,50 @@
     (document.body || document.documentElement).appendChild(hote);
   }
   const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+
+  // ---------- Le téléphone du client (07/12/2026) ----------
+  // Charlie : « téléphone obligatoire sur tout nouvel enregistrement, mais 0 accepté ; format 0612345678 (Saint-Martin) ;
+  // un bouton WhatsApp qui ouvre directement la discussion ; le numéro sauvegardé ou mis à jour dans la base client ».
+  const DOM = { '0590': '590', '0690': '590', '0691': '590', '0594': '594', '0694': '594', '0596': '596', '0696': '596', '0697': '596',
+    '0262': '262', '0263': '262', '0692': '262', '0693': '262', '0269': '262', '0639': '262', '0508': '508' };
+  const INDICATIFS = ['590', '594', '596', '262', '508', '33'];
+  function normaliser(v){
+    const brut = String(v ?? '').trim();
+    if (!brut) return '';
+    let n = brut.replace(/[^\d+]/g, '');
+    if (/^\+?0+$/.test(n)) return '0';
+    if (n.startsWith('00')) n = '+' + n.slice(2);
+    const ch = n.replace(/\D/g, '');
+    if (n.startsWith('+')) {
+      for (const ind of INDICATIFS) {
+        if (!ch.startsWith(ind)) continue;
+        const reste = ch.slice(ind.length).replace(/^0/, '');
+        if (reste.length === 9) return '0' + reste;
+      }
+      return ch.length >= 8 && ch.length <= 15 ? '+' + ch : '';
+    }
+    if (/^0\d{9}$/.test(ch)) return ch;
+    if (/^[1-9]\d{8}$/.test(ch)) return '0' + ch;
+    if (/^(590|594|596|262|508)\d{9}$/.test(ch)) return '0' + ch.slice(3);
+    if (/^33\d{9}$/.test(ch)) return '0' + ch.slice(2);
+    return '';
+  }
+  const utile = v => { const n = normaliser(v); return n && n !== '0' ? n : ''; };
+  function whatsapp(v, texte = ''){
+    const n = utile(v);
+    if (!n) return '';
+    return 'https://wa.me/' + (n.startsWith('+') ? n.slice(1) : (DOM[n.slice(0, 4)] || '33') + n.slice(1)) + (texte ? '?text=' + encodeURIComponent(texte) : '');
+  }
+  const message = v => !String(v ?? '').trim() ? 'Le téléphone du client, ou 0 s’il n’en donne pas.'
+    : normaliser(v) ? '' : 'Numéro illisible : 10 chiffres, par exemple 0690 12 34 56 (ou +1 721… pour l’étranger).';
+  async function enregistrerTel({ client = '', clientId = null, telephone = '' } = {}){
+    if (!utile(telephone) || (!String(client).trim() && !clientId)) return null;
+    const T = await chargerTrouver();
+    if (!T?.contact) throw new Error('La base client ne répond pas.');
+    return T.contact({ client, clientId, telephone: utile(telephone) });
+  }
+  const connu = (nom, clientId) => chargerTrouver().then(T => T?.telephoneDe?.(nom, clientId) || '').catch(() => '');
+  window.oldaTelephone = { normaliser, whatsapp, message, enregistrer: enregistrerTel, connu };
 
   // Trois messages au plus à l'écran : le plus ancien laisse sa place.
   function toast(texte, { action = null, erreur = false, ms, onFermer = null } = {}){
@@ -160,13 +223,25 @@
           if (c.valeur != null) i.value = String(c.valeur);
         } else {
           i = el('input'); i.autocomplete = 'off'; i.spellcheck = false;
+          if (c.type === 'telephone') { i.type = 'tel'; i.inputMode = 'tel'; i.autocomplete = 'tel'; i.placeholder = '0690 12 34 56 — ou 0 s’il n’en donne pas'; }
           if (c.type === 'nombre') { i.inputMode = 'numeric'; i.pattern = '[0-9]*'; i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); }; }
           if (c.valeur != null) i.value = String(c.valeur);
           if (c.placeholder) i.placeholder = c.placeholder;
         }
         i.name = c.nom; l.append(i); corps.append(l);
+        if (c.type === 'telephone') telephone(l, i);
         return [c, i];
       });
+      // Le téléphone pré-rempli de la fiche du client, quand on le connaît (au nom tapé, ou choisi dans la recherche).
+      const champClient = entrees.find(([c]) => c.nom === 'client')?.[1];
+      const champTel = entrees.find(([c]) => c.type === 'telephone')?.[1];
+      if (champClient && champTel) {
+        const preremplir = () => connu(champClient.value, champClient.dataset.clientId).then(t => {
+          if (t && !champTel.value.trim()) { champTel.value = t; champTel.dispatchEvent(new Event('input', { bubbles: true })); }
+        });
+        champClient.addEventListener('change', preremplir);
+        if (champClient.value.trim()) preremplir();
+      }
       // Le champ « client » : la recherche commune, qui remplit ce qui reste vide dans la fenêtre.
       for (const [c, i] of entrees) {
         if (c.type !== 'client') continue;
@@ -194,16 +269,46 @@
         const v = {};
         for (const [c, i] of entrees) {
           const brut = i.value.trim();
+          if (c.type === 'telephone') {
+            // Obligatoire sur tout enregistrement (requis n'y change rien) ; « 0 » passe.
+            const dire = message(brut);
+            if (dire) { i.__erreur(dire); i.focus(); return; }
+            v[c.nom] = normaliser(brut);
+            continue;
+          }
           if (c.requis !== false && !brut) { i.focus(); return; }
           v[c.nom] = c.type === 'nombre' ? Number(brut) : brut;
           if (c.type === 'client') v.clientId = i.dataset.clientId || null;
         }
+        // Le numéro va dans la fiche du client (base commune), sans retenir la fenêtre.
+        const tel = entrees.find(([c]) => c.type === 'telephone');
+        if (tel && v.client) enregistrerTel({ client: v.client, clientId: v.clientId || null, telephone: v[tel[0].nom] })
+          .catch(() => toast('Le numéro n’a pas pu aller dans la base client : il reste avec cet enregistrement.', { erreur: true }));
         finir(v);
       };
       d.showModal();
       // Détruire demande un geste visé : le focus va sur « Annuler ». Un champ, lui, prend le focus.
       (entrees[0]?.[1] || (choix ? boutons.find(b => b.classList.contains('principal')) || boutons[0] : danger ? non : oui)).focus();
     });
+  }
+
+  // Le champ téléphone : remis au format en sortant du champ, l'erreur dite dessous, « Ouvrir WhatsApp » à côté.
+  const ICONE_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/></svg>';
+  function telephone(label, i){
+    const suite = el('div', 'tel-suite');
+    const aide = el('small', '', '');
+    const wa = el('a', 'wa'); wa.target = '_blank'; wa.rel = 'noopener'; wa.innerHTML = ICONE_WA; wa.append('Ouvrir WhatsApp');
+    const erreur = el('span', 'erreur'); erreur.hidden = true; erreur.setAttribute('role', 'alert');
+    suite.append(aide, wa); label.append(erreur, suite);
+    const maj = () => {
+      const lien = whatsapp(i.value);
+      if (lien) { wa.href = lien; wa.removeAttribute('aria-disabled'); wa.tabIndex = 0; } else { wa.removeAttribute('href'); wa.setAttribute('aria-disabled', 'true'); wa.tabIndex = -1; }
+      aide.textContent = normaliser(i.value) === '0' ? 'Pas de numéro : WhatsApp ne s’ouvrira pas.' : '';
+    };
+    i.__erreur = t => { erreur.textContent = t; erreur.hidden = false; };
+    i.addEventListener('input', () => { erreur.hidden = true; maj(); });
+    i.addEventListener('blur', () => { const n = normaliser(i.value); if (n && n !== i.value) { i.value = n; maj(); } });
+    maj();
   }
 
   window.oldaMessages = {
