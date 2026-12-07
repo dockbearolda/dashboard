@@ -298,7 +298,7 @@
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.8), 0 40px 90px rgba(32,41,48,.35); }
   #lire::backdrop{ background:rgba(32,41,48,.5); }   /* voile sans flou : flouter tout l'écran coûte cher */
   .lire{ display:flex; flex-direction:column; align-items:center; gap:14px; padding:28px 24px 22px; text-align:center; }
-  .lire > .avatar{ width:72px; height:72px; font-size:30px; /* charte-ok : l'initiale dans l'avatar de 72 px */ background:#fff; box-shadow:inset 0 0 0 1px rgba(var(--a),.3), 0 0 0 6px rgba(var(--a),.12); }
+  .lire > .avatar{ width:72px; height:72px; font-size:var(--fs-grand, 26px); background:#fff; box-shadow:inset 0 0 0 1px rgba(var(--a),.3), 0 0 0 6px rgba(var(--a),.12); }
   .lire-de{ font-size:var(--fs-titre, 20px); font-weight:700; letter-spacing:-.015em; }
   .lire-sous{ display:inline-flex; align-items:center; gap:5px; margin-top:2px; font-size:var(--fs-note, 14px); font-weight:600; color:rgb(var(--a)); }
   .lire-txt{ align-self:stretch; max-height:40dvh; overflow-y:auto; padding:16px 18px; border-radius:var(--radius, 22px); background:#fff; box-shadow:inset 0 0 0 1.5px rgba(var(--a),.35);
