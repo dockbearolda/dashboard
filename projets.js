@@ -1,8 +1,12 @@
 /* MES PROJETS CLIENTS (07/12/2026, Charlie : « un même accès rapide et direct à mes projets clients, dans BAT Studio,
  * Devis textile, Trotec Maker et toutes celles où c'est possible, sans jamais perdre mon travail en cours »).
  *
- * Un bouton « Mes projets » sur la barre OLDA (juste après le fil d'Ariane, jamais en haut à droite : c'est la place
- * des Réglages), qui ouvre un tiroir à gauche : recherche (client, projet), « À moi » / « Tous », tri par date ou par
+ * LA PLACE DU BOUTON (07/12/2026, Charlie : « sur la barre, ça casse le fil d'Ariane ; un autre emplacement normalisé ») :
+ * en haut de la colonne de gauche, JUSTE À DROITE DE « Nouveau … », même hauteur, dans toutes les applis. C'est là qu'on
+ * commence un travail (Nouveau) et qu'on en reprend un (Mes projets) ; la barre garde son fil, le haut à droite ses
+ * Réglages. « Nouveau » ne bouge pas (même x, même y) : il rétrécit seulement de la place du bouton (44 px + 8).
+ * Un écran sans « Nouveau » (une liste, des réglages) n'a pas de bouton : ⌘/Ctrl + O ouvre le tiroir partout.
+ * Le tiroir s'ouvre à gauche : recherche (client, projet), « À moi » / « Tous », tri par date ou par
  * client, l'état de chaque projet (brouillon, envoyé, validé…). ⌘/Ctrl + O l'ouvre aussi, d'où que l'on soit.
  * Source unique : ce fichier, dans le dépôt du Dashboard (comme messages.js et barre.js). Shadow DOM : rien n'entre,
  * rien ne sort ; les jetons de olda.css (variables CSS) traversent, la charte Montagne est donc la même.
@@ -39,14 +43,16 @@
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
   svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 
-  /* Le bouton de la barre : une pilule douce, comme un outil de la barre. */
-  .ouvrir{ display:inline-flex; align-items:center; gap:var(--pas-1,6px); min-height:var(--cible,44px); padding:0 14px 0 12px; margin-left:var(--pas-2,8px);
+  /* Le bouton, à droite de « Nouveau … » : un rond de la hauteur de « Nouveau », voile ardoise (jamais plein : le seul bouton
+     plein de l'écran est l'action finale). Au doigt sur tablette, 52 px comme « Nouveau ». */
+  .ouvrir{ flex:none; display:grid; place-items:center; width:var(--cible,44px); height:var(--cible,44px); padding:0;
     border:0; border-radius:var(--pilule,999px); background:var(--duck-voile,rgba(74,98,116,.08)); color:var(--duck,#4a6274);
-    font-size:var(--fs-note,14px); font-weight:var(--graisse-note,600); white-space:nowrap; transition:background-color var(--dur-1,.12s); }
-  .ouvrir:hover{ background:var(--press,rgba(74,98,116,.12)); }
+    transition:background-color var(--dur-1,.12s), transform var(--dur-1,.12s); }
+  .ouvrir svg{ width:22px; height:22px; }
+  @media (hover:hover){ .ouvrir:hover{ background:var(--press,rgba(74,98,116,.12)); } }
+  @media (pointer:coarse) and (min-width:768px){ .ouvrir{ width:var(--tuile-tablette,52px); height:var(--tuile-tablette,52px); } }
   .ouvrir:active{ transform:scale(.97); }
   .ouvrir:focus-visible,.x:focus-visible,.seg button:focus-visible,.ligne:focus-visible{ outline:none; box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)); }
-  @media (max-width:699px){ .ouvrir .mot{ display:none; } .ouvrir{ padding:0 12px; } }
 
   /* Le tiroir : à gauche, là où l'on choisit dans toutes les applis. */
   .voile{ position:fixed; inset:0; z-index:2147482000; background:var(--voile,rgba(32,41,48,.36)); opacity:0; transition:opacity var(--dur-2,.2s); }
@@ -131,7 +137,7 @@
     // un élément « fixed » dans sa propre boîte).
     bouton = document.createElement('olda-projets');
     const shb = bouton.attachShadow({ mode: 'open' });
-    shb.innerHTML = `<style>${CSS}</style><div class="racine"><button type="button" class="ouvrir" aria-haspopup="dialog" title="Mes projets clients (⌘ O)">${I.dossier}<span class="mot">Mes projets</span></button></div>`;
+    shb.innerHTML = `<style>${CSS}</style><div class="racine"><button type="button" class="ouvrir" aria-haspopup="dialog" aria-label="Mes projets clients" title="Mes projets clients (⌘ O)">${I.dossier}</button></div>`;
     shb.querySelector('.ouvrir').onclick = ouvrirTiroir;
     hote = document.createElement('olda-projets-tiroir');
     document.body.append(hote);
@@ -178,19 +184,24 @@
     });
     placer();
   }
-  // Sur la barre : juste après le fil d'Ariane (barre.js le pose après .ob-filet), sinon après la marque.
+  // À droite du « Nouveau … » visible de l'en-tête d'une colonne (le premier, celui de gauche). Aucun : pas de bouton.
   function placer() {
     if (!bouton) return;
     if (!hote.isConnected) document.body.append(hote);
-    const barre = document.querySelector('.ob-barre');
-    if (!barre) { if (!bouton.isConnected) document.body.prepend(bouton); return; }
-    const apres = barre.querySelector('.ob-chemin, [data-ob-chemin]') || barre.querySelector('.ob-filet') || barre.querySelector('.ob-marque') || barre.querySelector('.ob-fil');
-    const parent = apres ? apres.parentNode : barre;
-    const ref = apres ? apres.nextSibling : barre.firstChild;
-    if (bouton.parentNode !== parent || bouton.previousSibling !== apres) parent.insertBefore(bouton, ref);
-    // Une barre qui range son fil par « order » (BAT Studio) : le bouton prend le même rang, il reste juste après lui.
-    const ordre = apres ? getComputedStyle(apres).order : '0', b = bouton.shadowRoot.querySelector('.ouvrir');
-    if (b.style.order !== ordre) b.style.order = ordre;
+    const nouveau = [...document.querySelectorAll('.olda-cote__tete > .olda-nouveau')].find((n) => n.offsetParent !== null);
+    if (!nouveau) { if (bouton.isConnected) bouton.remove(); return; }
+    if (bouton.previousSibling !== nouveau) nouveau.after(bouton);
+  }
+  // L'en-tête qui porte le bouton se met en ligne : « Nouveau » prend la place qui reste (le contrôle de la charte
+  // ne voit pas ce fichier, la règle vit ici, avec le bouton). Posée une fois, dans la page.
+  function regleEntete() {
+    if (document.getElementById('olda-projets-entete')) return;
+    const st = document.createElement('style');
+    st.id = 'olda-projets-entete';
+    st.textContent = '.olda-cote__tete:has(> olda-projets){flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--pas-2,8px)}'
+      + '.olda-cote__tete:has(> olda-projets) > .olda-nouveau{flex:1 1 auto;width:auto;min-width:0}'
+      + 'olda-projets{display:contents}';
+    document.head.append(st);
   }
 
   async function charger() {
@@ -317,7 +328,7 @@
   window.oldaProjets = {
     poser(o) {
       cfg = o;
-      const go = () => { monter(); placer(); };
+      const go = () => { regleEntete(); monter(); placer(); };
       if (document.body) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
     },
     ouvrir: ouvrirTiroir,
