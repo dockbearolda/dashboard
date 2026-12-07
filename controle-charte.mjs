@@ -20,7 +20,7 @@
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
 //   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
 //   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter au pied d'une colonne (il va en haut à gauche) ·
-//   référence cherchée par l'API (/api/toptex/product) sans oldaArticle (article.js : recherche, couleur en menu
+//   référence cherchée par l'API (/api/toptex/product, /api/catalogue/reference) sans oldaArticle (article.js : recherche, couleur en menu
 //   déroulant juste en dessous, repli hors API — le même flux dans toutes les applis).
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
@@ -213,7 +213,7 @@ for (const racine of racines) {
     if (lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) continue;
     if (/\.(html|js|mjs|jsx|tsx|ts)$/.test(f)) {
       if (lignes.some((l) => l.includes('oldaArticle.'))) utiliseArticle = true;
-      lignes.forEach((l, i) => { if (l.includes('/api/toptex/product') && !l.includes('charte-ok')) appelsApi.push(`${relative(process.cwd(), f)}:${i + 1}`); });
+      lignes.forEach((l, i) => { if (/\/api\/(toptex\/product|catalogue\/reference)/.test(l) && !l.includes('charte-ok')) appelsApi.push(`${relative(process.cwd(), f)}:${i + 1}`); });
     }
     let sel = '';   // la dernière ligne qui ouvre une règle CSS : son sélecteur
     lignes.forEach((ligne, i) => {
