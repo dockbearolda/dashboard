@@ -170,6 +170,7 @@
       // Le champ « client » : la recherche commune, qui remplit ce qui reste vide dans la fenêtre.
       for (const [c, i] of entrees) {
         if (c.type !== 'client') continue;
+        i.dataset.oldaClient = '';   // l'appli sait que la recherche commune s'en charge (pas de liste à elle en plus)
         const remplir = Object.fromEntries(entrees.filter(([x]) => ['email', 'telephone', 'adresse', 'siret', 'societe', 'code'].includes(x.nom)).map(([x, j]) => [x.nom, j]));
         chargerTrouver().then(T => T?.lier(i, { remplir, enLigne: true }));
       }
