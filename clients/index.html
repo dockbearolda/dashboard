@@ -3,6 +3,8 @@
      classés par secteur — DTF, Trotec, Sous-traitance, Autre — pour retrouver n'importe quelle info en un clin d'œil »).
      S'ouvre dans un onglet du Dashboard (l'entrée fixe en tête de la barre des apps). Les données : la base commune
      (olda-base) par le relais /base/ du Dashboard (worker.js). Clients en MAJUSCULES, projets en minuscules, partout.
+     La base est en deux (07/12/2026) : clients Pro et clients One Shot, côte à côte au-dessus de la liste (« À classer » seulement
+     tant qu'un client n'a pas de catégorie).
      Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
 <html lang="fr">
 <head>
@@ -26,6 +28,7 @@
       <div class="olda-cote__tete">
         <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
         <p class="olda-cote__note" id="bc-n-clients">Chargement</p>
+        <div class="m-segmente bc-cats" id="bc-cats" role="group" aria-label="Pro ou One Shot"></div>
       </div>
       <div class="olda-cote__corps">
         <nav class="olda-nav" id="bc-clients" aria-label="Clients"></nav>

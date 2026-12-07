@@ -4,6 +4,12 @@
 .olda-nav .bc-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bc-rien { padding: var(--pas-2) var(--pas-3); }
 
+/* La base en deux : Pro / One Shot (et À classer s'il en reste), les trois à la même largeur sous « Clients ». */
+.bc-cats { display: flex; margin-top: var(--pas-2); }
+.bc-cats button { flex: 1 1 0; min-width: 0; padding: 0 var(--pas-2); white-space: nowrap; }
+.bc-cats .bc-compte { margin-left: var(--pas-1); font-weight: var(--graisse-texte); color: var(--faint); font-variant-numeric: tabular-nums; }
+.bc-cats button[aria-pressed="true"] .bc-compte { color: var(--muted); }
+
 /* Au centre : les secteurs sous la recherche, puis le titre et son résumé. */
 .bc-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); margin-bottom: var(--pas-4); }
 .m-segmente .bc-compte { margin-left: var(--pas-1); font-weight: var(--graisse-texte); color: var(--faint); font-variant-numeric: tabular-nums; }
