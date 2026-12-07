@@ -184,7 +184,7 @@
     if (!hote.isConnected) document.body.append(hote);
     const barre = document.querySelector('.ob-barre');
     if (!barre) { if (!bouton.isConnected) document.body.prepend(bouton); return; }
-    const apres = barre.querySelector('.ob-chemin') || barre.querySelector('.ob-filet') || barre.querySelector('.ob-marque') || barre.querySelector('.ob-fil');
+    const apres = barre.querySelector('.ob-chemin, [data-ob-chemin]') || barre.querySelector('.ob-filet') || barre.querySelector('.ob-marque') || barre.querySelector('.ob-fil');
     const parent = apres ? apres.parentNode : barre;
     const ref = apres ? apres.nextSibling : barre.firstChild;
     if (bouton.parentNode !== parent || bouton.previousSibling !== apres) parent.insertBefore(bouton, ref);
