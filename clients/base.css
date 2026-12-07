@@ -80,3 +80,5 @@
 .bc-fichier { box-sizing: border-box; display: grid; place-items: center; min-width: var(--cible); height: var(--cible); padding: 0 var(--pas-2); border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); color: var(--ink); font-size: var(--fs-note); font-variant-numeric: tabular-nums; text-decoration: none; }
 .bc-fichier:hover { background: var(--surface-doux); border-color: var(--line-strong); }
 .bc-fichier:focus-visible { outline: none; box-shadow: var(--ring); }
+/* Supprimer ce client : isolé en bas de la fiche, aligné à gauche comme le texte. */
+.bc-supprimer { align-self: flex-start; margin-top: auto; }
