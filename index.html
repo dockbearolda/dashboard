@@ -689,6 +689,9 @@
 <script src="messages.js"></script>
 <script src="selection.js"></script>
 <script src="icones-apps.js"></script>
+<!-- LA RECHERCHE COMMUNE (recherche.js, 07/12/2026) : la barre du haut cherche dans toutes les apps ; fiches.js reste
+     la fiche riche d'un client (liens, validations) et le secours si recherche.js manquait. ⌘K reste le lanceur d'apps. -->
+<script src="recherche.js" data-sans-raccourci defer></script>
 <script src="fiches.js" defer onload="oldaRecherche()"></script>
 <script src="bulle.js" data-dashboard defer></script>
 <script src="consignes.js" defer></script>
@@ -1197,7 +1200,7 @@
     const v = rechVue(), f = cadreVu(), r = f && rech.get(f);
     $('#onglet-reglages').hidden = !r?.reglages;
     if (!champRech) return;
-    const mot = v ? (v.r.placeholder || 'Chercher dans ' + (ongletDe(actif) ? nomDe(ongletDe(actif).url) : 'le planning')) : 'Chercher un client';
+    const mot = v ? (v.r.placeholder || 'Chercher dans ' + (ongletDe(actif) ? nomDe(ongletDe(actif).url) : 'le planning')) : window.oldaTrouver ? 'Rechercher un client, un projet, un devis' : 'Chercher un client';
     champRech.placeholder = mot; champRech.setAttribute('aria-label', mot);
     const q = v ? v.r.q : qClients;
     if (champRech.value !== q && document.activeElement !== champRech) champRech.value = q;
@@ -1241,10 +1244,11 @@
   });
   $('#onglet-reglages').onclick = () => { const f = cadreVu(); if (f) dire(f, { olda: 'reglages' }); };
   window.oldaRecherche = () => {
-    champRech = window.oldaFiches.barre(rechercheHote, { appli: () => {
+    const appli = () => {
       const v = rechVue(); if (!v) return null;
       return { chercher: q => { v.r.q = q; dire(v.f, { olda: 'chercher', q }); }, touche: key => dire(v.f, { olda: 'chercher-touche', key }) };
-    } });
+    };
+    champRech = window.oldaTrouver ? window.oldaTrouver.barre(rechercheHote, { appli }) : window.oldaFiches.barre(rechercheHote, { appli });
     champRech.addEventListener('input', () => { if (!rechVue()) qClients = champRech.value; });
     majRecherche();
   };

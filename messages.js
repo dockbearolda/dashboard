@@ -13,6 +13,9 @@
  *   oldaMessages.ouverte()  → true quand une fenêtre commune est à l'écran
  *   oldaMessages.demander({ titre, texte, champs: [{ nom, label, type, options, valeur }], ok })
  *       type : 'texte' | 'nombre' | 'choix' (options = liste)              → Promise<{…} | null>
+ *            | 'client' (07/12/2026) : la recherche commune (recherche.js) — derniers clients au focus, suggestions en
+ *              tapant ; un client choisi remplit les champs encore vides de la fenêtre nommés email, telephone, adresse,
+ *              siret, societe ou code, et la réponse porte clientId (sa fiche dans la base commune, sinon null).
  *
  * Les toasts paraissent EN HAUT, au centre, dans toutes les applis (22/11/2026, Charlie : en bas
  * ils gênaient). Réglages par l'appli (variables CSS sur :root) : --olda-message-haut (écart au
@@ -92,6 +95,15 @@
   const CROIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
 
   let racine = null, pile = null;
+  // La recherche commune, chargée à côté de ce fichier la première fois qu'une fenêtre demande un client.
+  const ICI = document.currentScript?.src || 'https://olda-dashboard.dockbear.workers.dev/messages.js';
+  let trouver = null;
+  const chargerTrouver = () => (window.oldaTrouver ? Promise.resolve(window.oldaTrouver) : (trouver ||= new Promise(ok => {
+    const s = document.createElement('script');
+    s.src = new URL('recherche.js', ICI).href;
+    s.onload = () => ok(window.oldaTrouver || null); s.onerror = () => { trouver = null; ok(null); };
+    document.head.appendChild(s);
+  })));
   function monter(){
     if (racine) return;
     const hote = document.createElement('olda-messages');
@@ -155,6 +167,13 @@
         i.name = c.nom; l.append(i); corps.append(l);
         return [c, i];
       });
+      // Le champ « client » : la recherche commune, qui remplit ce qui reste vide dans la fenêtre.
+      for (const [c, i] of entrees) {
+        if (c.type !== 'client') continue;
+        i.dataset.oldaClient = '';   // l'appli sait que la recherche commune s'en charge (pas de liste à elle en plus)
+        const remplir = Object.fromEntries(entrees.filter(([x]) => ['email', 'telephone', 'adresse', 'siret', 'societe', 'code'].includes(x.nom)).map(([x, j]) => [x.nom, j]));
+        chargerTrouver().then(T => T?.lier(i, { remplir, enLigne: true }));
+      }
       const pied = el('footer', 'pied');
       const non = el('button', 'btn second', annuler); non.type = 'button';
       const oui = el('button', 'btn principal' + (danger ? ' danger' : ''), ok); oui.type = 'submit';
@@ -177,6 +196,7 @@
           const brut = i.value.trim();
           if (c.requis !== false && !brut) { i.focus(); return; }
           v[c.nom] = c.type === 'nombre' ? Number(brut) : brut;
+          if (c.type === 'client') v.clientId = i.dataset.clientId || null;
         }
         finir(v);
       };

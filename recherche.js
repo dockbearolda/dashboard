@@ -1,0 +1,671 @@
+/* LA RECHERCHE COMMUNE (07/12/2026, Charlie : « une recherche intelligente, partagée et connectée entre toutes les
+   applications : au focus, les derniers clients et les projets récents en un clic ; chercher par client, société,
+   référence produit, numéro de projet, de devis ou de BAT, ou un mot-clé ; un client choisi dans un formulaire le
+   pré-remplit et y lie le projet ; résultats groupés Clients, Projets / BAT, Devis, pareil dans toutes les apps »).
+
+   LA SOURCE : la base commune (olda-base), relayée par BAT Studio (/api/recherche/…, son worker/recherche.js), donc par
+   le relais /olda-bat/ de chaque appli (même adresse que la page : le cookie Access suit). Les apps y poussent ce
+   qu'elles enregistrent ; BAT Studio y envoie ses BAT textile et Trotec dès qu'on lit l'index.
+   On lit TOUT une fois (l'index compact, versionné : relu à chaque ouverture, seulement s'il a changé) et on cherche ici :
+   chaque frappe répond tout de suite, sans réseau. Le moteur est celui de BAT Studio (src/js/recherche.js) :
+   « ns 300 », « n300 », « NS-300 » et une faute de frappe passent, et ce qui a été tapé juste passe devant.
+
+   Chargé par chaque appli : <script src="https://olda-dashboard.dockbear.workers.dev/recherche.js" defer></script>
+   (data-sans-raccourci : pas de ⌘K, le Dashboard a le sien)
+   window.oldaTrouver :
+     ouvrir(q?)                          la fenêtre de recherche — aussi ⌘K / Ctrl K, sauf quand le Dashboard autour la prend
+     barre(hote, { appli })              le champ « Rechercher » et son panneau, posés dans hote (le Dashboard) → le champ
+                                         appli() : l'appli ouverte qui prend la frappe ({ chercher(q), touche(key) }) ou rien
+     lier(champ, { remplir, choisi, enLigne })  un champ « Client » de formulaire : derniers clients au focus, suggestions en tapant ;
+                                         au choix, remplir = { email: <input>, telephone: <input>, adresse, siret, societe, code }
+                                         se remplissent (s'ils sont vides), choisi(fiche) est appelé, champ.dataset.clientId est posé
+     indexer(element)        → Promise<{ clientId }>   une app pousse ce qu'elle vient d'enregistrer (affiché ici tout de suite)
+                                         { source, ref, type, client | clientId, contact?, titre?, numero?, reference?, etat?, url?, mots? }
+     fiche(id)               → Promise<fiche entière>  ·  chercher(q) → { clients, projets, devis }  ·  recents()  ·  precharger()
+     configurer({ source, ouvrir(el) })  l'appli rouvre elle-même ses éléments, sur place (ouvrir rend true) — sinon un onglet
+   Les couleurs, arrondis, tailles : les jetons d'olda.css (charte Montagne). */
+(() => {
+  if (window.oldaTrouver) return;
+  const script = document.currentScript;
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const myolda = /\.myolda\.com$/.test(location.hostname);
+  // Comme fiches.js et bulle.js : sur myolda.com, l'appli relaie /olda-bat/… à BAT Studio.
+  const API = (script && script.dataset.bat) || (local && new URLSearchParams(location.search).get('bat'))
+    || (location.hostname === 'bat.myolda.com' || local ? location.origin
+      : myolda ? location.origin + '/olda-bat' : 'https://bat.myolda.com');
+
+  // ================================================================ LES DONNÉES
+  const CLE = 'olda_recherche';
+  let donnees = null, lu = 0, enCours = null, prep = null, muet = false;
+  const abonnes = new Set();
+  const annoncer = () => { prep = null; for (const f of abonnes) { try { f(); } catch (_) { /* un abonné cassé n'arrête pas les autres */ } } };
+  try { const c = JSON.parse(sessionStorage.getItem(CLE) || 'null'); if (Array.isArray(c?.clients) && Array.isArray(c?.elements)) donnees = c; } catch (_) { /* rien en cache */ }
+  const garder = () => { try { sessionStorage.setItem(CLE, JSON.stringify(donnees)); } catch (_) { /* plein ou privé : tant pis */ } };
+
+  // Relue à chaque ouverture, 5 s au plus entre deux ; avec la version connue, la base ne renvoie que « inchangé ».
+  function charger(force) {
+    if (enCours) return enCours;
+    if (!force && Date.now() - lu < 5000) return Promise.resolve();
+    const v = donnees?.version && !donnees.local ? '?v=' + encodeURIComponent(donnees.version) : '';
+    enCours = fetch(API + '/api/recherche/index' + v, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        muet = !j;
+        if (!j) { if (!donnees) annoncer(); return; }
+        lu = Date.now();
+        if (j.inchange) return;
+        if (Array.isArray(j.clients) && Array.isArray(j.elements)) { donnees = { version: j.version, clients: j.clients, elements: j.elements }; garder(); annoncer(); }
+      })
+      .catch(() => { muet = true; if (!donnees) annoncer(); })   // base muette : on garde ce qu'on a
+      .finally(() => { enCours = null; });
+    return enCours;
+  }
+
+  // Ce qu'on cherche, préparé une fois par version : le nom du client sur chaque élément, les éléments de chaque client.
+  function prepare() {
+    if (prep) return prep;
+    const clients = new Map(), parClient = new Map();
+    for (const c of donnees?.clients || []) clients.set(c.id, { ...c, n: 0, dernier: '' });
+    const elements = (donnees?.elements || []).map((e) => {
+      const c = clients.get(e.c);
+      if (c) { c.n++; if ((e.maj || '') > c.dernier) c.dernier = e.maj || ''; }
+      const x = { ...e, client: c?.nom || '' };
+      if (!parClient.has(e.c)) parClient.set(e.c, []);
+      parClient.get(e.c).push(x);
+      return x;
+    });
+    for (const l of parClient.values()) l.sort(recent);
+    return (prep = { clients: [...clients.values()], parId: clients, elements, parClient });
+  }
+  const recent = (a, b) => String(b.maj || '').localeCompare(String(a.maj || ''));
+
+  const fiches = new Map();
+  async function fiche(id) {
+    const f = fiches.get(id);
+    if (f && Date.now() - f.le < 30000) return f.fiche;
+    const r = await fetch(API + '/api/recherche/clients/' + encodeURIComponent(id), { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'La fiche du client ne répond pas.');
+    fiches.set(id, { le: Date.now(), fiche: j });
+    return j;
+  }
+
+  // Une app pousse ce qu'elle vient d'enregistrer. À l'écran TOUT DE SUITE (le client aussi, s'il est nouveau), puis la base.
+  async function indexer(el) {
+    if (!el || !el.source || !el.ref || !el.type) throw new Error('Élément incomplet.');
+    if (donnees) {
+      const k = cle(el.client);
+      let c = el.clientId ? donnees.clients.find((x) => x.id === el.clientId) : donnees.clients.find((x) => cle(x.nom) === k);
+      if (!c && k) { c = { id: 'local:' + k, nom: String(el.client).trim(), cree: new Date().toISOString(), maj: new Date().toISOString() }; donnees.clients.push(c); }
+      if (c) {
+        donnees.elements = donnees.elements.filter((e) => !(e.source === el.source && e.ref === String(el.ref)));
+        donnees.elements.push({ c: c.id, source: el.source, ref: String(el.ref), type: el.type, titre: el.titre, numero: el.numero,
+          reference: el.reference, etat: el.etat, url: el.url, mots: el.mots, maj: new Date().toISOString() });
+        donnees.local = true;   // à relire en entier dès que la base aura répondu
+        annoncer();
+      }
+    }
+    const r = await fetch(API + '/api/recherche/elements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(el) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'La recherche commune ne répond pas.');
+    if (j.clientId) fiches.delete(j.clientId);
+    charger(true);
+    return j;
+  }
+
+  // ================================================================ LE MOTEUR (celui de BAT Studio, src/js/recherche.js)
+  const sansAccents = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const squelette = (v) => sansAccents(v).replace(/[^a-z0-9]/g, '');
+  const cle = (v) => sansAccents(v).replace(/[^a-z0-9]+/g, ' ').trim();
+  const motsDe = (requete) => sansAccents(requete).split(/\s+/).map(squelette).filter(Boolean);
+  const cacheIndexe = new Map(), cacheNorme = new Map();
+  function squeletteIndexe(texte) {
+    const src = String(texte ?? '');
+    let r = cacheIndexe.get(src);
+    if (r) return r;
+    let s = '', i = 0;
+    const pos = [];
+    for (const ch of src) { for (const c of squelette(ch)) { s += c; pos.push(i); } i += ch.length; }
+    if (cacheIndexe.size > 6000) cacheIndexe.clear();
+    cacheIndexe.set(src, r = { s, pos });
+    return r;
+  }
+  function norme(texte) {
+    const src = String(texte ?? '');
+    let r = cacheNorme.get(src);
+    if (!r) {
+      if (cacheNorme.size > 6000) cacheNorme.clear();
+      cacheNorme.set(src, r = { s: squelette(src), mots: sansAccents(src).split(/[^a-z0-9]+/).filter(Boolean) });
+    }
+    return r;
+  }
+  const debutDeMot = (pos, k) => k === 0 || pos[k] !== pos[k - 1] + 1;
+  // La lettre oubliée d'une référence (« n300 » dans « ns300 ») : jamais pour un nom, il ramènerait tout.
+  function sousSequence(chaine, q) {
+    let i = 0, trous = 0, debut = -1;
+    for (const c of q) {
+      const k = chaine.indexOf(c, i);
+      if (k < 0) return null;
+      if (debut < 0) debut = k;
+      if (i > 0) trous += k - i;
+      i = k + 1;
+    }
+    return { trous, debut };
+  }
+  // Une faute de frappe pardonnée, une seule : lettre changée, oubliée, ajoutée, ou deux voisines inversées.
+  function aUneFautePres(a, b) {
+    if (a === b) return true;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    let i = 0;
+    while (i < la && i < lb && a[i] === b[i]) i++;
+    if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+  // Quatre lettres au moins, des lettres seulement, la première juste : sinon ce n'est plus une faute, c'est un autre mot.
+  function fauteEn(s, pos, q) {
+    if (q.length < 4 || !/^[a-z]+$/.test(q)) return false;
+    for (let k = 0; k < s.length; k++) {
+      if (s[k] !== q[0] || !debutDeMot(pos, k)) continue;
+      for (const L of [q.length, q.length - 1, q.length + 1]) if (k + L <= s.length && aUneFautePres(q, s.slice(k, k + L))) return true;
+    }
+    return false;
+  }
+  function scoreRef(ref, q) {
+    const s = norme(ref).s;
+    if (!s || !q) return 0;
+    if (s === q) return 1000;
+    if (s.startsWith(q)) return 900 - Math.min(99, s.length - q.length);
+    if (s.includes(q)) return 700 - Math.min(99, s.length - q.length);
+    const sub = q.length >= 3 && sousSequence(s, q);
+    return sub ? 500 - Math.min(199, sub.trous * 10 + sub.debut) : 0;
+  }
+  function scoreTexte(texte, q) {
+    const { s, mots } = norme(texte);
+    if (!s || !q) return 0;
+    if (s === q) return 450;
+    if (s.startsWith(q)) return 400;
+    if (mots.some((m) => m.startsWith(q))) return 300;
+    if (s.includes(q)) return 250;
+    const { s: si, pos } = squeletteIndexe(texte);
+    return fauteEn(si, pos, q) ? 150 : 0;
+  }
+  function scoreChamp(c, q) {
+    if (c.v == null || c.v === '') return 0;
+    if (c.mode === 'ref') return scoreRef(c.v, q);
+    if (c.mode === 'exact') return norme(c.v).s === q ? 600 : 0;
+    return scoreTexte(c.v, q);
+  }
+  function scoreMot(champs, q) {
+    let best = 0;
+    for (const c of champs) { const s = scoreChamp(c, q); if (s > 0) best = Math.max(best, s + (c.bonus || 0)); }
+    return best;
+  }
+  // La requête entière (« ns 300 » → « ns300 »), ou mot à mot (chaque mot doit trouver preneur) : la meilleure lecture.
+  function scoreChamps(champs, requete) {
+    const brut = squelette(requete);
+    if (!brut) return 0;
+    const entier = scoreMot(champs, brut), mots = motsDe(requete);
+    let somme = 0;
+    if (mots.length > 1) {
+      for (const m of mots) { const s = scoreMot(champs, m); if (!s) { somme = 0; break; } somme += s; }
+      somme = Math.round(somme / mots.length);
+    }
+    return Math.max(entier, somme);
+  }
+
+  // ================================================================ CE QU'ON CHERCHE
+  const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif laser', chiffrage: 'Chiffrage', pressage: 'Pressage' };
+  const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche' };
+  const ETATS = { valide: ['Validé', 'ok'], termine: ['Terminé', 'ok'], attente: ['Attente du client', 'attente'], modif: ['À modifier', 'danger'], brouillon: ['Brouillon', ''] };
+  const champsClient = (c) => [{ v: c.nom, bonus: 30 }, { v: c.societe, bonus: 20 }, { v: c.code, mode: 'exact', bonus: 25 }];
+  const champsElement = (e) => [
+    { v: e.numero, mode: 'ref', bonus: 40 }, { v: e.titre, bonus: 20 }, { v: e.client, bonus: 10 }, { v: e.reference, mode: 'ref', bonus: 15 },
+    { v: e.mots }, { v: e.ref, mode: 'exact' }, { v: TYPES[e.type] }, { v: APPS[e.source] },
+  ];
+  const classer = (liste, champs, q) => liste.map((x) => [scoreChamps(champs(x), q), x]).filter(([s]) => s > 0)
+    .sort((a, b) => b[0] - a[0] || recent(a[1], b[1])).map(([, x]) => x);
+
+  function chercher(q, max = { clients: 5, projets: 8, devis: 5 }) {
+    const d = prepare();
+    if (!squelette(q)) return { clients: [], projets: [], devis: [] };
+    const elements = classer(d.elements, champsElement, q);
+    return {
+      clients: classer(d.clients, champsClient, q).slice(0, max.clients),
+      projets: elements.filter((e) => e.type !== 'devis').slice(0, max.projets),
+      devis: elements.filter((e) => e.type === 'devis').slice(0, max.devis),
+    };
+  }
+  function recents(max = { clients: 5, projets: 6 }) {
+    const d = prepare();
+    return {
+      clients: [...d.clients].sort((a, b) => String(b.cree || '').localeCompare(String(a.cree || ''))).slice(0, max.clients),
+      projets: [...d.elements].sort(recent).slice(0, max.projets),
+    };
+  }
+
+  // ================================================================ LE DESSIN
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Surligne les mots tapés, accents et casse ignorés (un caractère de l'original = un caractère plié).
+  function surligner(texte, q) {
+    const src = String(texte ?? '');
+    const mots = sansAccents(q).split(/[^a-z0-9]+/).filter((m) => m.length >= 2);
+    if (!mots.length) return esc(src);
+    const plie = [...src].map((ch) => sansAccents(ch)[0] || ch).join('');
+    const on = new Array([...src].length).fill(false);
+    for (const m of mots) { let i = plie.indexOf(m); while (i >= 0) { for (let k = i; k < i + m.length; k++) on[k] = true; i = plie.indexOf(m, i + m.length); } }
+    let out = '', ouvert = false;
+    [...src].forEach((ch, k) => { if (on[k] !== ouvert) { out += on[k] ? '<mark>' : '</mark>'; ouvert = on[k]; } out += esc(ch); });
+    return out + (ouvert ? '</mark>' : '');
+  }
+  function quand(iso) {
+    const t = Date.parse(iso || '');
+    if (!Number.isFinite(t)) return '';
+    const s = (Date.now() - t) / 1000;
+    if (s < 3600) return s < 60 ? 'à l’instant' : `il y a ${Math.floor(s / 60)} min`;
+    const auj = new Date(); auj.setHours(0, 0, 0, 0);
+    if (t >= auj.getTime()) return 'aujourd’hui';
+    if (t >= auj.getTime() - 864e5) return 'hier';
+    return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+  const I = {
+    client: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    bat: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/>',
+    devis: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+    projet: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    opportunite: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/>',
+    commande: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    loupe: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    retour: '<path d="m15 18-6-6 6-6"/>',
+    suite: '<path d="m9 18 6-6-6-6"/>',
+  };
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const icone = (type) => svg(I[type] || (type === 'chiffrage' || type === 'fiche' ? I.devis : I.projet));
+  const sur = (u) => (/^https?:\/\//.test(String(u || '')) ? u : '');
+
+  function ligneClient(c, q, k) {
+    const meta = [c.societe, c.code, c.n ? `${c.n} projet${c.n > 1 ? 's' : ''}` : 'aucun projet', c.dernier ? 'dernier ' + quand(c.dernier) : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">
+      <span class="otr-ic otr-ic-client">${svg(I.client)}</span>
+      <span class="otr-t"><b>${surligner(c.nom, q)}</b><small>${esc(meta)}</small></span>
+      <span class="otr-suite">${svg(I.suite)}</span></button>`;
+  }
+  function ligneElement(e, q, k, { sansClient = false } = {}) {
+    const etat = ETATS[e.etat];
+    const quoi = [TYPES[e.type], e.numero ? 'n° ' + e.numero : ''].filter(Boolean).join(' ');
+    const meta = [sansClient ? '' : e.client, quoi, e.reference ? 'réf. ' + e.reference : '', APPS[e.source] || e.source, quand(e.maj)].filter(Boolean).join(' · ');
+    const titre = e.titre || TYPES[e.type] || 'Sans titre';
+    const corps = `<span class="otr-ic">${icone(e.type)}</span>
+      <span class="otr-t"><b>${surligner(titre, q)}</b><small>${surligner(meta, q)}</small></span>
+      ${etat ? `<span class="otr-pil" data-ton="${etat[1]}">${etat[0]}</span>` : ''}`;
+    const u = sur(e.url);
+    return u ? `<a class="otr-l" data-k="${k}" role="option" aria-selected="false" href="${esc(u)}" target="_blank" rel="noopener">${corps}</a>`
+      : `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">${corps}</button>`;
+  }
+  const attente = () => (muet ? 'La recherche commune ne répond pas pour l’instant : réessayez dans un moment.' : 'Chargement…');
+  const groupe = (titre) => `<div class="otr-g" role="presentation">${esc(titre)}</div>`;
+
+  // Rend { html, items } : items = ce que ↑ ↓ Entrée parcourent, dans l'ordre de l'écran.
+  function vue(etat, { compact = false } = {}) {
+    const items = [], parts = [];
+    const pousser = (sorte, x, html) => { items.push({ sorte, x }); parts.push(html(items.length - 1)); };
+    if (etat.client) {
+      const c = etat.client, d = prepare();
+      const siens = d.parClient.get(c.id) || [];
+      pousser('retour', null, (k) => `<button type="button" class="otr-l otr-retour" data-k="${k}" role="option" aria-selected="false"><span class="otr-ic">${svg(I.retour)}</span><span class="otr-t"><b>Tous les résultats</b></span></button>`);
+      const f = etat.fiche;
+      const contact = f ? [f.telephone, f.email, f.adresse].filter(Boolean).map(esc).join(' · ') : '';
+      // LA FICHE RICHE (fiches.js, chargé par le Dashboard, BAT Studio et Trotec Maker) : ses BAT textile et Trotec avec
+      // leurs liens à copier, la demande du client, « Refaire le BAT ». Ici seulement si c'est bien le même client.
+      const riche = typeof window.oldaFiches?.chercher === 'function' && window.oldaFiches.chercher(c.nom)[0]?.cle === cle(c.nom);
+      // Le nom une seule fois : celui de la fiche riche quand elle est là. Le contact (la base commune) toujours.
+      const ident = esc([c.societe, c.code].filter(Boolean).join(' · '));
+      parts.push(`<div class="otr-fiche">${riche ? '' : `<h3>${esc(c.nom)}</h3>`}${ident ? `<p>${ident}</p>` : ''}${contact ? `<p>${contact}</p>` : ''}</div>`);
+      if (riche) parts.push('<div class="otr-riche" data-riche></div>');
+      const autres = riche ? siens.filter((e) => e.source !== 'bat' && e.source !== 'laser') : siens;
+      const p = autres.filter((e) => e.type !== 'devis'), dv = autres.filter((e) => e.type === 'devis');
+      if (p.length) { parts.push(groupe(riche ? 'Ailleurs' : 'Projets / BAT')); for (const e of p) pousser('element', e, (k) => ligneElement(e, '', k, { sansClient: true })); }
+      if (dv.length) { parts.push(groupe('Devis')); for (const e of dv) pousser('element', e, (k) => ligneElement(e, '', k, { sansClient: true })); }
+      if (!siens.length) parts.push('<p class="otr-vide">Aucun projet pour ce client.</p>');
+      return { html: parts.join(''), items, riche };
+    }
+    const q = etat.q || '';
+    if (!squelette(q)) {
+      const r = recents(compact ? { clients: 3, projets: 4 } : undefined);
+      if (r.clients.length) { parts.push(groupe('Derniers clients ajoutés')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, '', k)); }
+      if (r.projets.length) { parts.push(groupe('Projets récents')); for (const e of r.projets) pousser('element', e, (k) => ligneElement(e, '', k)); }
+      if (!items.length) parts.push(`<p class="otr-vide">${donnees ? 'Rien encore : les clients et les projets arrivent ici dès qu’ils sont enregistrés.' : attente()}</p>`);
+      return { html: parts.join(''), items };
+    }
+    const r = chercher(q, compact ? { clients: 3, projets: 4, devis: 3 } : undefined);
+    if (r.clients.length) { parts.push(groupe('Clients')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, q, k)); }
+    if (r.projets.length) { parts.push(groupe('Projets / BAT')); for (const e of r.projets) pousser('element', e, (k) => ligneElement(e, q, k)); }
+    if (r.devis.length) { parts.push(groupe('Devis')); for (const e of r.devis) pousser('element', e, (k) => ligneElement(e, q, k)); }
+    if (!items.length) parts.push(`<p class="otr-vide">${donnees ? `Rien pour « ${esc(q.trim())} ».` : attente()}</p>`);
+    return { html: parts.join(''), items };
+  }
+
+  // ================================================================ OUVRIR CE QU'ON A CHOISI
+  const config = { source: null, ouvrir: null };
+  function ouvrirElement(e, lien) {
+    if (config.ouvrir && e.source === config.source) { try { if (config.ouvrir(e) === true) return true; } catch (_) { /* l'appli n'a pas su : l'onglet */ } }
+    const u = sur(e.url);
+    if (!u) return false;
+    if (window.oldaOuvrir) { window.oldaOuvrir(u); return true; }   // le Dashboard : son onglet
+    if (lien) { lien.click(); return true; }                         // un cadre du Dashboard : barre.js l'y ouvre
+    window.open(u, '_blank', 'noopener');
+    return true;
+  }
+
+  // ================================================================ LA LISTE (barre, fenêtre) : un champ, un panneau
+  let nUid = 0;
+  function liste(champ, panneau, opts = {}) {
+    const uid = 'otr' + (++nUid);
+    panneau.id = panneau.id || uid + '-l';
+    panneau.setAttribute('role', 'listbox');
+    champ.setAttribute('role', 'combobox');
+    champ.setAttribute('aria-controls', panneau.id);
+    champ.setAttribute('aria-autocomplete', 'list');
+    let etat = { q: '' }, items = [], at = -1;
+    const marquer = () => {
+      panneau.querySelectorAll('[data-k]').forEach((n) => n.setAttribute('aria-selected', String(Number(n.dataset.k) === at)));
+      const n = panneau.querySelector(`[data-k="${at}"]`);
+      if (n) { n.id = `${uid}-${at}`; champ.setAttribute('aria-activedescendant', n.id); n.scrollIntoView({ block: 'nearest' }); }
+      else champ.removeAttribute('aria-activedescendant');
+    };
+    function dessiner() {
+      if (etat.client && !prepare().parId.has(etat.client.id)) etat = { q: champ.value };
+      const r = vue(etat, { compact: !!opts.compact?.() });
+      panneau.innerHTML = r.html;
+      if (r.riche) window.oldaFiches.rendre(panneau.querySelector('[data-riche]'), etat.client.nom, { max: 1, fermer: opts.fermer });
+      items = r.items;
+      at = Math.min(at, items.length - 1);
+      if (at < 0 && items.length && !r.riche && (etat.client || squelette(etat.q))) at = etat.client ? (items.length > 1 ? 1 : 0) : 0;
+      marquer();
+      if (r.riche && at < 0) panneau.scrollTop = 0;
+    }
+    async function choisir(k, lien) {
+      const it = items[k];
+      if (!it) return;
+      if (it.sorte === 'retour') { etat = { q: champ.value }; at = -1; dessiner(); champ.focus(); return; }
+      if (it.sorte === 'client') {
+        window.oldaFiches?.precharger?.();
+        etat = { q: champ.value, client: it.x }; at = -1; dessiner(); champ.focus();
+        if (!String(it.x.id).startsWith('local:')) fiche(it.x.id).then((f) => { if (etat.client === it.x) { etat.fiche = f; dessiner(); } }).catch(() => {});
+        return;
+      }
+      if (ouvrirElement(it.x, lien)) opts.fermer?.();
+      else { const c = prepare().parId.get(it.x.c); if (c) { etat = { q: champ.value, client: c }; at = -1; dessiner(); } }
+    }
+    panneau.addEventListener('click', (e) => {
+      const n = e.target.closest('[data-k]');
+      if (!n) return;
+      if (n.tagName === 'A' && (e.metaKey || e.ctrlKey || e.shiftKey)) return;   // ⌘ + clic : le navigateur fait son onglet
+      const it = items[Number(n.dataset.k)];
+      if (n.tagName === 'A' && it?.sorte === 'element' && !(config.ouvrir && it.x.source === config.source) && !window.oldaOuvrir) { opts.fermer?.(); return; }   // le lien fait son travail (barre.js dans un cadre)
+      e.preventDefault();
+      choisir(Number(n.dataset.k), null);
+    });
+    panneau.addEventListener('pointermove', (e) => { const n = e.target.closest('[data-k]'); if (n && Number(n.dataset.k) !== at) { at = Number(n.dataset.k); marquer(); } });
+    // ↑ ↓ Entrée Échap, et ⌫ dans un champ vide : retour aux résultats.
+    function touche(e) {
+      if (e.isComposing) return false;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!items.length) return false;
+        at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % items.length; marquer(); return true;
+      }
+      if (e.key === 'Enter' && at >= 0) { choisir(at, panneau.querySelector(`[data-k="${at}"]`)); return true; }
+      if (e.key === 'Backspace' && etat.client && !champ.value) { etat = { q: '' }; at = -1; dessiner(); return true; }
+      if (e.key === 'Escape' && etat.client) { etat = { q: champ.value }; at = -1; dessiner(); return true; }
+      return false;
+    }
+    const abo = () => { if (panneau.isConnected && !panneau.hidden && (opts.actif ? opts.actif() : true)) dessiner(); };
+    abonnes.add(abo);
+    return {
+      maj() { etat = { q: champ.value }; at = -1; dessiner(); },
+      dessiner, touche,
+      vider() { etat = { q: '' }; at = -1; },
+    };
+  }
+
+  // ================================================================ LA BARRE (le Dashboard)
+  // Le champ « Rechercher » et son panneau, à la place de celui de fiches.js. Au focus : les derniers clients et les
+  // projets récents. Une appli ouverte qui cherche chez elle (opts.appli) garde la frappe, comme avant : le panneau ne
+  // couvre pas ses résultats, il ne propose qu'une ligne, « Rechercher … dans toutes les apps » (clic, ou ⌥ Entrée).
+  function barre(hote, opts = {}) {
+    styler(document);
+    hote.classList.add('otr-barre');
+    hote.innerHTML = `<label class="otr-champ">${svg(I.loupe)}
+      <input type="search" placeholder="Rechercher un client, un projet, un devis" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un client, un projet, un devis" aria-expanded="false"></label>
+      <div class="otr-panneau" hidden></div>`;
+    const champ = hote.querySelector('input'), panneau = hote.querySelector('.otr-panneau');
+    let tout = false;   // la frappe va à la recherche commune, même quand l'appli ouverte a la sienne
+    const appli = () => (tout ? null : opts.appli ? opts.appli() : null);
+    const fermer = () => { panneau.hidden = true; champ.setAttribute('aria-expanded', 'false'); };
+    // Le panneau, plus large que le champ, s'ouvre du côté où il a la place (la barre du Dashboard est à droite).
+    const montrer = () => {
+      panneau.classList.toggle('otr-a-droite', hote.getBoundingClientRect().left + 520 > innerWidth - 12);
+      panneau.hidden = false; champ.setAttribute('aria-expanded', 'true');
+    };
+    const vider = () => { champ.value = ''; tout = false; opts.appli?.()?.chercher(''); fermer(); champ.blur(); };
+    const l = liste(champ, panneau, { fermer: vider, actif: () => !panneau.hidden });
+    // Ce que le panneau montre : les récents (champ vide), la ligne « dans toutes les apps » (l'appli cherche), ou tout.
+    function maj() {
+      const q = champ.value.trim();
+      if (q && appli()) {
+        panneau.innerHTML = `<button type="button" class="otr-l otr-tout" data-tout><span class="otr-ic">${svg(I.loupe)}</span>
+          <span class="otr-t"><b>Rechercher « ${esc(q)} » dans toutes les apps</b><small>Clients, projets, BAT et devis · ⌥ Entrée</small></span></button>`;
+        montrer();
+        return;
+      }
+      l.maj(); montrer();
+    }
+    const toutesLesApps = () => { tout = true; opts.appli?.()?.chercher(''); maj(); champ.focus(); };
+    panneau.addEventListener('click', (e) => { if (e.target.closest('[data-tout]')) { e.preventDefault(); toutesLesApps(); } });
+    champ.addEventListener('focus', () => { charger(); maj(); });
+    champ.addEventListener('input', () => { if (!champ.value.trim()) tout = false; appli()?.chercher(champ.value); maj(); });
+    champ.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      const a = appli();
+      if (a && e.key === 'Enter' && e.altKey) { e.preventDefault(); toutesLesApps(); return; }
+      if (a && champ.value.trim() && /^(ArrowUp|ArrowDown|Enter)$/.test(e.key)) { e.preventDefault(); a.touche(e.key); return; }
+      if (!panneau.hidden && !(a && champ.value.trim()) && l.touche(e)) { e.preventDefault(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); vider(); }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!hote.contains(e.target) && !e.target.closest?.('dialog, olda-messages, olda-selection')) { fermer(); if (!champ.value.trim()) tout = false; }
+    });
+    return champ;
+  }
+
+  // ================================================================ LA FENÊTRE (⌘K dans chaque appli)
+  let fenetre = null;
+  function ouvrir(q = '') {
+    if (!fenetre) {
+      const hote = document.createElement('olda-trouver');
+      const sh = hote.attachShadow({ mode: 'open' });
+      sh.innerHTML = `<style>${CSS}${CSS_FENETRE}</style><div class="otr-racine" hidden>
+        <div class="otr-voile"></div>
+        <div class="otr-feuille" role="dialog" aria-modal="true" aria-label="Rechercher dans toutes les apps">
+          <label class="otr-champ">${svg(I.loupe)}<input type="search" placeholder="Rechercher un client, un projet, un devis" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un client, un projet, un devis" aria-expanded="true"></label>
+          <div class="otr-liste"></div>
+          <footer class="otr-pied"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span></footer>
+        </div></div>`;
+      (document.body || document.documentElement).appendChild(hote);
+      const racine = sh.querySelector('.otr-racine'), champ = sh.querySelector('input'), panneau = sh.querySelector('.otr-liste');
+      let avant = null;
+      const fermer = () => { racine.hidden = true; if (avant?.isConnected) avant.focus?.(); };
+      const l = liste(champ, panneau, { fermer, actif: () => !racine.hidden });
+      champ.addEventListener('input', () => l.maj());
+      champ.addEventListener('keydown', (e) => {
+        if (l.touche(e)) { e.preventDefault(); e.stopPropagation(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
+      });
+      sh.querySelector('.otr-voile').addEventListener('click', fermer);
+      fenetre = { racine, champ, l, fermer, garder: (x) => { avant = x; } };
+    }
+    fenetre.garder(document.activeElement);
+    fenetre.champ.value = q;
+    fenetre.racine.hidden = false;
+    fenetre.l.maj();
+    fenetre.champ.focus();
+    charger();
+  }
+  const fenetreOuverte = () => !!fenetre && !fenetre.racine.hidden;
+
+  // ⌘K / Ctrl K : la fenêtre, partout où le Dashboard autour ne prend pas déjà la recherche (barre.js, html.ob-recherche-prise).
+  if (!(script && 'sansRaccourci' in script.dataset)) {
+    document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'k') return;
+      if (document.documentElement.classList.contains('ob-recherche-prise')) return;
+      e.preventDefault();
+      if (fenetreOuverte()) fenetre.fermer(); else ouvrir();
+    });
+  }
+
+  // ================================================================ LE CHAMP « CLIENT » D'UN FORMULAIRE
+  // Au focus : les derniers clients ajoutés. En tapant : les clients qui répondent (nom, société, code). Au choix : le nom
+  // exact, la fiche liée (dataset.clientId), et les champs du formulaire encore vides remplis de ce que la fiche sait.
+  // Taper autre chose ensuite délie la fiche (le projet ira à un client nouveau ou à celui du même nom).
+  function lier(champ, opts = {}) {
+    if (!champ || champ.__otr) return champ?.__otr;
+    const racine = champ.getRootNode();
+    styler(racine);
+    // enLigne : la liste pousse ce qui suit au lieu de flotter (une fenêtre qui défile la couperait).
+    const parent = champ.parentElement;
+    if (!opts.enLigne && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    const sugg = document.createElement('div');
+    sugg.className = 'otr-sugg' + (opts.enLigne ? ' otr-sugg-ligne' : '');
+    sugg.hidden = true;
+    sugg.id = 'otr' + (++nUid) + '-s';
+    sugg.setAttribute('role', 'listbox');
+    champ.after(sugg);
+    champ.setAttribute('role', 'combobox');
+    champ.setAttribute('aria-autocomplete', 'list');
+    champ.setAttribute('aria-controls', sugg.id);
+    champ.setAttribute('aria-expanded', 'false');
+    champ.setAttribute('autocomplete', 'off');
+    let items = [], at = -1, choisi = null, pose = false;
+    const montrer = (on) => { sugg.hidden = !on || !items.length; champ.setAttribute('aria-expanded', String(!sugg.hidden)); };
+    const marquer = () => {
+      sugg.querySelectorAll('[data-k]').forEach((n) => n.setAttribute('aria-selected', String(Number(n.dataset.k) === at)));
+      const n = sugg.querySelector(`[data-k="${at}"]`);
+      if (n) { n.id = sugg.id + '-' + at; champ.setAttribute('aria-activedescendant', n.id); n.scrollIntoView({ block: 'nearest' }); }
+      else champ.removeAttribute('aria-activedescendant');
+    };
+    function dessiner() {
+      const q = champ.value.trim(), d = prepare();
+      if (choisi && cle(q) === cle(choisi.nom)) { items = []; montrer(false); return; }
+      items = squelette(q) ? classer(d.clients, champsClient, q).slice(0, 6)
+        : [...d.clients].sort((a, b) => String(b.cree || '').localeCompare(String(a.cree || ''))).slice(0, 6);
+      sugg.innerHTML = items.length ? (squelette(q) ? '' : groupe('Derniers clients ajoutés')) + items.map((c, k) => ligneClient(c, q, k)).join('') : '';
+      at = items.length && squelette(q) ? 0 : -1;
+      marquer();
+      montrer(document.activeElement === champ || racine.activeElement === champ);
+    }
+    async function choisir(c) {
+      choisi = c; pose = true;
+      champ.value = c.nom;
+      if (!String(c.id).startsWith('local:')) champ.dataset.clientId = c.id; else delete champ.dataset.clientId;
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+      pose = false;
+      items = []; montrer(false);
+      let f = null;
+      if (champ.dataset.clientId) try { f = await fiche(c.id); } catch (_) { /* fiche muette : le nom suffit */ }
+      for (const [k, el] of Object.entries(opts.remplir || {})) {
+        if (el && f?.[k] && !String(el.value || '').trim()) { el.value = f[k]; el.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+      opts.choisi?.(f || { id: champ.dataset.clientId || null, nom: c.nom });
+    }
+    champ.addEventListener('focus', () => { charger(); dessiner(); });
+    champ.addEventListener('input', () => { if (pose) return; if (choisi && cle(champ.value) !== cle(choisi.nom)) { choisi = null; delete champ.dataset.clientId; } dessiner(); });
+    champ.addEventListener('blur', () => setTimeout(() => montrer(false), 120));
+    champ.addEventListener('keydown', (e) => {
+      if (sugg.hidden || e.isComposing) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % items.length; marquer(); }
+      else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); e.stopPropagation(); choisir(items[at]); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); montrer(false); }
+    });
+    sugg.addEventListener('pointerdown', (e) => e.preventDefault());   // le champ garde le focus
+    sugg.addEventListener('click', (e) => { const n = e.target.closest('[data-k]'); if (n) choisir(items[Number(n.dataset.k)]); });
+    const abo = () => { if (!sugg.isConnected) { abonnes.delete(abo); return; } if (!sugg.hidden || racine.activeElement === champ) dessiner(); };
+    abonnes.add(abo);
+    // Branché sur un champ qui a déjà le focus (une fenêtre qui s'ouvre) : les derniers clients tout de suite.
+    if (racine.activeElement === champ) { charger(); dessiner(); }
+    return (champ.__otr = { clientId: () => champ.dataset.clientId || null });
+  }
+
+  // ================================================================ LES STYLES (jetons d'olda.css)
+  const CSS = `
+.otr-g{padding:12px 12px 4px;font-size:var(--fs-mini,12px);font-weight:var(--graisse-note,600);letter-spacing:.04em;text-transform:uppercase;color:var(--faint,#7d8b96)}
+.otr-l{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:0;border-radius:var(--radius-ligne,14px);background:none;color:var(--ink,#202930);font:inherit;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.otr-l[aria-selected="true"]{background:var(--duck-voile,rgba(74,98,116,.08))}
+@media (hover:hover){.otr-l:hover{background:var(--hover,rgba(74,98,116,.07))}}
+.otr-l:active{background:var(--press,rgba(74,98,116,.12))}
+.otr-l:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}
+.otr-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--element,rgba(74,98,116,.05));color:var(--duck,#4a6274)}
+.otr-ic-client{background:var(--duck-voile,rgba(74,98,116,.08))}
+.otr-ic svg,.otr-suite svg,.otr-champ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.otr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.otr-t b{font-size:var(--fs-texte,16px);font-weight:var(--graisse-note,600);line-height:1.3;overflow-wrap:anywhere}
+.otr-t small{font-size:var(--fs-note,14px);color:var(--muted,#5b6b78);line-height:1.35;overflow-wrap:anywhere}
+.otr-t mark{background:var(--warn-bg,#fdf3e5);color:inherit;border-radius:4px}
+.otr-suite{flex:none;color:var(--faint,#7d8b96);display:grid;place-items:center}
+.otr-pil{flex:none;display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:var(--pilule,999px);font-size:var(--fs-mini,12px);font-weight:var(--graisse-note,600);white-space:nowrap;background:var(--element,rgba(74,98,116,.05));color:var(--muted,#5b6b78)}
+.otr-pil[data-ton="ok"]{background:var(--ok-bg,#e6f4ea);color:var(--ok,#137333)}
+.otr-pil[data-ton="attente"]{background:var(--warn-bg,#fdf3e5);color:var(--warn,#b45309)}
+.otr-pil[data-ton="danger"]{background:var(--danger-bg,#fce8e6);color:var(--danger,#d93025)}
+.otr-retour .otr-ic{background:none;color:var(--muted,#5b6b78)}
+.otr-retour b{font-weight:var(--graisse-texte,400);color:var(--muted,#5b6b78)}
+.otr-fiche{padding:4px 12px 8px}
+.otr-fiche:empty{display:none}
+.otr-fiche h3{margin:0;font-size:var(--fs-titre,20px);font-weight:var(--graisse-forte,700);line-height:1.25;overflow-wrap:anywhere}
+.otr-fiche p{margin:4px 0 0;font-size:var(--fs-note,14px);color:var(--muted,#5b6b78);line-height:1.4;overflow-wrap:anywhere}
+.otr-vide{margin:0;padding:24px 16px;text-align:center;font-size:var(--fs-note,14px);color:var(--muted,#5b6b78);line-height:1.5}
+.otr-champ{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:var(--pilule,999px);background:var(--glass-strong,rgba(255,255,255,.78));border:1px solid var(--card-border,rgba(255,255,255,.7));box-shadow:var(--shadow);cursor:text;color:var(--faint,#7d8b96)}
+.otr-champ:focus-within{box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)),var(--shadow)}
+.otr-champ input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:var(--fs-texte,16px);color:var(--ink,#202930)}
+.otr-champ input::-webkit-search-cancel-button{display:none}
+.otr-barre{position:relative;font-family:var(--font,Inter,system-ui,sans-serif)}
+.otr-panneau{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;max-height:min(70vh,720px);overflow:auto;overscroll-behavior:contain;padding:8px;border-radius:var(--radius,22px);background:var(--glass-strong,rgba(255,255,255,.92));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--card-border,rgba(255,255,255,.7));box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28))}
+@media (min-width:900px){.otr-barre .otr-panneau{right:auto;width:max(100%,520px);max-width:calc(100vw - 24px)}.otr-barre .otr-panneau.otr-a-droite{left:auto;right:0}}
+.otr-riche{padding:0 4px 4px}
+.otr-sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;max-height:320px;overflow:auto;overscroll-behavior:contain;padding:6px;border-radius:var(--radius-menu,18px);background:var(--surface,#fff);border:1px solid var(--line-soft,#e4e9ed);box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28));font-family:var(--font,Inter,system-ui,sans-serif)}
+.otr-sugg .otr-l{min-height:52px}
+.otr-sugg .otr-t{color:var(--ink,#202930)}.otr-sugg .otr-ic{color:var(--duck,#4a6274)}.otr-sugg .otr-suite{color:var(--faint,#7d8b96)}
+.otr-sugg-ligne{position:static;max-height:none;margin-top:4px;box-shadow:none}
+
+.otr-panneau[hidden],.otr-sugg[hidden],.otr-racine[hidden]{display:none!important}
+.otr-tout .otr-ic{background:var(--duck-voile,rgba(74,98,116,.08))}
+`;
+  const CSS_FENETRE = `
+:host{all:initial}
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+.otr-racine{font-family:var(--font,'Inter','Segoe UI',system-ui,sans-serif);color:var(--ink,#202930);font-variant-numeric:tabular-nums}
+.otr-voile{position:fixed;inset:0;z-index:2147482500;background:var(--voile,rgba(32,41,48,.36))}
+.otr-feuille{position:fixed;z-index:2147482501;left:50%;top:max(calc(var(--safe-t,0px) + 12px),10vh);transform:translateX(-50%);width:min(640px,calc(100vw - 32px));max-height:min(76vh,760px);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--radius-feuille,24px);background:var(--surface,#fff);box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28));animation:otr-entre var(--dur-2,.2s) var(--ease,cubic-bezier(.2,0,0,1))}
+@keyframes otr-entre{from{opacity:0;transform:translate(-50%,-8px)}}
+.otr-feuille .otr-champ{background:var(--surface,#fff);border:1px solid var(--line,#d6dde3);box-shadow:none}
+.otr-feuille .otr-champ:focus-within{border-color:var(--duck-focus,#6b8191);box-shadow:var(--ring-doux,0 0 0 3px rgba(107,129,145,.22))}
+.otr-liste{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.otr-pied{display:flex;gap:16px;justify-content:flex-end;padding:8px 8px 0;border-top:1px solid var(--line-soft,#e4e9ed);font-size:var(--fs-mini,12px);color:var(--faint,#7d8b96)}
+kbd{font:inherit;font-weight:var(--graisse-note,600);padding:1px 6px;border-radius:4px;background:var(--element,rgba(74,98,116,.05))}
+@media (pointer:coarse){.otr-pied{display:none}}
+@media (prefers-reduced-motion:reduce){.otr-feuille{animation:none}}
+`;
+  const stylees = new WeakSet();
+  function styler(racine) {
+    const r = racine && racine.nodeType === 11 ? racine : document;
+    if (stylees.has(r)) return;
+    stylees.add(r);
+    const s = document.createElement('style');
+    s.className = 'olda-trouver';
+    s.textContent = CSS;
+    (r === document ? document.head : r).appendChild(s);
+  }
+
+  window.oldaTrouver = {
+    ouvrir, barre, lier, indexer, fiche, chercher: (q) => chercher(q), recents: () => recents(),
+    precharger: () => charger(), configurer: (o) => Object.assign(config, o || {}),
+  };
+})();
