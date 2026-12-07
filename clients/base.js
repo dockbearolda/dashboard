@@ -3,7 +3,9 @@
    chaque frappe répond tout de suite. La fiche entière d'un client (ses notes) se lit à son ouverture.
    Écritures (UI optimiste, retour arrière si la base refuse) :
      PATCH /base/clients/<id>               { telephone?, notes? }
-     PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app) */
+     PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app)
+   Les bulles d'un projet BAT Studio (le BAT, son devis, leurs liens client, les logos) : lues dans BAT Studio par le
+   relais /olda-bat/ du Dashboard — voir « LES BULLES DU PROJET » plus bas. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, texte) => { const n = document.createElement(tag); if (cls) n.className = cls; if (texte != null) n.textContent = texte; return n; };
@@ -104,7 +106,10 @@
     etat.choisi = null;
     garderAdresse();
     tout();
-    if (id) lireFiche(id);
+    if (id) {
+      lireFiche(id);
+      lireDossiersDe(id);
+    }
   }
 
   // ------------------------------------------------------------ AU CENTRE : SECTEURS ET PROJETS
@@ -172,7 +177,9 @@
     if (ETATS[e.etat]) fin.append(pastilleEtat(e.etat));
     fin.append(el('span', 'bc-prix' + (typeof e.prix === 'number' ? '' : ' bc-prix--vide'), typeof e.prix === 'number' ? euros(e.prix) : 'Sans prix'));
     b.append(texte, fin);
-    b.onclick = () => { etat.choisi = cle(e); rendreProjets(); rendreFiche(); lireFiche(e.c); };
+    // Le dossier se lit dès que le pointeur (ou le clavier) arrive sur la ligne : au clic, les bulles sont déjà là.
+    b.onpointerenter = b.onfocus = () => lireDossier(e);
+    b.onclick = () => { etat.choisi = cle(e); lireDossier(e); rendreProjets(); rendreFiche(); lireFiche(e.c); };
     b.ondblclick = () => { if (e.url) window.open(e.url, '_blank', 'noopener'); };
     return b;
   }
@@ -244,8 +251,12 @@
       const st = rangee('Statut', '');
       st.lastChild.replaceChildren(ETATS[p.etat] ? pastilleEtat(p.etat) : document.createTextNode('Inconnu'));
       bloc.append(st);
-      bloc.append(rangee(TYPES[p.type] || 'Projet', [APPS[p.source] || p.source, p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ')));
-      if (p.reference) bloc.append(rangee('Référence', p.reference));
+      // Un projet BAT Studio : son numéro et sa version sont dans ses bulles, qui prennent la place de ces deux rangées.
+      if (p.source === 'bat') bloc.append(bulles(p));
+      else {
+        bloc.append(rangee(TYPES[p.type] || 'Projet', [APPS[p.source] || p.source, p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ')));
+        if (p.reference) bloc.append(rangee('Référence', p.reference));
+      }
       const liens = el('div', 'bc-liens');
       if (p.url) liens.append(lien(p, 'Ouvrir dans ' + (APPS[p.source] || 'son app')));
       const titre = plat(p.titre), numero = p.numero;
@@ -259,6 +270,129 @@
     frag.append(bloc);
     boite.replaceChildren(frag);
   }
+  // ------------------------------------------------------------ LES BULLES DU PROJET (BAT Studio)
+  // Charlie (07/12/2026) : « un client enregistré par le BAT dans la base client : instantanément et par projet, accès à
+  // toutes les bulles — devis, BAT, liens… ». Le dossier d'un projet BAT Studio se lit par le relais /olda-bat/ (la même
+  // session que le Dashboard) : le projet (versions, logos), le lien client du BAT (/api/liens), le devis du BAT et son lien
+  // (bat/<id>/devis/…). Lu au survol de la ligne, gardé en mémoire : rouvrir un projet ne recharge rien.
+  const BAT = '/olda-bat/api';
+  const dossiers = new Map();   // ref → { charge } | { erreur } | { absent } | le dossier
+  const donnee = (rel) => BAT + '/data/' + rel.split('/').map(encodeURIComponent).join('/');
+  const IMAGE = /^(png|jpe?g|webp|gif)$/i;
+  async function lireJson(url) {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('BAT Studio ne répond pas (' + r.status + ').');
+    return r.json();
+  }
+  function lireDossiersDe(id) {
+    etat.elements.filter((e) => e.c === id && e.source === 'bat')
+      .sort((a, b) => String(b.maj || '').localeCompare(String(a.maj || ''))).slice(0, 6).forEach(lireDossier);
+  }
+  function lireDossier(e) {
+    if (e?.source !== 'bat' || !/^[\w-]{1,100}$/.test(e.ref) || (dossiers.has(e.ref) && !dossiers.get(e.ref).erreur)) return;
+    dossiers.set(e.ref, { charge: true });
+    const fin = (d) => { dossiers.set(e.ref, d); if (projetChoisi()?.ref === e.ref && projetChoisi()?.source === 'bat') rendreFiche(); };
+    chargerDossier(e.ref).then(fin, () => fin({ erreur: true }));
+  }
+  async function chargerDossier(id) {
+    const [p, liens, lienDevis] = await Promise.all([
+      lireJson(donnee(`projects/${id}.json`)),
+      lireJson(`${BAT}/liens?projets=${id}`).catch(() => null),
+      lireJson(donnee(`bat/${id}/devis/lien.json`)).catch(() => null),
+    ]);
+    if (!p) return { absent: true };
+    const versions = (Array.isArray(p.versions) ? p.versions : []).filter((v) => v?.file && !/[\\/]/.test(v.file));
+    const der = versions[versions.length - 1] || null;
+    // Le devis : celui du lien envoyé, sinon celui de la dernière version du BAT (s'il a été fait).
+    const nDevis = Number(lienDevis?.version) || Number(der?.version) || 0;
+    const devis = nDevis ? await lireJson(donnee(`bat/${id}/devis/v${nDevis}.json`)).catch(() => null) : null;
+    const logos = new Map();
+    const articles = Array.isArray(der?.snapshot?.articles) ? der.snapshot.articles : Array.isArray(p.articles) ? p.articles : [];
+    for (const a of articles) for (const f of Object.values(a?.faces || {})) {
+      if (f?.included === false) continue;
+      for (const l of f?.logos || []) {
+        if (!l?.logoFile || logos.has(l.logoFile) || !/^[\w-]{1,80}$/.test(l.logoFile)) continue;
+        const type = /^[a-z0-9]{2,5}$/i.test(l.logoType || '') ? l.logoType : 'pdf';
+        logos.set(l.logoFile, { nom: l.design || l.name || 'Logo', url: donnee(`logos/${l.logoFile}.${type}`), image: IMAGE.test(type) });
+      }
+    }
+    const lien = liens?.liens?.find((x) => x.projetId === id) || null;
+    const lienSur = (u) => (/^https?:\/\/[^\s]+$/.test(String(u || '')) ? String(u) : '');
+    return {
+      bat: der ? { version: der.version, url: donnee(`bat/${id}/${der.file}`) } : null,
+      lienBat: lienSur(lien?.lien) ? { url: lien.lien, version: lien.version } : null,
+      devis: devis ? { version: nDevis, url: donnee(`bat/${id}/devis/v${nDevis}.pdf`), numero: devis.numero, total: devis.total } : null,
+      lienDevis: lienSur(lienDevis?.lien) ? { url: lienDevis.lien } : null,
+      logos: [...logos.values()],
+    };
+  }
+
+  // Quatre bulles, une par ligne, toujours à la même place (le BAT, le devis, le lien du BAT, le lien du devis), puis les logos.
+  // Une pièce qui n'existe pas encore garde sa place, en gris : rien ne bouge quand le dossier arrive.
+  function bulles(p) {
+    const d = dossiers.get(p.ref) || { charge: true };
+    const boite = el('div', 'bc-pieces');
+    const grille = el('div', 'bc-bulles');
+    const att = d.charge ? 'Chargement' : 'Pas encore';
+    const v = (n) => (n ? 'V' + n : '');
+    grille.append(
+      bulle('bat', 'BAT', d.bat ? [v(d.bat.version), p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ') || 'PDF' : att, d.bat?.url),
+      bulle('devis', 'Devis', d.devis ? [d.devis.numero && 'n° ' + d.devis.numero, typeof d.devis.total === 'number' && euros(d.devis.total)].filter(Boolean).join(' · ') || 'PDF' : att, d.devis?.url),
+      bulle('lien', 'Lien du BAT', d.lienBat ? ['validation client', v(d.lienBat.version)].filter(Boolean).join(' · ') : att, d.lienBat?.url, true),
+      bulle('lien', 'Lien du devis', d.lienDevis ? 'validation client' : att, d.lienDevis?.url, true),
+    );
+    boite.append(grille);
+    if (d.erreur) boite.append(el('p', 'bc-muet bc-pieces__note', 'BAT Studio ne répond pas : ouvrez le projet dans BAT Studio.'));
+    else if (d.absent) boite.append(el('p', 'bc-muet bc-pieces__note', 'Ce projet n’est plus dans BAT Studio.'));
+    else if (d.logos?.length) {
+      const rang = el('div', 'bc-logos');
+      const MAX = 6;
+      for (const l of d.logos.slice(0, MAX)) {
+        const a = el('a', 'bc-logo');
+        a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
+        a.title = l.nom; a.setAttribute('aria-label', 'Logo ' + l.nom);
+        if (l.image) { const im = el('img'); im.src = l.url; im.alt = ''; im.width = 40; im.height = 40; im.loading = 'lazy'; im.decoding = 'async'; a.append(im); }
+        else a.append(el('span', 'bc-logo__type', 'PDF'));
+        rang.append(a);
+      }
+      if (d.logos.length > MAX && p.url) {
+        const plus = el('a', 'bc-logo bc-logo__type', '+' + (d.logos.length - MAX));
+        plus.href = p.url; plus.target = '_blank'; plus.rel = 'noopener'; plus.title = 'Tous les logos dans BAT Studio';
+        rang.append(plus);
+      }
+      boite.append(rang);
+    }
+    return boite;
+  }
+  function bulle(icone, nom, detail, url, copier) {
+    const tete = el('span', 'olda-i olda-i--' + icone);
+    tete.setAttribute('aria-hidden', 'true');
+    const texte = el('span', 'bc-bulle__texte');
+    texte.append(el('span', 'bc-bulle__nom', nom), el('span', 'bc-bulle__detail', detail));
+    if (!url) {
+      const s = el('span', 'bc-bulle bc-bulle--vide');
+      s.append(tete, texte);
+      return s;
+    }
+    const a = el('a', 'bc-bulle');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    a.append(tete, texte);
+    if (!copier) return a;
+    // Un lien client se copie d'un geste (pour WhatsApp) : le bouton à côté, la bulle elle-même ouvre la page du client.
+    const d = el('span', 'bc-bulle__duo');
+    const b = el('button', 'bc-bulle__copier');
+    b.type = 'button'; b.title = 'Copier le lien'; b.setAttribute('aria-label', 'Copier le ' + nom.toLowerCase());
+    const ic = el('span', 'olda-i olda-i--copier'); ic.setAttribute('aria-hidden', 'true');
+    b.append(ic);
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(url); oldaMessages?.toast(nom + ' copié.'); }
+      catch (_) { oldaMessages?.toast('Copie impossible : ouvrez le lien et copiez son adresse.', { erreur: true }); }
+    };
+    d.append(a, b);
+    return d;
+  }
+
   function rangee(nom, valeur) {
     const d = el('div', 'bc-rangee');
     d.append(el('span', 'bc-rangee__nom', nom), el('span', 'bc-rangee__val', valeur));
@@ -346,7 +480,7 @@
     etat.secteur = SECTEURS.some((s) => s.id === u.get('secteur')) ? u.get('secteur') : '';
     etat.q = u.get('q') || '';
     $('#bc-q').value = etat.q;
-    if (etat.client) lireFiche(etat.client);
+    if (etat.client) { lireFiche(etat.client); lireDossiersDe(etat.client); }
   }
   function garderAdresse() {
     const u = new URLSearchParams();
