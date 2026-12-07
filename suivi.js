@@ -461,7 +461,7 @@
         }
         emplacements.push({ nom: e.nom, logo, chemin, note: e.note });
       }
-      articles.push({ ref: a.ref, produit: a.produit, couleur: a.couleur, emplacements });
+      articles.push({ ref: a.ref, produit: a.produit, couleur: a.couleur, ...(a.horsApi ? { horsApi: true } : {}), emplacements });
     }
     // Une demande de plus sur le même BAT s'ajoute à celle qui n'a pas encore été ouverte.
     const chemin = `${C.BAT_API}/api/data/demandes/${encodeURIComponent(pid)}.json`;

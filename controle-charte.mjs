@@ -19,7 +19,9 @@
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
 //   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
-//   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter au pied d'une colonne (il va en haut à gauche).
+//   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter au pied d'une colonne (il va en haut à gauche) ·
+//   référence cherchée par l'API (/api/toptex/product) sans oldaArticle (article.js : recherche, couleur en menu
+//   déroulant juste en dessous, repli hors API — le même flux dans toutes les applis).
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
@@ -201,10 +203,18 @@ const REGLES = [
 ].filter((r) => MONTAGNE || !r.montagne);
 
 let fautes = 0;
+// L'AJOUT D'UNE RÉFÉRENCE PAR L'API (07/12/2026, Charlie : « cette charte doit s'appliquer à toutes les apps qui
+// ajoutent une référence via l'API ») : une appli qui interroge l'API passe par oldaArticle (article.js du Dashboard).
+const appelsApi = [];
+let utiliseArticle = false;
 for (const racine of racines) {
   for (const f of fichiers(racine)) {
     const lignes = readFileSync(f, 'utf8').split('\n');
     if (lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) continue;
+    if (/\.(html|js|mjs|jsx|tsx|ts)$/.test(f)) {
+      if (lignes.some((l) => l.includes('oldaArticle.'))) utiliseArticle = true;
+      lignes.forEach((l, i) => { if (l.includes('/api/toptex/product') && !l.includes('charte-ok')) appelsApi.push(`${relative(process.cwd(), f)}:${i + 1}`); });
+    }
     let sel = '';   // la dernière ligne qui ouvre une règle CSS : son sélecteur
     lignes.forEach((ligne, i) => {
       if (ligne.includes('{')) sel = ligne;
@@ -236,6 +246,11 @@ for (const racine of racines) {
       }
     }
   }
+}
+
+if (MONTAGNE && appelsApi.length && !utiliseArticle) {
+  fautes += appelsApi.length;
+  for (const ou of appelsApi) console.log(`${ou}  référence cherchée par l'API sans oldaArticle → charger https://olda-dashboard.dockbear.workers.dev/article.js et passer par oldaArticle.champ (recherche, couleur en menu déroulant juste en dessous, repli hors API)`);
 }
 
 const nom = MONTAGNE ? 'Charte Montagne' : 'Charte OLDA';

@@ -8,7 +8,8 @@
  *
  * La fenêtre reste ouverte pendant l'envoi (« Envoi… »), se ferme quand c'est fini, et garde tout si l'envoi échoue.
  * `demande` = { client, projet, bulle (la bulle du planning trouvée, ou null), texte,
- *               articles: [{ ref, produit, couleur, emplacements: [{ nom, fichier (File | null), note }] }] }.
+ *               articles: [{ ref, produit, couleur, horsApi (référence inconnue de TopTex, gardée), emplacements: [{ nom, fichier (File | null), note }] }] }.
+ * La référence et sa couleur : article.js (oldaArticle.champ), le standard commun — à charger avant ce fichier.
  * Charte Montagne : une seule action pleine, en bas à droite ; les erreurs par oldaMessages ; jamais de mode sombre.
  */
 (() => {
@@ -41,11 +42,7 @@
   .db-prod + .db-prod { padding-top: var(--pas-4); border-top: 1px solid var(--line-soft); }
   .db-prod-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-2); min-height: var(--cible); }
   .db-titre { margin: 0; font: var(--graisse-forte) var(--fs-texte)/1.3 var(--font); }
-  .db-couleurs { display: flex; flex-wrap: wrap; gap: var(--pas-1); }
-  .db-couleur { display: grid; place-items: center; width: var(--ctrl-serre); height: var(--ctrl-serre); padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; }
-  .db-couleur span { display: block; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong); }
-  .db-couleur[aria-pressed="true"] { border-color: var(--duck); }
-  .db-couleur:focus-visible, .db-puce:focus-visible, .db-x:focus-visible, .db-sugg button:focus-visible { outline: none; box-shadow: var(--ring); }
+  .db-puce:focus-visible, .db-x:focus-visible, .db-sugg button:focus-visible { outline: none; box-shadow: var(--ring); }
   .db-puces { display: flex; flex-wrap: wrap; gap: var(--pas-2); }
   .db-puce { display: inline-flex; align-items: center; min-height: var(--cible); padding: 0 14px; border: 1px dashed var(--line-strong); border-radius: var(--pilule); background: transparent; color: var(--duck); font: var(--graisse-note) var(--fs-note)/1 var(--font); cursor: pointer; }
   .db-puce:hover { background: var(--hover); }
@@ -152,38 +149,14 @@
       const prods = [];   // { ref, produit, couleur, emps: [{ nom, fichier, note }], racine }
       const listeProds = el('div', 'db-prods');
       function ajouterProd() {
-        const P = { produit: null, couleur: '', cherche: 0, emps: [] };
+        const P = { produit: null, couleur: '', horsApi: false, emps: [] };
         const racine = el('section', 'db-prod');
         const h = el('div', 'db-prod-tete'); const nom = el('h3', 'db-titre'); h.append(nom);
         const retirer = el('button', 'db-x', '×'); retirer.type = 'button'; retirer.setAttribute('aria-label', 'Retirer ce produit'); h.append(retirer);
-        const ref = champ('Référence du produit', { placeholder: 'Ex. NS300' });
-        const etat = el('p', 'db-etat'); etat.hidden = true;
-        const couleurs = el('div', 'db-couleurs'); couleurs.setAttribute('role', 'group'); couleurs.setAttribute('aria-label', 'Couleur');
-        const dire = (t, k) => { etat.hidden = !t; etat.textContent = t || ''; etat.className = 'db-etat' + (k ? ' db-' + k : ''); };
-        function choisirCouleur(c, b) {
-          P.couleur = c.label;
-          couleurs.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-          dire(`${P.produit.designation || P.produit.name} · couleur : ${c.label}`);
-        }
-        async function trouver() {
-          const r = ref.i.value.trim(), n = ++P.cherche;
-          P.produit = null; P.couleur = ''; couleurs.replaceChildren();
-          if (!r) return dire('');
-          if (!chercher) return;
-          dire('Je cherche la référence…');
-          try {
-            const p = await chercher(r);
-            if (n !== P.cherche) return;
-            P.produit = p; ref.i.value = p.ref || r;
-            dire(`${p.designation || p.name} · choisis la couleur`);
-            for (const c of p.colors || []) {
-              const b = el('button', 'db-couleur'); b.type = 'button'; b.title = c.label; b.setAttribute('aria-label', c.label); b.setAttribute('aria-pressed', 'false');
-              const s = el('span'); s.style.background = c.hex; b.append(s); b.onclick = () => choisirCouleur(c, b); couleurs.append(b);
-            }
-          } catch (e) { if (n === P.cherche) dire(e.message || 'Référence introuvable.', 'err'); }
-        }
-        ref.i.addEventListener('change', trouver);
-        ref.i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); trouver(); } });
+        // LA RÉFÉRENCE, PUIS SA COULEUR EN MENU DÉROULANT JUSTE EN DESSOUS, OUVERT D'OFFICE ; une référence inconnue de TopTex
+        // est gardée et sa couleur s'écrit (article.js, le standard commun à toutes les applis).
+        const art = el('div');
+        const champArt = window.oldaArticle.champ(art, { chercher, onChange: (e) => { P.produit = e.produit; P.couleur = e.couleur; P.horsApi = e.horsApi; } });
 
         const liste = el('div', 'db-emps'), puces = el('div', 'db-puces');
         function ajouterEmp(nomE) {
@@ -217,11 +190,11 @@
         }
         for (const n of EMPLACEMENTS) { const b = el('button', 'db-puce', '+ ' + n); b.type = 'button'; b.onclick = () => ajouterEmp(n); puces.append(b); }
         const zone = el('div', 'db-champ'); zone.append(el('span', 'olda-libelle', 'Emplacements'), puces, liste);
-        racine.append(h, ref.w, etat, couleurs, zone);
-        P.ref = ref.i; P.racine = racine; P.nom = nom; P.retirer = retirer;
+        racine.append(h, art, zone);
+        P.ref = champArt.input; P.racine = racine; P.nom = nom; P.retirer = retirer;
         retirer.onclick = () => { prods.splice(prods.indexOf(P), 1); racine.remove(); numeroter(); };
         prods.push(P); listeProds.append(racine); numeroter();
-        ref.i.focus();
+        champArt.focus();
       }
       // « Produit 2 » n'a de sens que s'il y en a plusieurs ; un seul produit ne se retire pas.
       function numeroter() { prods.forEach((P, i) => { P.nom.textContent = prods.length > 1 ? `Produit ${i + 1}` : 'Produit'; P.retirer.hidden = prods.length < 2; }); }
@@ -237,7 +210,7 @@
       ajouterProd();
 
       const lire = () => {
-        const articles = prods.map(P => ({ ref: P.ref.value.trim(), produit: P.produit ? (P.produit.designation || P.produit.name) : '', couleur: P.couleur,
+        const articles = prods.map(P => ({ ref: P.ref.value.trim(), produit: P.produit ? (P.produit.designation || P.produit.name) : '', couleur: P.couleur, ...(P.horsApi ? { horsApi: true } : {}),
           emplacements: P.emps.map(e => ({ nom: e.nom, fichier: e.fichier, note: e.note.value.replace(/\s+/g, ' ').trim() })) }));
         return { client: client.i.value.trim(), projet: projet.i.value.trim(), bulle: choisie, articles, texte: ecrire(articles) };
       };
@@ -256,8 +229,8 @@
         for (const [i, a] of v.articles.entries()) {
           const qui = v.articles.length > 1 ? ` du produit ${i + 1}` : '';
           if (!a.ref) { if (v.articles.length > 1 || a.emplacements.length) return erreur(`Il manque la référence${qui}.`, prods[i].ref); continue; }
-          if (!prods[i].produit) return erreur(`La référence${qui} n’est pas trouvée : vérifie-la, ou efface-la.`, prods[i].ref);
-          if (!a.couleur) return erreur(`Choisis la couleur${qui}.`);
+          if (!prods[i].produit && !prods[i].horsApi) return erreur(`La référence${qui} est en cours de recherche : un instant.`, prods[i].ref);
+          if (!a.couleur) return erreur(prods[i].horsApi ? `Écris la couleur${qui}.` : `Choisis la couleur${qui}.`);
         }
         v.articles = v.articles.filter(a => a.ref);
         v.texte = ecrire(v.articles);

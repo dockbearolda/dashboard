@@ -11,6 +11,7 @@ La référence : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
   - L'action finale en bas à droite, au pied de la colonne de droite, et son résultat (`.m-resultat`) juste au-dessus. Le résultat reste à l'écran.
   - En haut à droite : Réglages seulement. Les sorties (PDF, Imprimer, Image, Dossier…) vivent avec l'action finale.
 - On démarre direct, on nomme à l'enregistrement : l'appli s'ouvre sur le travail, sans « Pour qui ? ». Le client, le projet, le type de client (ONE SHOT ou PRO), la réf. facture et la note ne s'écrivent jamais dans une colonne : la fenêtre de l'action finale les demande à chaque fois, remplie de ce qui est connu (les choix d'abord, puis client et projet, puis les champs « facultatif »). Annuler : rien ne part.
+- Ajouter un article par sa référence (API TopTex) : toujours `oldaArticle.champ` (article.js du Dashboard) — recherche, couleur en menu déroulant juste en dessous ouvert d'office, repli si la référence est absente de l'API. Contrôlé.
 - Un seul bouton plein par écran. L'inspecteur ne défile pas, jamais d'accordéon.
 - Typographie : 5 tailles et 3 graisses. Formes et ombres : 7 arrondis et 3 ombres. Toujours par variable, jamais en dur. Une couleur propre à l'appli se déclare une fois en jeton.
 - Messages :
