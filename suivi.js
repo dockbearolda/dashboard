@@ -14,7 +14,7 @@
   const myolda = /\.myolda\.com$/.test(location.hostname);
   const PLANNING = myolda ? 'https://planning.myolda.com/' : 'https://planning-olda.dockbear.workers.dev/';
   const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
-  const PLANCHE = 'http://127.0.0.1:47831/bat';   // la Planche DTF de Fast White, sur le poste de Charlie
+  const PLANCHE = 'http://127.0.0.1:47831/bat';   // Fast White, sur le poste de Charlie
   const ETAPES = ['Envoyé', 'Modif', 'Validé', 'Payé', 'Production', 'Terminé'];
   const partis = new Set();   // ce qu'on vient de faire : caché jusqu'à ce que la relève le confirme
   const masques = new Map();  // clé → la liste qu'elle vient de quitter ('vue' | 'archives') : cachée jusqu'à ce que la relève le confirme
