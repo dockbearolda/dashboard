@@ -53,7 +53,7 @@
     dash = e.origin; maxed = !!e.data.maxed; maj();
   });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', maj); else maj();
-  // Une appli posée plus tard (le Logo maker monte sa barre en JS) : on revoit au premier besoin.
+  // Une appli posée plus tard (le Logo Maker monte sa barre en JS) : on revoit au premier besoin.
   new MutationObserver(function () { if (doc.querySelector('.ob-grand:not([aria-pressed])')) maj(); })
     .observe(racine, { childList: true, subtree: true });
   // Le Dashboard autour (Chrome, Safari : location.ancestorOrigins ; sans, rien ne change).
@@ -455,7 +455,7 @@
   });
   // Une appli qui change d'écran sans fil (une ancre, un pas d'historique) : Retour suit.
   addEventListener('hashchange', majRetour); addEventListener('popstate', majRetour);
-  // Posée maintenant, ou dès que la barre arrive (le Logo maker la monte en JS, d'autres la redessinent).
+  // Posée maintenant, ou dès que la barre arrive (le Logo Maker la monte en JS, d'autres la redessinent).
   var prevuNav = false;
   var revoirNav = function () {
     prevuNav = false;

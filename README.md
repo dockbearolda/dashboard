@@ -12,3 +12,11 @@ La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKX
 - On démarre direct, on nomme à l'enregistrement : client, projet, ONE SHOT ou PRO, réf. facture et note se demandent dans la fenêtre de l'action finale, jamais dans une colonne. En haut à droite : Réglages seulement.
 - `modele-montagne/` est le point de départ d'une nouvelle appli.
 - `selection.js` (`window.oldaSelection`, 07/12/2026) est LE menu clic droit et LA sélection multiple de toute liste ou colonne (clients, projets, articles, références, logos, apps, consignes…). Même menu partout : actions propres, puis Sélectionner, puis Archiver (ou Remettre) et Supprimer en dernier. ⌘/Ctrl + clic, Maj + clic, ⌘/Ctrl + A, la case ronde ; Échap vide ; la barre de sélection en bas porte Archiver et Supprimer pour le groupe. Supprimer passe TOUJOURS par la confirmation (« Supprimer ces 3 clients ? Êtes-vous sûr ? »), Archiver jamais (toast avec Annuler). Une appli ne fait plus son propre menu : `oldaSelection.liste(conteneur, { items, id, nom, mot, actions, archiver, desarchiver, supprimer })` — l'API est en tête du fichier. Branché ici sur les Notifications, les apps du Dashboard et les fiches clients (fiches.js le charge tout seul dans BAT Studio et Trotec Maker).
+
+## Les noms des apps (07/12/2026)
+
+Un seul nom par app, écrit pareil partout : la carte du Dashboard (`shortcuts.json`), le menu OLDA, l'onglet (`Nom · OLDA`), l'en-tête, la recherche, le suivi et le README.
+
+**BAT Studio · Stock textile · Devis textile · Collections · Logo Maker · Cotes DTF · Pressage · Fast White · Chiffrage · Tarif Laser · Trotec Maker · Gabarit Trotec · Consommables · Planning · Dashboard**
+
+Les anciens noms (« Gabarits Laser », « Planche DTF », « Catalogue OLDA », « Devis rapide », « Logo maker », « Tarif laser »…) sont refusés par `controle-charte.mjs` (règle « ancien nom d'appli », dans toutes les apps). Les adresses, les Workers et les dépôts gardent leur nom technique (`laser.myolda.com`, `catalogue-olda`, `devis-rapide`…) : ils ne se voient pas et des liens clients en dépendent.

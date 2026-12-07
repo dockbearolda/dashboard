@@ -215,7 +215,7 @@
   }
 
   // ================================================================ CE QU'ON CHERCHE
-  const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif laser', planche: 'Gabarit Trotec', chiffrage: 'Chiffrage', pressage: 'Pressage' };
+  const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif Laser', planche: 'Gabarit Trotec', chiffrage: 'Chiffrage', pressage: 'Pressage' };
   const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche', gabarit: 'Gabarit' };
   const ETATS = { valide: ['Validé', 'ok'], termine: ['Terminé', 'ok'], attente: ['Attente du client', 'attente'], modif: ['À modifier', 'danger'], refuse: ['Refusé', 'danger'], brouillon: ['Brouillon', ''] };
   const champsClient = (c) => [{ v: c.nom, bonus: 30 }, { v: c.societe, bonus: 20 }, { v: c.code, mode: 'exact', bonus: 25 }];

@@ -15,7 +15,7 @@
 //
 // LES RÈGLES DE BASE (toutes les applis) :
 //   taille de texte en px hors des 5 jetons · arrondi en dur · graisse hors
-//   400/600/700 · ancien jeton · alert/confirm/prompt.
+//   400/600/700 · ancien jeton · ancien nom d'appli · alert/confirm/prompt.
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
 //   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
@@ -105,6 +105,14 @@ const REGLES = [
     nom: 'ancien jeton',
     conseil: '--fs-mini|note|texte|titre|grand, --radius…',
     test: (ligne) => /var\(--(?:taille|arrondi)-/.test(ligne),
+  },
+  {
+    // UN NOM PAR APPLI (07/12/2026, Charlie) : BAT Studio · Stock textile · Devis textile · Collections ·
+    // Logo Maker · Cotes DTF · Pressage · Fast White · Chiffrage · Tarif Laser · Trotec Maker ·
+    // Gabarit Trotec · Consommables · Planning · Dashboard. Les anciens noms ne reviennent plus.
+    nom: 'ancien nom d\'appli',
+    conseil: 'Trotec Maker, Fast White, Collections, Devis textile, Stock textile, Logo Maker, Tarif Laser (« Nom · OLDA » dans l\'onglet)',
+    test: (ligne) => /Gabarits [Ll]aser|Planche DTF|Catalogue OLDA|Logo maker|Tarif laser|Devis rapide|OLDA · Devis textile|<title>Stock · OLDA/.test(ligne),
   },
   {
     nom: 'fenêtre native',

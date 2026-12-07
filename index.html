@@ -18,7 +18,7 @@
      « use-credentials » : le manifeste est derrière Cloudflare Access comme la page, le cookie doit le suivre. -->
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
 <link rel="apple-touch-icon" href="icones/icone-192.png" />
-<!-- Inter : les mêmes fichiers que BAT Studio, le planning, le Stock textile et le Logo maker (même dessin partout) -->
+<!-- Inter : les mêmes fichiers que BAT Studio, le planning, le Stock textile et le Logo Maker (même dessin partout) -->
 <link rel="preload" href="fonts/Inter-Regular-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/Inter-SemiBold-latin.woff2" as="font" type="font/woff2" crossorigin />
 <!-- Les jetons communs à toutes les applis OLDA (couleurs, ombres, rayons) : source unique, chargée en premier -->
@@ -790,7 +790,7 @@
     const o = ordres(); o[store.raw('olda_poste')] = urls; store.set(LS_ORDRE, o);
   }
   // UNE APPLI POUR UNE SEULE PERSONNE (21/11/2026) : « pour » liste les profils qui la
-  // voient (Fast White, Catalogue : Charlie seul) ; sans « pour », tout le monde. En édition, on retrouve ses apps
+  // voient (Fast White, Collections : Charlie seul) ; sans « pour », tout le monde. En édition, on retrouve ses apps
   // masquées, jamais celles réservées à quelqu'un d'autre.
   const pourMoi = s => !Array.isArray(s.pour) || s.pour.includes(store.raw('olda_poste'));
   // MES APPS (25/11/2026, Charlie) : chacun retire les apps dont il n'a pas besoin, et les remet,
@@ -1105,7 +1105,7 @@
     const b = el('button', 'onglet-btn'); b.type = 'button';
     if (on) b.setAttribute('aria-current', 'page');
     const n = el('span'); n.textContent = s.name || hoteDe(url || s.url);
-    // la même appli ouverte deux fois : « Logo maker 2 »
+    // la même appli ouverte deux fois : « Logo Maker 2 »
     const pareils = o ? onglets.filter(x => x.url === url) : [];
     if (pareils.length > 1) n.textContent += ' ' + (pareils.indexOf(o) + 1);
     b.append(iconEl(s), n);
