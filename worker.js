@@ -20,7 +20,8 @@ export default {
     }
     // BASE CLIENTS & PROJETS (07/12/2026) : l'appli clients/ lit et corrige la base commune (olda-base) par la liaison BASE.
     // Seulement sur olda.myolda.com (Cloudflare Access) et en local, et seulement ces routes : l'index, la fiche d'un client
-    // (lire, compléter ses notes et son téléphone), le prix / secteur d'un élément, et les fichiers d'un projet (lecture).
+    // (lire, compléter ses notes et son téléphone, la supprimer partout), le prix / secteur d'un élément, les fichiers d'un
+    // projet (lecture), et la synchro.
     // Rien d'autre de la base ne passe ici.
     if (url.pathname.startsWith('/base/')) {
       if (!['olda.myolda.com', 'localhost', '127.0.0.1'].includes(url.hostname)) return new Response('Introuvable', { status: 404 });
@@ -30,10 +31,15 @@ export default {
         || (/^\/elements\/[a-z][a-z0-9-]{1,19}\/[^/]{1,300}$/.test(chemin) && m === 'PATCH')
         // les fichiers d'un projet (07/12/2026) : leur liste et chacun d'eux, en lecture seule
         || (/^\/elements\/[a-z][a-z0-9-]{1,19}\/[^/]{1,300}\/fichiers$/.test(chemin) && m === 'GET')
-        || (/^\/fichiers\/[a-f0-9]{16}$/.test(chemin) && m === 'GET');
+        || (/^\/fichiers\/[a-f0-9]{16}$/.test(chemin) && m === 'GET')
+        // SUPPRIMER UN CLIENT (07/12/2026, Charlie : « je dois pouvoir supprimer les clients ») : seulement « partout » — ses
+        // projets dans BAT Studio, Trotec Maker et Tarif Laser, puis la fiche (sinon la synchro la referait).
+        || (/^\/clients\/[a-f0-9]{16}$/.test(chemin) && m === 'DELETE' && url.search === '?partout=1')
+        // LA SYNCHRO TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : à l'ouverture de l'appli.
+        || (chemin === '/sync' && m === 'POST');
       if (!permis) return new Response('Introuvable', { status: 404 });
       // Une écriture porte X-Olda : un autre site ne peut pas l'ajouter sans pré-vol CORS, qu'on ne lui accorde pas.
-      if (m === 'PATCH' && request.headers.get('X-Olda') !== '1') return new Response('Refusé', { status: 403 });
+      if (m !== 'GET' && request.headers.get('X-Olda') !== '1') return new Response('Refusé', { status: 403 });
       if (m === 'PATCH' && Number(request.headers.get('Content-Length') || 0) > 16 * 1024) return new Response('Trop gros', { status: 413 });
       const corps = m === 'PATCH' ? await request.text() : undefined;
       if (corps && corps.length > 16 * 1024) return new Response('Trop gros', { status: 413 });

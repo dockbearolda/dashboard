@@ -4,6 +4,8 @@
    Écritures (UI optimiste, retour arrière si la base refuse) :
      PATCH /base/clients/<id>               { telephone?, notes? }
      PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app)
+     DELETE /base/clients/<id>?partout=1    le client, ses projets dans les apps compris
+   À l'ouverture, POST /base/sync : la base relit les apps, puis la page se remontre.
    Les bulles d'un projet BAT Studio (le BAT, son devis, leurs liens client, les logos) : lues dans BAT Studio par le
    relais /olda-bat/ du Dashboard — voir « LES BULLES DU PROJET » plus bas. */
 (() => {
@@ -36,6 +38,7 @@
     q: '',
     choisi: null,      // la clé du projet choisi au centre
     fiches: new Map(), // id → fiche entière (notes), lue à l'ouverture
+    supprimes: new Set(), // les ids supprimés depuis cette page : une synchro partie avant ne les fait pas revenir à l'écran
   };
 
   // ------------------------------------------------------------ LA BASE
@@ -49,7 +52,7 @@
   async function charger() {
     try {
       const d = await api('/index');
-      etat.clients = (d.clients || []).slice().sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
+      etat.clients = (d.clients || []).filter((c) => !etat.supprimes.has(c.id)).sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
       etat.parId = new Map(etat.clients.map((c) => [c.id, c]));
       etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
       for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
@@ -275,7 +278,50 @@
       bloc.append(el('p', 'bc-muet', 'Choisissez un projet au centre pour voir son prix, son secteur et ses liens.'));
     }
     frag.append(bloc);
+    // Supprimer, isolé en bas de la fiche (un lien rouge, pas un bouton plein : l'action de l'écran reste Modifier).
+    const suppr = el('button', 'olda-btn olda-btn--texte olda-btn--danger bc-supprimer', 'Supprimer ce client');
+    suppr.type = 'button';
+    suppr.onclick = () => supprimerClient(c);
+    frag.append(suppr);
     boite.replaceChildren(frag);
+  }
+
+  // ------------------------------------------------------------ SUPPRIMER UN CLIENT (07/12/2026)
+  // Charlie : « dans cette base je dois pouvoir supprimer les clients si je le souhaite ». Partout : ses projets dans BAT
+  // Studio, Trotec Maker et Tarif Laser, puis sa fiche (sinon la synchro la referait). Un BAT validé reste caché chez
+  // Trotec Maker (la preuve de l'accord). UI optimiste : il disparaît tout de suite, revient si une app ne répond pas.
+  async function supprimerClient(c) {
+    const siens = etat.elements.filter((e) => e.c === c.id);
+    const apps = [...new Set(siens.map((e) => APPS[e.source] || e.source))];
+    const ok = await oldaMessages.confirmer({
+      titre: 'Supprimer ' + nomClient(c) + ' ?',
+      texte: siens.length
+        ? 'Ses ' + (siens.length > 1 ? siens.length + ' projets' : 'projet') + ' partent aussi, dans ' + apps.join(', ') + '. Ça ne se rattrape pas.'
+        : 'Sa fiche part de la base. Ça ne se rattrape pas.',
+      ok: 'Supprimer', danger: true,
+    });
+    if (!ok) return;
+    const avant = { clients: etat.clients, elements: etat.elements, client: etat.client, choisi: etat.choisi };
+    etat.supprimes.add(c.id);
+    etat.clients = etat.clients.filter((x) => x.id !== c.id);
+    etat.parId.delete(c.id);
+    etat.elements = etat.elements.filter((e) => e.c !== c.id);
+    if (etat.client === c.id) etat.client = '';
+    if (siens.some((e) => cle(e) === etat.choisi)) etat.choisi = null;
+    garderAdresse();
+    tout();
+    resultat(nomClient(c) + ' supprimé.');
+    try {
+      await api('/clients/' + c.id + '?partout=1', { method: 'DELETE' });
+    } catch (err) {
+      etat.supprimes.delete(c.id);
+      Object.assign(etat, avant);
+      etat.parId.set(c.id, c);
+      garderAdresse();
+      tout();
+      resultat(nomClient(c) + ' pas supprimé.');
+      oldaMessages.toast(err.message, { erreur: true });
+    }
   }
   // ------------------------------------------------------------ LES REMARQUES DU CLIENT
   // Charlie (07/12/2026) : « les commentaires doivent arriver dans ma base clients : Blue Martini a répondu à un BAT, le
@@ -603,5 +649,8 @@
   function tout() { rendreSecteurs(); rendreClients(); rendreProjets(); rendreFiche(); }
 
   rendreFiche();
-  charger();
+  // LA BASE À JOUR TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : on montre ce qu'elle a,
+  // on lui fait relire les apps (BAT Studio, Trotec Maker, Tarif Laser), puis on remontre. Sans réponse : la synchro de
+  // chaque heure reste.
+  charger().then(() => api('/sync', { method: 'POST' })).then(() => charger()).catch(() => {});
 })();
