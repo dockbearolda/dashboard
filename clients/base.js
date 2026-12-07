@@ -2,7 +2,7 @@
    Tout se lit une fois (GET /base/index : toutes les fiches et tous les éléments, compacts) et se filtre ici, sans réseau :
    chaque frappe répond tout de suite. La fiche entière d'un client (ses notes) se lit à son ouverture.
    Écritures (UI optimiste, retour arrière si la base refuse) :
-     PATCH /base/clients/<id>               { telephone?, notes? }
+     PATCH /base/clients/<id>               { telephone?, notes?, categorie? }   (categorie : pro | oneshot | null = à classer)
      PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app)
      DELETE /base/clients/<id>?partout=1    le client, ses projets dans les apps compris
    À l'ouverture, POST /base/sync : la base relit les apps, puis la page se remontre.
@@ -13,6 +13,13 @@
   const el = (tag, cls, texte) => { const n = document.createElement(tag); if (cls) n.className = cls; if (texte != null) n.textContent = texte; return n; };
 
   const SECTEURS = [{ id: 'dtf', nom: 'DTF' }, { id: 'trotec', nom: 'Trotec' }, { id: 'sous-traitance', nom: 'Sous-traitance' }, { id: 'autre', nom: 'Autre' }];
+  // LA BASE EN DEUX (07/12/2026, Charlie : « la base client doit être séparée en 2 : client pro / client one shot ») : un client
+  // est Pro ou One Shot (olda-base, `cat`). Les deux listes ne se mélangent jamais ; « À classer » n'existe que tant qu'un
+  // client n'a pas de catégorie (BAT Studio la donne aux nouveaux, Modifier la choisit).
+  const CATS = [{ id: 'pro', nom: 'Pro', titre: 'Clients Pro', tous: 'Tous les Pro' }, { id: 'oneshot', nom: 'One Shot', titre: 'Clients One Shot', tous: 'Tous les One Shot' },
+    { id: '', nom: 'À classer', titre: 'Clients à classer', tous: 'Tous à classer' }];
+  const nomCat = (id) => (CATS.find((c) => c.id === id) || CATS[2]);
+  const catDe = (id) => etat.parId.get(id)?.cat || '';
   const nomSecteur = (id) => SECTEURS.find((s) => s.id === id)?.nom || 'Autre';
   const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif Laser', planche: 'Gabarit OLDA', chiffrage: 'Chiffrage', pressage: 'Pressage' };
   const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche', gabarit: 'Gabarit' };
@@ -33,6 +40,7 @@
 
   const etat = {
     clients: [], parId: new Map(), elements: [],
+    cat: 'pro',        // la liste affichée : 'pro', 'oneshot', ou '' (à classer)
     client: '',        // l'id du client choisi à gauche, '' = tous
     secteur: '',       // '' = tous
     q: '',
@@ -76,24 +84,44 @@
   }
   const clientTrouve = (c, m) => m.length > 0 && m.every((x) => c.mots_.includes(x));
   // Les projets, tous filtres appliqués sauf ceux qu'on demande d'ignorer (pour compter les secteurs et les clients).
-  function projets({ sansSecteur = false, sansClient = false } = {}) {
+  function projets({ sansSecteur = false, sansClient = false, sansCat = false } = {}) {
     const m = mots();
-    return etat.elements.filter((e) => (sansClient || !etat.client || e.c === etat.client)
+    return etat.elements.filter((e) => (sansCat || catDe(e.c) === etat.cat)
+      && (sansClient || !etat.client || e.c === etat.client)
       && (sansSecteur || !etat.secteur || e.secteur === etat.secteur)
       && trouve(e, m));
   }
 
   // ------------------------------------------------------------ À GAUCHE : LES CLIENTS
+  // Les clients d'une catégorie qui répondent : un projet qui répond, ou son nom (et qu'aucun secteur n'est imposé).
+  function clientsVisibles(cat) {
+    const m = mots(), avec = new Set(projets({ sansClient: true, sansCat: true }).map((e) => e.c));
+    return etat.clients.filter((c) => (c.cat || '') === cat && (avec.has(c.id) || (!etat.secteur && (!m.length || clientTrouve(c, m)))));
+  }
+  function rendreCategories() {
+    const reste = etat.clients.some((c) => !c.cat);
+    // « À classer » n'apparaît que s'il y en a (ou si on y est encore : le dernier vient d'être classé).
+    const cats = CATS.filter((c) => c.id || reste || etat.cat === '');
+    const frag = document.createDocumentFragment();
+    for (const c of cats) {
+      const b = el('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(etat.cat === c.id));
+      b.append(el('span', '', c.nom), el('span', 'bc-compte', String(clientsVisibles(c.id).length)));
+      b.onclick = () => { if (etat.cat === c.id) return; etat.cat = c.id; etat.client = ''; etat.choisi = null; garderAdresse(); tout(); };
+      frag.append(b);
+    }
+    $('#bc-cats').replaceChildren(frag);
+  }
   function rendreClients() {
     const m = mots(), liste = projets({ sansClient: true });
     const n = new Map();
     for (const e of liste) n.set(e.c, (n.get(e.c) || 0) + 1);
-    // Un client se montre s'il a un projet qui répond, ou si son nom répond (et qu'aucun secteur n'est imposé).
-    const visibles = etat.clients.filter((c) => n.has(c.id) || (!etat.secteur && (!m.length || clientTrouve(c, m))));
+    const visibles = clientsVisibles(etat.cat);
     const frag = document.createDocumentFragment();
-    frag.append(lienClient('', 'Tous les clients', liste.length));
+    frag.append(lienClient('', nomCat(etat.cat).tous, liste.length));
     for (const c of visibles) frag.append(lienClient(c.id, nomClient(c), n.get(c.id) || 0));
-    if (!visibles.length) frag.append(el('p', 'olda-cote__note bc-rien', 'Aucun client ne répond.'));
+    if (!visibles.length) frag.append(el('p', 'olda-cote__note bc-rien', m.length || etat.secteur ? 'Aucun client ne répond.' : 'Aucun client ' + (etat.cat === 'pro' ? 'Pro' : etat.cat === 'oneshot' ? 'One Shot' : 'à classer') + '.'));
     $('#bc-clients').replaceChildren(frag);
     $('#bc-n-clients').textContent = visibles.length + (visibles.length > 1 ? ' clients' : ' client') + (m.length || etat.secteur ? ' trouvés' : '');
   }
@@ -135,7 +163,7 @@
   function rendreProjets() {
     const liste = projets().sort((a, b) => String(b.maj || '').localeCompare(String(a.maj || '')));
     const c = etat.parId.get(etat.client);
-    $('#bc-t-projets').textContent = c ? nomClient(c) : 'Tous les clients';
+    $('#bc-t-projets').textContent = c ? nomClient(c) : nomCat(etat.cat).titre;
     const resume = [liste.length + (liste.length > 1 ? ' projets' : ' projet')];
     if (etat.secteur) resume.push(nomSecteur(etat.secteur));
     if (avecPrix(liste)) resume.push(euros(somme(liste)));
@@ -226,7 +254,7 @@
     }
     const tous = etat.elements.filter((e) => e.c === c.id);
     $('#bc-t-fiche').textContent = nomClient(c);
-    $('#bc-n-fiche').textContent = [tous.length + (tous.length > 1 ? ' projets' : ' projet'), avecPrix(tous) && euros(somme(tous))].filter(Boolean).join(' · ');
+    $('#bc-n-fiche').textContent = [nomCat(c.cat || '').nom, tous.length + (tous.length > 1 ? ' projets' : ' projet'), avecPrix(tous) && euros(somme(tous))].filter(Boolean).join(' · ');
     const f = etat.fiches.get(c.id) || {};
     const tel = f.telephone || c.tel || '';
     const frag = document.createDocumentFragment();
@@ -558,6 +586,7 @@
     const telAvant = f.telephone || c.tel || '';
     const champs = [];
     if (p) champs.push({ nom: 'secteur', label: 'Secteur du projet', type: 'choix', options: SECTEURS.map((s) => s.nom), valeur: nomSecteur(p.secteur) });
+    champs.push({ nom: 'categorie', label: 'Catégorie du client', type: 'choix', options: CATS.map((x) => x.nom), valeur: nomCat(c.cat || '').nom });
     champs.push({ nom: 'telephone', label: 'Téléphone du client', type: 'telephone', valeur: telAvant });
     if (p) champs.push({ nom: 'prix', label: 'Prix du projet en euros (facultatif)', type: 'texte', requis: false, valeur: typeof p.prix === 'number' ? String(p.prix).replace('.', ',') : '', placeholder: 'ex. 1250,50' });
     champs.push({ nom: 'notes', label: 'Notes (facultatif)', type: 'texte', requis: false, valeur: notesAvant });
@@ -567,6 +596,8 @@
     const fiche = {};
     if (v.telephone && v.telephone !== '0' && v.telephone !== telAvant) fiche.telephone = v.telephone;
     if (v.notes !== notesAvant) fiche.notes = v.notes || null;
+    const cat = CATS.find((x) => x.nom === v.categorie)?.id ?? (c.cat || '');
+    if (cat !== (c.cat || '')) fiche.categorie = cat || null;
     const reglage = {};
     if (p) {
       const prix = lirePrix(v.prix);
@@ -578,13 +609,16 @@
     if (!Object.keys(fiche).length && !Object.keys(reglage).length) { resultat('Rien n’a changé.'); return; }
 
     // UI optimiste : on montre le résultat tout de suite, on revient en arrière si la base refuse.
-    const avant = { tel: c.tel, f: { ...f }, prix: p?.prix, secteur: p?.secteur };
+    const avant = { tel: c.tel, cat: c.cat, f: { ...f }, prix: p?.prix, secteur: p?.secteur, etatCat: etat.cat };
     if (fiche.telephone) c.tel = fiche.telephone;
+    // Classé dans l'autre liste : la page suit le client (on le voit arriver, la fiche reste ouverte).
+    if ('categorie' in fiche) { c.cat = fiche.categorie || undefined; etat.cat = c.cat || ''; }
     etat.fiches.set(c.id, { ...f, ...fiche });
     if (p && 'prix' in reglage) p.prix = reglage.prix ?? undefined;
     if (p && reglage.secteur) p.secteur = reglage.secteur;
+    garderAdresse();
     tout();
-    const faits = [fiche.telephone && 'téléphone', 'notes' in fiche && 'notes', 'prix' in reglage && 'prix', reglage.secteur && 'secteur'].filter(Boolean);
+    const faits = ['categorie' in fiche && 'catégorie', fiche.telephone && 'téléphone', 'notes' in fiche && 'notes', 'prix' in reglage && 'prix', reglage.secteur && 'secteur'].filter(Boolean);
     resultat('Enregistré : ' + faits.join(', ') + '.');
     try {
       await Promise.all([
@@ -592,8 +626,9 @@
         p && Object.keys(reglage).length && api('/elements/' + p.source + '/' + encodeURIComponent(p.ref), { method: 'PATCH', body: JSON.stringify(reglage) }),
       ]);
     } catch (err) {
-      c.tel = avant.tel; etat.fiches.set(c.id, avant.f);
+      c.tel = avant.tel; c.cat = avant.cat; etat.cat = avant.etatCat; etat.fiches.set(c.id, avant.f);
       if (p) { p.prix = avant.prix; p.secteur = avant.secteur; }
+      garderAdresse();
       tout();
       resultat('Pas enregistré.');
       oldaMessages.toast(err.message, { erreur: true });
@@ -618,6 +653,11 @@
     const u = new URLSearchParams(location.search);
     const id = u.get('client') || '';
     etat.client = etat.parId.has(id) ? id : '';
+    // La liste : celle de l'adresse (?cat=pro|oneshot|a-classer), celle du client demandé, sinon Pro.
+    const cat = u.get('cat');
+    etat.cat = etat.client ? catDe(etat.client) : cat === 'oneshot' ? 'oneshot' : cat === 'a-classer' ? '' : 'pro';
+    // Tant qu'aucun client n'est classé (les premiers jours), on ouvre sur « À classer » plutôt que sur deux listes vides.
+    if (!etat.client && !cat && etat.clients.length && !etat.clients.some((c) => c.cat)) etat.cat = '';
     etat.secteur = SECTEURS.some((s) => s.id === u.get('secteur')) ? u.get('secteur') : '';
     etat.q = u.get('q') || '';
     $('#bc-q').value = etat.q;
@@ -625,6 +665,7 @@
   }
   function garderAdresse() {
     const u = new URLSearchParams();
+    if (etat.cat !== 'pro') u.set('cat', etat.cat || 'a-classer');
     if (etat.client) u.set('client', etat.client);
     if (etat.secteur) u.set('secteur', etat.secteur);
     if (etat.q) u.set('q', etat.q);
@@ -646,7 +687,7 @@
     e.preventDefault(); $('#bc-q').focus();
   });
 
-  function tout() { rendreSecteurs(); rendreClients(); rendreProjets(); rendreFiche(); }
+  function tout() { rendreCategories(); rendreSecteurs(); rendreClients(); rendreProjets(); rendreFiche(); }
 
   rendreFiche();
   // LA BASE À JOUR TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : on montre ce qu'elle a,
