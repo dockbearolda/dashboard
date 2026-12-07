@@ -38,6 +38,10 @@ cachée depuis 5 min : rechargement silencieux. Hors du Dashboard, une appli sui
 messages) : rechargement silencieux seulement. Devis textile et Collections lisent `/devis/version` et `/catalogue/version`.
 Une nouvelle appli garde la route `/version` de `modele-montagne/worker.js`.
 
+**Tout actualiser (07/12/2026)** : le bouton ↻↺ en tête des actions de la barre d'onglets recharge tout de suite le Dashboard
+entier — le planning et chaque onglet repartent dans leur dernière version (tout est servi en no-cache / max-age=0). Les onglets
+ouverts et les retouches non publiées sont gardés ; ce qui est en cours de saisie dans une appli est perdu.
+
 ## Base Clients & Projets (07/12/2026)
 
 `clients/` (olda.myolda.com/clients/) : tous les clients (en MAJUSCULES) et leurs projets (en minuscules), avec prix, statut,
