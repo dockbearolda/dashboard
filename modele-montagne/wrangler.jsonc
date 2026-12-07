@@ -1,8 +1,11 @@
 {
   // Une appli OLDA : derrière Cloudflare Access (ajouter l'hôte dans l'application Access).
   "name": "nouvelle-appli-olda",
+  "main": "worker.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "routes": [{ "pattern": "nouvelle-appli.myolda.com", "custom_domain": true }],
-  "assets": { "directory": "." }
+  // La version publiée, lue par GET /version : l'appli des collègues se met à jour toute seule (mise-a-jour.js du Dashboard).
+  "version_metadata": { "binding": "VERSION" },
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/version"] }
 }

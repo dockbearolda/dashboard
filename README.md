@@ -29,6 +29,15 @@ Un seul nom par app, écrit pareil partout : la carte du Dashboard (`shortcuts.j
 
 Les anciens noms (« Gabarits Laser », « Gabarit Trotec », « Planche DTF », « Catalogue OLDA », « Devis rapide », « Logo maker », « Tarif laser »…) sont refusés par `controle-charte.mjs` (règle « ancien nom d'appli », dans toutes les apps). Les adresses, les Workers et les dépôts gardent leur nom technique (`laser.myolda.com`, `catalogue-olda`, `devis-rapide`…) : ils ne se voient pas et des liens clients en dépendent.
 
+## La mise à jour toute seule (07/12/2026)
+
+Une publication arrive sur les postes sans fermer l'appli. Chaque Worker répond à `GET /version` (`{ id }`, liaison
+`version_metadata`) ; `mise-a-jour.js` (posé par `barre.js` dans chaque appli, chargé par `index.html` ici) compare toutes les
+2 min et au retour sur la fenêtre. Quelqu'un est devant : toast « Mettre à jour », jamais de rechargement imposé. Fenêtre
+cachée depuis 5 min : rechargement silencieux. Hors du Dashboard, une appli suit aussi la version du Dashboard (bulle, barre,
+messages) : rechargement silencieux seulement. Devis textile et Collections lisent `/devis/version` et `/catalogue/version`.
+Une nouvelle appli garde la route `/version` de `modele-montagne/worker.js`.
+
 ## Base Clients & Projets (07/12/2026)
 
 `clients/` (olda.myolda.com/clients/) : tous les clients (en MAJUSCULES) et leurs projets (en minuscules), avec prix, statut,
