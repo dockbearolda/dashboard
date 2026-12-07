@@ -21,6 +21,8 @@
                                          se remplissent (s'ils sont vides), choisi(fiche) est appelé, champ.dataset.clientId est posé
      indexer(element)        → Promise<{ clientId }>   une app pousse ce qu'elle vient d'enregistrer (affiché ici tout de suite)
                                          { source, ref, type, client | clientId, contact?, titre?, numero?, reference?, etat?, url?, mots? }
+     contact({ client | clientId, telephone }) → Promise<{ clientId }>  le numéro dans la fiche (messages.js, à l'enregistrement)
+     telephoneDe(nom, clientId?) → Promise<'0690123456' | ''>  le numéro déjà connu de ce client (pré-remplir)
      fiche(id)               → Promise<fiche entière>  ·  chercher(q) → { clients, projets, devis }  ·  recents()  ·  precharger()
      configurer({ source, ouvrir(el) })  l'appli rouvre elle-même ses éléments, sur place (ouvrir rend true) — sinon un onglet
    Les couleurs, arrondis, tailles : les jetons d'olda.css (charte Montagne). */
@@ -111,6 +113,26 @@
     if (j.clientId) fiches.delete(j.clientId);
     charger(true);
     return j;
+  }
+
+  // Le téléphone donné à l'enregistrement (07/12/2026) : dans la fiche du client, qui le garde au format 0690123456.
+  async function contact(c) {
+    const r = await fetch(API + '/api/recherche/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'La base client ne répond pas.');
+    if (j.clientId) fiches.delete(j.clientId);
+    if (donnees && j.telephone) {
+      const x = (j.clientId && donnees.clients.find((y) => y.id === j.clientId)) || donnees.clients.find((y) => cle(y.nom) === cle(c.client));
+      if (x) { x.tel = j.telephone; garder(); }
+    }
+    charger(true);
+    return j;
+  }
+  async function telephoneDe(nom, clientId) {
+    await charger();
+    const k = cle(nom);
+    const c = (clientId && donnees?.clients.find((x) => x.id === clientId)) || (k && donnees?.clients.find((x) => cle(x.nom) === k));
+    return c?.tel || '';
   }
 
   // ================================================================ LE MOTEUR (celui de BAT Studio, src/js/recherche.js)
@@ -314,7 +336,10 @@
       const siens = d.parClient.get(c.id) || [];
       pousser('retour', null, (k) => `<button type="button" class="otr-l otr-retour" data-k="${k}" role="option" aria-selected="false"><span class="otr-ic">${svg(I.retour)}</span><span class="otr-t"><b>Tous les résultats</b></span></button>`);
       const f = etat.fiche;
-      const contact = f ? [f.telephone, f.email, f.adresse].filter(Boolean).map(esc).join(' · ') : '';
+      // Le téléphone ouvre la discussion WhatsApp (oldaTelephone, messages.js) quand le numéro s'y prête.
+      const wa = f?.telephone && window.oldaTelephone?.whatsapp(f.telephone);
+      const tel = f?.telephone ? (wa ? `<a href="${esc(wa)}" target="_blank" rel="noopener" title="Ouvrir la discussion WhatsApp">${esc(f.telephone)} · WhatsApp</a>` : esc(f.telephone)) : '';
+      const contact = f ? [tel, ...[f.email, f.adresse].filter(Boolean).map(esc)].filter(Boolean).join(' · ') : '';
       // LA FICHE RICHE (fiches.js, chargé par le Dashboard, BAT Studio et Trotec Maker) : ses BAT textile et Trotec avec
       // leurs liens à copier, la demande du client, « Refaire le BAT ». Ici seulement si c'est bien le même client.
       const riche = typeof window.oldaFiches?.chercher === 'function' && window.oldaFiches.chercher(c.nom)[0]?.cle === cle(c.nom);
@@ -621,6 +646,8 @@
 .otr-fiche:empty{display:none}
 .otr-fiche h3{margin:0;font-size:var(--fs-titre,20px);font-weight:var(--graisse-forte,700);line-height:1.25;overflow-wrap:anywhere}
 .otr-fiche p{margin:4px 0 0;font-size:var(--fs-note,14px);color:var(--muted,#5b6b78);line-height:1.4;overflow-wrap:anywhere}
+.otr-fiche a{color:var(--duck,#4a6274);font-weight:var(--graisse-note,600);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.otr-fiche a:hover{text-decoration:underline}
 .otr-vide{margin:0;padding:24px 16px;text-align:center;font-size:var(--fs-note,14px);color:var(--muted,#5b6b78);line-height:1.5}
 .otr-champ{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:var(--pilule,999px);background:var(--glass-strong,rgba(255,255,255,.78));border:1px solid var(--card-border,rgba(255,255,255,.7));box-shadow:var(--shadow);cursor:text;color:var(--faint,#7d8b96)}
 .otr-champ:focus-within{box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)),var(--shadow)}
@@ -665,7 +692,7 @@ kbd{font:inherit;font-weight:var(--graisse-note,600);padding:1px 6px;border-radi
   }
 
   window.oldaTrouver = {
-    ouvrir, barre, lier, indexer, fiche, chercher: (q) => chercher(q), recents: () => recents(),
+    ouvrir, barre, lier, indexer, contact, telephoneDe, fiche, chercher: (q) => chercher(q), recents: () => recents(),
     precharger: () => charger(), configurer: (o) => Object.assign(config, o || {}),
   };
 })();
