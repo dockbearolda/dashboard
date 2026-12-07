@@ -127,10 +127,11 @@ const REGLES = [
   {
     // UN NOM PAR APPLI (07/12/2026, Charlie) : BAT Studio · Stock textile · Devis textile · Collections ·
     // Logo Maker · Cotes DTF · Pressage · Fast White · Chiffrage · Tarif Laser · Trotec Maker ·
-    // Gabarit Trotec · Consommables · Planning · Dashboard. Les anciens noms ne reviennent plus.
+    // Gabarit OLDA (« Gabarit pour Trotec » et « Gabarit pour Roland MO240 ») · Consommables · Planning · Dashboard.
+    // Les anciens noms ne reviennent plus (« Gabarit Trotec » non plus, depuis le 07/12/2026).
     nom: 'ancien nom d\'appli',
-    conseil: 'Trotec Maker, Fast White, Collections, Devis textile, Stock textile, Logo Maker, Tarif Laser (« Nom · OLDA » dans l\'onglet)',
-    test: (ligne) => /Gabarits [Ll]aser|Planche DTF|Catalogue OLDA|Logo maker|Tarif laser|Devis rapide|OLDA · Devis textile|<title>Stock · OLDA/.test(ligne),
+    conseil: 'Trotec Maker, Gabarit OLDA, Fast White, Collections, Devis textile, Stock textile, Logo Maker, Tarif Laser (« Nom · OLDA » dans l\'onglet)',
+    test: (ligne) => /Gabarits [Ll]aser|Gabarit Trotec|Planche OLDA|Planche DTF|Catalogue OLDA|Logo maker|Tarif laser|Devis rapide|OLDA · Devis textile|<title>Stock · OLDA/.test(ligne),
   },
   {
     nom: 'fenêtre native',
