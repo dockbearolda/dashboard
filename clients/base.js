@@ -12,7 +12,7 @@
 
   const SECTEURS = [{ id: 'dtf', nom: 'DTF' }, { id: 'trotec', nom: 'Trotec' }, { id: 'sous-traitance', nom: 'Sous-traitance' }, { id: 'autre', nom: 'Autre' }];
   const nomSecteur = (id) => SECTEURS.find((s) => s.id === id)?.nom || 'Autre';
-  const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif Laser', planche: 'Gabarit Trotec', chiffrage: 'Chiffrage', pressage: 'Pressage' };
+  const APPS = { bat: 'BAT Studio', laser: 'Trotec Maker', devis: 'Devis textile', planning: 'Planning', 'tarif-laser': 'Tarif Laser', planche: 'Gabarit OLDA', chiffrage: 'Chiffrage', pressage: 'Pressage' };
   const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche', gabarit: 'Gabarit' };
   const ETATS = { brouillon: ['Brouillon', ''], attente: ['En attente', 'warn'], modif: ['À modifier', 'warn'], valide: ['Validé', 'ok'], refuse: ['Refusé', 'danger'], termine: ['Terminé', 'ok'] };
   const EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
