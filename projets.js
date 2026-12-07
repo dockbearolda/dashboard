@@ -34,7 +34,7 @@
   const CSS = `
   :host{ all:initial; display:contents; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
-  .racine{ font-family:var(--font,'Inter','Segoe UI',system-ui,sans-serif); color:var(--ink,#202930); font-variant-numeric:tabular-nums; }
+  .racine{ display:contents; font-family:var(--font,'Inter','Segoe UI',system-ui,sans-serif); color:var(--ink,#202930); font-variant-numeric:tabular-nums; }
   button,input{ font:inherit; color:inherit; }
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
   svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
