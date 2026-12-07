@@ -62,8 +62,8 @@ const style = (f) => /\.(css|html)$/.test(f);   // couleurs et ombres : feuilles
 
 // Les jetons d'olda.css : une appli les prend, elle ne les redéclare jamais.
 const JETONS_PARTAGES = new RegExp('^\\s*--(?:' + [
-  'duck', 'duck-hover', 'duck-press', 'duck-focus', 'duck-rgb', 'duck-voile', 'ink', 'muted', 'faint',
-  'line', 'line-soft', 'line-strong', 'page', 'surface', 'glass', 'glass-strong', 'card-border', 'hover', 'press',
+  'duck', 'duck-hover', 'duck-press', 'duck-focus', 'duck-focus-rgb', 'duck-rgb', 'duck-voile', 'ink', 'ink-rgb', 'muted', 'faint',
+  'line', 'line-soft', 'line-strong', 'page', 'surface', 'surface-rgb', 'glass', 'glass-strong', 'card-border', 'hover', 'press',
   'ok', 'ok-bg', 'ok-line', 'warn', 'warn-bg', 'warn-line', 'danger', 'danger-bg', 'danger-line',
   'shadow', 'shadow-hover', 'shadow-pop', 'shadow-pouce', 'ring', 'voile',
   'pilule', 'radius', 'radius-feuille', 'radius-recherche', 'radius-menu', 'radius-ligne', 'radius-champ', 'radius-mini',

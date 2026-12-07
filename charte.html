@@ -19,7 +19,7 @@
   .note { color: var(--muted); font-size: var(--fs-note); }
   section { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin: 16px 0; }
   .rang { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
-  code { font: 500 var(--fs-note)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--duck-voile); padding: 2px 6px; border-radius: 6px; }
+  code { font: 400 var(--fs-note)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--duck-voile); padding: 2px 6px; border-radius: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: var(--fs-note); }
   td, th { text-align: left; padding: 10px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; border-top: 0; }
@@ -32,7 +32,7 @@
   .couleurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
   .couleurs div { border-radius: var(--radius-champ); padding: 44px 10px 8px; font-size: var(--fs-mini); border: 1px solid var(--line-soft); }
   .ligne { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--radius-champ); background: var(--page); margin: 6px 0; }
-  .ligne b { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ligne b { flex: 1; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
   .champs { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 </style>
 </head>
@@ -170,9 +170,9 @@
   <section>
     <h2>Les couleurs</h2>
     <div class="couleurs">
-      <div style="background:var(--duck);color:#fff">--duck · action</div>
-      <div style="background:var(--ink);color:#fff">--ink · texte</div>
-      <div style="background:var(--muted);color:#fff">--muted</div>
+      <div style="background:var(--duck);color:var(--sur-plein)">--duck · action</div>
+      <div style="background:var(--ink);color:var(--sur-plein)">--ink · texte</div>
+      <div style="background:var(--muted);color:var(--sur-plein)">--muted</div>
       <div style="background:var(--page)">--page · fond</div>
       <div style="background:var(--ok-bg);color:var(--ok)">--ok</div>
       <div style="background:var(--warn-bg);color:var(--warn)">--warn</div>
