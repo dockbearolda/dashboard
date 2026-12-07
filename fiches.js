@@ -220,6 +220,36 @@
     if (k.length) return 'Les clients cochés partent avec tous leurs projets, les projets cochés seuls. C’est définitif, pour tout le monde : les liens déjà envoyés ne mèneront plus à rien.';
     return `${cibles.length > 1 ? 'Ces projets sont supprimés' : 'Ce projet est supprimé'} définitivement, pour tout le monde. ${cibles.length > 1 ? 'Leurs liens déjà envoyés' : 'Son lien déjà envoyé'} ne ${cibles.length > 1 ? 'mèneront' : 'mènera'} plus à rien.`;
   }
+  // ARCHIVER (07/12/2026, Charlie : « Archiver partout ») : le textile seulement (BAT Studio /api/clients/archiver) —
+  // un client archive tous ses BAT textile, une ligne son projet. Réversible : « Annuler », ou les Archives de BAT Studio.
+  // Le Trotec ne s'archive pas (Trotec Maker ne sait pas le faire) : pas d'« Archiver » sur ses lignes.
+  const archives = new Map();   // id → la demande, gardée pour « Annuler » (l'élément a quitté la fiche)
+  const corpsArchive = (c) => (!c.cote ? { client: c.f.client } : { client: c.f.client, projet: c.projet });
+  const archivable = (id) => { const c = lire(id); return !!c && (c.cote ? c.cote === 'textile' : c.f.textile.length > 0); };
+  async function archiverIds(ids, conteneur, oui) {
+    const demandes = oui ? ids.map((id) => [id, lire(id)]).filter(([id, c]) => c && archivable(id)).map(([id, c]) => [id, corpsArchive(c)])
+      : ids.filter((id) => archives.has(id)).map((id) => [id, archives.get(id)]);
+    if (!demandes.length) return;
+    const avant = clients;
+    if (oui) {   // tout de suite à l'écran : le textile archivé quitte la fiche
+      const parti = (x, l) => demandes.some(([, d]) => cle(d.client) === cle(x.client) && (d.projet === undefined || d.projet === l.projet));
+      clients = clients.map((x) => ({ ...x, textile: x.textile.filter((l) => !parti(x, l)) })).filter((x) => x.textile.length + x.trotec.length);
+      for (const g of abonnes) g();
+    }
+    try {
+      for (const [id, corps] of demandes) {
+        const r = await fetch(API + '/api/clients/archiver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corps, archive: oui }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        if (oui) archives.set(id, corps); else archives.delete(id);
+        conteneur.__apresArchivage?.(j);
+      }
+    } catch (e) {
+      if (oui) { clients = avant; for (const g of abonnes) g(); }
+      throw e;
+    } finally { charger(true); }
+  }
+
   // Sans selection.js (pas encore chargé) : la croix garde sa confirmation à elle.
   async function supprimerSeul(bouton, conteneur) {
     const n = bouton.closest('.ofi-ligne') || bouton.closest('.ofi-fiche');
@@ -264,6 +294,9 @@
           if (sur(l.lien)) out.push({ label: 'Copier le lien envoyé au client', fn: () => navigator.clipboard.writeText(l.lien).then(() => dire('Lien copié.'), () => dire('Le presse-papiers est refusé.', true)) });
           return out;
         },
+        archivable,
+        archiver: (ids) => archiverIds(ids, conteneur, true),
+        desarchiver: (ids) => archiverIds(ids, conteneur, false),
         supprimer: (ids) => supprimerIds(ids, conteneur),
         definitif,
       });
@@ -299,7 +332,7 @@
     styler();
     brancher(conteneur);
     // Les gestes propres à l'appli : ouvrir un projet ou un client chez elle, fermer sa recherche, relire après une suppression.
-    for (const k of ['ouvrir', 'ouvrirClient', 'fermer', 'apresSuppression']) if (opts[k]) conteneur['__' + k] = opts[k];
+    for (const k of ['ouvrir', 'ouvrirClient', 'fermer', 'apresSuppression', 'apresArchivage']) if (opts[k]) conteneur['__' + k] = opts[k];
     const dessiner = () => {
       const trouves = chercher(q).slice(0, opts.max || MAX_CLIENTS);
       conteneur.innerHTML = trouves.length ? `<div class="ofi">${trouves.map(fiche).join('')}</div>`
