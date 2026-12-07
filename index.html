@@ -78,7 +78,7 @@
   /* Pas de case ronde au survol d'une app (07/12/2026, Charlie : « une bulle blanche apparaît, dégage ça ») :
      elle n'apparaît que pendant une sélection (⌘/Maj + clic, clic droit › Sélectionner). */
   .bento:not(.olda-sel-mode) .tile:not(.olda-choisi) > .olda-coche{ display:none; }
-  .bento > .tile:last-child:nth-child(odd){ grid-column:1 / -1; }
+  .bento > .tile:last-child:nth-child(odd), .bento > .tile--base{ grid-column:1 / -1; }
   @media (min-width:700px) and (max-width:899px){ .dash{ max-width:820px; } .bento{ grid-template-columns:repeat(3,1fr); } .bento > .tile:last-child:nth-child(odd){ grid-column:auto; } }
   @media (min-width:900px){
     .wrap{ height:100dvh; min-height:560px; padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,var(--safe-b)) max(16px,env(safe-area-inset-left)); }
@@ -765,6 +765,8 @@
   // la barre se découpe en Textile / Laser / Atelier / Sites, un filet et un intitulé entre deux ; l'ordre de chacun
   // se garde DANS sa famille (on ne glisse pas d'une famille à l'autre). Pas de couleur de famille : chaque appli
   // garde la sienne. La famille d'une appli : celle de sa feuille (« famille » dans shortcuts.json), sinon cette liste.
+  // La base commune des clients et de leurs projets (clients/) : l'entrée fixe en tête de la barre des apps.
+  const BASE = { name: 'Base Clients & Projets', url: location.origin + '/clients/', icon: 'users', color: 'marine' };
   const FAMILLES = [{ id: 'textile', nom: 'Textile' }, { id: 'laser', nom: 'Laser' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites' }];
   const FAMILLE_PAR_ADRESSE = {
     'https://bat.myolda.com/': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
@@ -811,6 +813,15 @@
     let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing ? pourMoi(x.s) : visible(x.s)));
     if (!editing) apps = ordonner(apps);
     apps.sort((a, b) => rangFamille(a.s) - rangFamille(b.s));   // par famille ; dans chacune, l'ordre de la personne (tri stable)
+    // BASE CLIENTS & PROJETS (07/12/2026, Charlie : « un accès permanent à gauche du Dashboard ») : toujours en tête de la barre,
+    // pour tout le monde ; ni masquable, ni déplaçable, ni supprimable (pas de data-i : la sélection et le glisser l'ignorent).
+    {
+      const tile = el('div', 'tile tile--base'), card = el('a', 'card');
+      card.href = BASE.url; card.draggable = false; card.target = '_blank'; card.rel = 'noopener'; card.dataset.url = BASE.url;
+      card.setAttribute('aria-label', BASE.name); card.dataset.nom = BASE.name;
+      card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(BASE.url); } };
+      fillCard(card, BASE); tile.append(card); frag.append(tile);
+    }
     let derniere = null;
     apps.forEach(({ s, i }, k) => {
       const fam = rangFamille(s);
@@ -1094,7 +1105,7 @@
   // LES NOTIFICATIONS, UNE APPLI COMME LES AUTRES (06/12/2026, Charlie : « dans un onglet à côté du Planning ») :
   // le compteur sous le prénom (consignes.js) l'ouvre ici, en onglet. Elle n'a pas de carte sur la grille : c'est le compteur, sa porte.
   const NOTIFS = { name: 'Notifications', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
-  const raccourci = url => url === NOTIFS.url ? NOTIFS : state?.shortcuts.find(s => s.url === url);
+  const raccourci = url => url === NOTIFS.url ? NOTIFS : url === BASE.url ? BASE : state?.shortcuts.find(s => s.url === url);
   const hoteDe = u => { try { return new URL(u).hostname; } catch (_) { return u; } };
   const nomDe = url => raccourci(url)?.name || hoteDe(url);
   function ongletEl(s, o){
