@@ -43,3 +43,6 @@ ses pièces (BAT, devis du même nom). Recherche transversale, filtre par secteu
   (du projet choisi, sinon de tout le client), ambre = à modifier ou question, vert = validé, rouge = refusé.
 - **Le récap d'un projet BAT Studio** : `m-recap` de la charte (BAT · Devis · Lien · Lien devis), comme BAT Studio et
   Devis textile. Un clic montre le PDF ou copie le lien ; pointillé = pas encore là. Les logos en vignettes dessous.
+- **Le récap d'un projet des autres applis (Trotec Maker…)** (07/12/2026) : BAT · Découpe · Devis · Lien, puis tous ses
+  fichiers (nom entier, taille), lus dans la base commune (`GET /base/elements/<source>/<ref>/fichiers`, `GET /base/fichiers/<id>`,
+  lecture seule). Chaque appli y envoie les fichiers qu'elle fait pour un client ; le lien client est le champ `lien` de l'élément.
