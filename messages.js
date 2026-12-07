@@ -42,14 +42,14 @@
     top:calc(var(--olda-message-haut,12px) + env(safe-area-inset-top,0px));
     display:flex; flex-direction:column; align-items:center; gap:8px; width:max-content; max-width:calc(100vw - 32px); pointer-events:none; }
   .toast{ display:flex; align-items:center; gap:4px; max-width:100%; min-height:48px; padding:4px 4px 4px 18px;
-    border-radius:16px; background:#202930; color:#fff; font-size:var(--fs-note, 14px); font-weight:500; line-height:1.35;
+    border-radius:var(--radius-ligne, 14px); background:#202930; color:#fff; font-size:var(--fs-note, 14px); font-weight:var(--graisse-texte, 400); line-height:1.35;
     box-shadow:0 12px 30px rgba(32,41,48,.3); pointer-events:auto;
     opacity:0; transform:translateY(-16px); transition:opacity .25s, transform .35s var(--ressort); }
   .toast.on{ opacity:1; transform:none; }
   .toast .txt{ padding:10px 14px 10px 0; }
   .toast.seul .txt{ padding-right:14px; }
   .toast.erreur::before{ content:""; flex:none; width:8px; height:8px; margin:0 10px 0 -4px; border-radius:50%; background:#f28b82; }
-  .toast .act{ flex:none; min-height:40px; padding:0 14px; border:0; border-radius:12px; background:none; color:#9fd0ff; font-weight:700; white-space:nowrap; }
+  .toast .act{ flex:none; min-height:40px; padding:0 14px; border:0; border-radius:var(--radius-champ, 12px); background:none; color:#9fd0ff; font-weight:700; white-space:nowrap; }
   .toast .x{ flex:none; width:40px; height:40px; border:0; border-radius:50%; background:none; color:#fff; display:grid; place-items:center; opacity:.75; }
   .toast :is(.act,.x):hover{ background:rgba(255,255,255,.1); opacity:1; }
   .toast :is(.act,.x):focus-visible{ outline:3px solid rgba(159,208,255,.6); outline-offset:-2px; }
@@ -58,12 +58,12 @@
   /* ---------- La fenêtre : la feuille du Dashboard ---------- */
   dialog{ border:0; padding:0; margin:auto; background:var(--surface); color:var(--encre);
     width:min(440px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
-    border-radius:24px; box-shadow:0 24px 60px rgba(32,41,48,.28); overflow:hidden; }
+    border-radius:var(--radius-feuille, 24px); box-shadow:0 24px 60px rgba(32,41,48,.28); overflow:hidden; }
   dialog[open]{ display:flex; flex-direction:column; animation:entre .35s var(--ressort); }
   dialog::backdrop{ background:rgba(32,41,48,.36); }
   @keyframes entre{ from{ opacity:0; transform:translateY(24px) scale(.98); } }
   @media (max-width:560px){
-    dialog{ width:100%; max-width:100%; margin:auto 0 0; border-radius:24px 24px 0 0; max-height:92dvh; }
+    dialog{ width:100%; max-width:100%; margin:auto 0 0; border-radius:var(--radius-feuille, 24px) var(--radius-feuille, 24px) 0 0; max-height:92dvh; }
     @keyframes entre{ from{ transform:translateY(100%); } }
   }
   form{ display:flex; flex-direction:column; min-height:0; }
@@ -75,11 +75,11 @@
   .corps p{ font-size:var(--fs-texte, 16px); line-height:1.5; color:var(--encre-2); white-space:pre-line; }
   .champ{ display:grid; gap:6px; }
   .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:#7d8b96; }   /* l'intitulé de BAT Studio */
-  .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:12px;
+  .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
   .champ :is(input,select):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
   .pied{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--filet); }
-  .btn{ min-height:44px; padding:0 18px; border-radius:999px; border:1px solid transparent;
+  .btn{ min-height:44px; padding:0 18px; border-radius:var(--pilule, 999px); border:1px solid transparent;
     display:inline-flex; align-items:center; justify-content:center; font-size:var(--fs-texte, 16px); font-weight:600; white-space:nowrap;
     transition:background-color .2s, transform .2s var(--ressort); }
   .btn:active{ transform:scale(.96); }
