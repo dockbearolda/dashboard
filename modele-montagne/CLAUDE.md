@@ -19,4 +19,5 @@ La référence : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
   - jamais `alert`, `confirm` ou `prompt` ;
   - Supprimer demande confirmation ; Dupliquer propose « Annuler ».
 - Des mots, pas des codes. Aucun texte coupé « … ». Jamais de mode sombre. 44 px minimum, 52 px sur tablette.
+- Mise à jour toute seule : `worker.js` répond à `GET /version` (liaison `version_metadata`) ; barre.js charge `mise-a-jour.js` du Dashboard, qui recharge l'appli des collègues après chaque publication. Garder cette route.
 - `npm test` (contrôle `--montagne`) doit passer avant `npm run cf:deploy`. Mettre le contrôle à jour avec `npm run charte:maj`.

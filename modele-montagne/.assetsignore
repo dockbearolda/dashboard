@@ -1,0 +1,8 @@
+worker.js
+wrangler.jsonc
+package.json
+CLAUDE.md
+scripts
+node_modules
+.wrangler
+.git
