@@ -17,6 +17,13 @@
 (function () {
   if (window.__obBarre) return;
   window.__obBarre = true;
+  // LA MISE À JOUR TOUTE SEULE (07/12/2026) : chaque appli suit ses publications et celles du Dashboard, sans
+  // qu'on ferme et rouvre l'appli (mise-a-jour.js, à côté de ce fichier).
+  if (!window.oldaMiseAJour) {
+    var mj = document.createElement('script');
+    mj.src = new URL('mise-a-jour.js', (document.currentScript && document.currentScript.src) || 'https://olda-dashboard.dockbear.workers.dev/barre.js').href;
+    mj.defer = true; document.head.appendChild(mj);
+  }
   var GRAND = '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>';
   var PETIT = '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>';
   var OK = /^(https:\/\/dockbearolda\.github\.io|https:\/\/olda\.myolda\.com|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
