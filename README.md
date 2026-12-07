@@ -38,3 +38,8 @@ ses pièces (BAT, devis du même nom). Recherche transversale, filtre par secteu
 - L'entrée est **fixe**, en tête de la barre des apps (index.html, `BASE`) : ni masquable, ni déplaçable.
 - Les données : la base commune (olda-base) par le relais `/base/` de worker.js (liaison `BASE`, olda.myolda.com seulement) :
   `GET /base/index`, `GET|PATCH /base/clients/<id>`, `PATCH /base/elements/<source>/<ref>` (écritures avec l'en-tête `X-Olda: 1`).
+- **Les remarques du client** (07/12/2026) : ce qu'il écrit en répondant à un BAT ou à un devis arrive dans sa fiche de la
+  base commune (olda-base, `remarques`) et s'affiche à droite, entre Contact et Projet : les deux plus récentes en entier
+  (du projet choisi, sinon de tout le client), ambre = à modifier ou question, vert = validé, rouge = refusé.
+- **Le récap d'un projet BAT Studio** : `m-recap` de la charte (BAT · Devis · Lien · Lien devis), comme BAT Studio et
+  Devis textile. Un clic montre le PDF ou copie le lien ; pointillé = pas encore là. Les logos en vignettes dessous.
