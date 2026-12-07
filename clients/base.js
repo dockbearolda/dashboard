@@ -446,18 +446,26 @@
       boite.append(a);
     }
     if (v.erreur) boite.append(el('p', 'bc-muet bc-pieces__note', 'Les fichiers ne se lisent pas : rechargez la page dans un instant.'));
-    else if (liste.length) {
-      // La colonne ne défile pas : les 8 plus utiles (BAT, découpes, devis), le nombre des autres dessous.
-      const MAX = 8, ul = el('div', 'bc-fichiers');
-      for (const f of liste.slice(0, MAX)) {
-        const a = el('a', 'bc-fichier');
-        a.href = urlFichier(f); a.target = '_blank'; a.rel = 'noopener';
-        a.title = 'Ouvrir ' + f.nom;
-        a.append(el('span', 'olda-pastille', GENRES[f.genre] || 'Fichier'), el('span', 'bc-fichier__nom', f.nom), el('span', 'bc-fichier__taille', taille(f.taille)));
-        ul.append(a);
+    else {
+      // La colonne ne défile pas : une rangée par genre, un bouton numéroté par fichier (planche 1, 2, 3… dans l'ordre des
+      // noms), le nom entier et la taille pour le lecteur d'écran et au survol. Le BAT et le devis sont déjà dans le récap :
+      // leur rangée ne vient que s'il y en a plusieurs ; la découpe et les autres fichiers, toujours.
+      for (const g of ORDRE) {
+        const l = liste.filter((f) => f.genre === g);
+        if (!l.length || ((g === 'bat' || g === 'devis') && l.length < 2)) continue;
+        const r = el('div', 'bc-fichiers');
+        r.setAttribute('role', 'group'); r.setAttribute('aria-label', GENRES[g]);
+        r.append(el('span', 'bc-fichiers__genre', GENRES[g]));
+        l.slice(0, 12).forEach((f, i) => {
+          const a = el('a', 'bc-fichier', String(i + 1));
+          a.href = urlFichier(f); a.target = '_blank'; a.rel = 'noopener';
+          a.title = f.nom + ' · ' + taille(f.taille);
+          a.setAttribute('aria-label', 'Ouvrir ' + f.nom);
+          r.append(a);
+        });
+        if (l.length > 12) r.append(el('span', 'bc-fichiers__genre', '+' + (l.length - 12)));
+        boite.append(r);
       }
-      boite.append(ul);
-      if (liste.length > MAX) boite.append(el('p', 'bc-muet bc-pieces__note', '+ ' + (liste.length - MAX) + ' autres fichiers'));
     }
     return boite;
   }
