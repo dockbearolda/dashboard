@@ -477,6 +477,16 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 :where(.montagne) :where(*) { letter-spacing: calc(.44px - .038em); }
 :where(.montagne) :where(h1, h2, h3, h4) { text-wrap: balance; }
 :where(.montagne) :where(p, li, dd) { text-wrap: pretty; }
+/* LES 5 TAILLES PAR DÉFAUT (07/12/2026, « normaliser les tailles de police de toutes les applis ») :
+   rien ne garde la taille du navigateur — un bouton ou un champ sans taille écrite tombait à 13,33 px,
+   un <h2> à 24 px, un <code> à 13 px. Chaque élément nu prend ici l'un des 5 jetons. Toujours :where(),
+   donc aucun poids : la moindre règle de l'appli passe devant. .olda-coque couvre le Dashboard. */
+:where(.montagne, .olda-coque) { font-size: var(--fs-texte); }
+:where(.montagne, .olda-coque) :where(button, input, select, textarea, optgroup) { font-family: inherit; font-size: inherit; }
+:where(.montagne, .olda-coque) :where(h1) { font-size: var(--fs-grand); }
+:where(.montagne, .olda-coque) :where(h2) { font-size: var(--fs-titre); }
+:where(.montagne, .olda-coque) :where(h3, h4) { font-size: var(--fs-texte); }
+:where(.montagne, .olda-coque) :where(h5, h6, small, code, kbd, samp, pre) { font-size: var(--fs-note); }
 .m-groupe { font-size: var(--fs-mini); font-weight: 600; text-transform: uppercase; letter-spacing: .06em !important; color: var(--faint); }
 
 /* Écran à 3 zones Montagne : colonnes ÉGALES, en-têtes de hauteur fixe */

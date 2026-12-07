@@ -14,7 +14,7 @@
 //   node scripts/controle-charte.mjs --montagne public      + les règles Montagne
 //
 // LES RÈGLES DE BASE (toutes les applis) :
-//   taille de texte en px hors des 5 jetons · arrondi en dur · graisse hors
+//   taille de texte hors des 5 jetons (px, rem, em, %, alias…) · arrondi en dur · graisse hors
 //   400/600/700 · ancien jeton · ancien nom d'appli · alert/confirm/prompt.
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
@@ -58,6 +58,7 @@ const sansSecours = (l) => l.replace(/var\(\s*--[\w-]+\s*,[^()]*(?:\([^()]*\)[^(
 const barre = (sel) => /\.ob-|#topbar/.test(sel);
 // Une ligne qui DÉCLARE un jeton (--nom: valeur) : c'est là qu'une valeur a le droit d'être écrite.
 const declareJeton = (l) => /^\s*--[\w-]+\s*:/.test(l) || /[{;]\s*--[\w-]+\s*:/.test(l);
+const TAILLE_OK = /^(?:var\(--fs-(?:mini|note|texte|titre|grand)\)|inherit|0)$/;
 const style = (f) => /\.(css|html)$/.test(f);   // couleurs et ombres : feuilles et pages, pas le JS qui dessine
 
 // Les jetons d'olda.css : une appli les prend, elle ne les redéclare jamais.
@@ -73,15 +74,30 @@ const JETONS_PARTAGES = new RegExp('^\\s*--(?:' + [
 
 const REGLES = [
   {
+    // LES 5 TAILLES, ET RIEN D'AUTRE (07/12/2026, « normaliser les tailles de police de toutes les applis ») :
+    // une taille de texte s'écrit var(--fs-mini|note|texte|titre|grand), directement. Refusés : px, rem, em,
+    // %, pt, vw, small/larger…, clamp(), calc(), et un alias maison (var(--t-corps), var(--f-petit)…).
+    // Restent permis : inherit, 0 (cacher le texte d'une icône).
     nom: 'taille en dur',
-    conseil: 'var(--fs-mini|note|texte|titre|grand)',
+    conseil: 'var(--fs-mini|note|texte|titre|grand), directement — ni px, ni rem/em/%, ni alias maison',
     test(ligne) {
-      const l = sansSecours(ligne);
-      if (/\bctx\.font\b|\.font\s*=|fillText|measureText/.test(l)) return false;   // dessin sur canvas
-      return /font-size\s*:\s*-?\d*\.?\d+px/i.test(l)
-        || /(?<![\w-])font\s*:[^;{}'"`]*?(?<![\w/.])\d+(?:\.\d+)?px/i.test(l)   // pas l'interligne « /20px »
-        || /fontSize\s*[:=]\s*['"`]?\d*\.?\d+(px)?['"`]?\s*[,}]/.test(l);
+      if (/\bctx\.font\b|\.font\s*=|fillText|measureText/.test(ligne)) return false;   // dessin sur canvas
+      const l = ligne.replace(/var\(\s*(--fs-(?:mini|note|texte|titre|grand))\s*,[^()]*\)/g, 'var($1)');   // le secours d'un jeton n'est pas « en dur »
+      for (const m of l.matchAll(/font-size\s*:\s*([^;}"'`]+)/gi)) {
+        const v = m[1].replace(/!important/, '').trim();
+        if (v && !TAILLE_OK.test(v)) return true;
+      }
+      for (const m of l.matchAll(/(?<![\w-])font\s*:\s*([^;{}'"`]+)/gi)) {
+        const v = m[1].replace(/\/\s*\S+/, ' ');   // sans l'interligne « /1.2 », « /20px »
+        if (/(?<![\w.$-])\d*\.?\d+(?:px|rem|em|pt|%|vw|vh)\b|(?<![\w.-])(?:xx?-small|small|medium|x{0,2}-?large|smaller|larger)(?![\w.-])|var\(--(?!fs-|graisse-|font\b)[\w-]+\)\s+var\(--font\)/i.test(v)) return true;
+      }
+      return /fontSize\s*[:=]\s*['"`]?\d*\.?\d+(px|rem|em)?['"`]?\s*[,};]/.test(l);
     },
+  },
+  {
+    nom: 'alias de taille',
+    conseil: 'pas de second nom pour une taille : écrire var(--fs-…) là où on s\'en sert',
+    test: (ligne) => /--(?!fs-)[\w-]+\s*:\s*var\(--fs-(?:mini|note|texte|titre|grand)\)/.test(ligne),
   },
   {
     nom: 'arrondi en dur',
