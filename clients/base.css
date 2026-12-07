@@ -48,36 +48,27 @@
 .bc-lien { justify-content: flex-start; white-space: normal; text-align: left; }
 .bc-muet { color: var(--faint); }
 
-/* Les bulles d'un projet BAT Studio : le BAT, le devis, leurs liens client (une par ligne, toujours à la même place),
-   puis les logos en vignettes. Une pièce absente garde sa place, en gris : rien ne bouge quand le dossier arrive. */
+/* Le récap d'un projet BAT Studio : m-recap de la charte (BAT · Devis · Lien · Lien devis), puis les logos en vignettes. */
 .bc-pieces { display: flex; flex-direction: column; gap: var(--pas-2); margin-top: var(--pas-1); }
-.bc-bulles { display: flex; flex-direction: column; gap: var(--pas-1); }
-.bc-bulle {
-  box-sizing: border-box; display: flex; align-items: center; gap: var(--pas-2); min-width: 0; min-height: var(--cible);
-  padding: var(--pas-1) var(--pas-3); border: 1px solid var(--line); border-radius: var(--radius-ligne);
-  background: var(--surface); color: var(--ink); text-decoration: none;
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-}
-a.bc-bulle .olda-i { color: var(--duck); }
-a.bc-bulle:focus-visible, .bc-bulle__copier:focus-visible { outline: none; box-shadow: var(--ring); }
-@media (hover: hover) { a.bc-bulle:hover, .bc-bulle__copier:hover { background: var(--hover); border-color: var(--line-strong); } }
-.bc-bulle--vide { background: var(--surface-doux); border-style: dashed; color: var(--faint); }
-.bc-bulle__texte { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--pas-2); min-width: 0; }
-.bc-bulle__nom { font-size: var(--fs-note); font-weight: var(--graisse-note); }
-.bc-bulle__detail { font-size: var(--fs-mini); color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.bc-bulle--vide .bc-bulle__detail { color: var(--faint); }
-.bc-bulle__duo { display: flex; gap: var(--pas-1); min-width: 0; }
-.bc-bulle__duo .bc-bulle { flex: 1; }
-.bc-bulle__copier {
-  flex: none; display: grid; place-items: center; width: var(--cible); min-height: var(--cible); padding: 0;
-  border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); color: var(--duck); cursor: pointer;
-}
 .bc-logos { display: flex; flex-wrap: wrap; gap: var(--pas-2); }
 .bc-logo {
   box-sizing: border-box; display: grid; place-items: center; width: var(--cible); height: var(--cible); padding: 2px;
-  border: 1px solid var(--line); border-radius: var(--radius-mini); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface);
   font-size: var(--fs-mini); font-weight: var(--graisse-note); color: var(--muted); text-decoration: none;
 }
 .bc-logo img { width: 100%; height: 100%; object-fit: contain; }
 .bc-logo:focus-visible { outline: none; box-shadow: var(--ring); }
 .bc-pieces__note { margin: 0; font-size: var(--fs-note); }
+
+/* Les remarques du client : une bulle par réponse, du ton de la pastille (ambre = à modifier ou question, vert = validé,
+   rouge = refusé), le texte en entier. */
+.bc-remarque {
+  display: flex; flex-direction: column; gap: var(--pas-1); min-width: 0; padding: var(--pas-2) var(--pas-3);
+  border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface);
+}
+.bc-remarque--warn { border-color: var(--warn-line); background: var(--warn-bg); }
+.bc-remarque--ok { border-color: var(--ok-line); background: var(--ok-bg); }
+.bc-remarque--danger { border-color: var(--danger-line); background: var(--danger-bg); }
+.bc-remarque__tete { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-2); margin: 0; }
+.bc-remarque__quoi { font-size: var(--fs-mini); color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bc-remarque__texte { margin: 0; font-size: var(--fs-note); line-height: var(--ligne-texte); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }

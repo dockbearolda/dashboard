@@ -16,6 +16,7 @@
   const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche', gabarit: 'Gabarit' };
   const ETATS = { brouillon: ['Brouillon', ''], attente: ['En attente', 'warn'], modif: ['À modifier', 'warn'], valide: ['Validé', 'ok'], refuse: ['Refusé', 'danger'], termine: ['Terminé', 'ok'] };
   const EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+  const EUROS_RONDS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });   // une tuile du récap
   const JOUR = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
   // LA CASSE NORMALISÉE (Charlie) : les clients en MAJUSCULES, les projets en minuscules, partout dans l'appli.
@@ -198,13 +199,17 @@
   const projetChoisi = () => etat.elements.find((e) => cle(e) === etat.choisi) || null;
   const clientFiche = () => etat.parId.get(projetChoisi()?.c || etat.client) || null;
 
-  async function lireFiche(id) {
-    if (etat.fiches.has(id)) return;
-    try {
-      const f = await api('/clients/' + id);
+  // La fiche se relit à chaque ouverture (la réponse d'un client arrive sans recharger la page) ; la dernière lue reste à
+  // l'écran pendant ce temps. Une seule lecture à la fois par client.
+  const enLecture = new Map();
+  function lireFiche(id) {
+    if (enLecture.has(id)) return enLecture.get(id);
+    const lecture = api('/clients/' + id).then((f) => {
       etat.fiches.set(id, f);
       if (clientFiche()?.id === id) rendreFiche();
-    } catch (_) { /* la fiche reste celle de l'index (sans notes) : rien à dire de plus */ }
+    }, () => { /* la fiche reste celle de l'index (sans notes) : rien à dire de plus */ }).finally(() => enLecture.delete(id));
+    enLecture.set(id, lecture);
+    return lecture;
   }
 
   function rendreFiche() {
@@ -240,6 +245,7 @@
     const notes = el('p', 'bc-notes' + (f.notes ? '' : ' bc-muet'), f.notes || (etat.fiches.has(c.id) ? 'Aucune note.' : 'Chargement des notes'));
     contact.append(notes);
     frag.append(contact);
+    frag.append(remarques(c, p, f));
 
     // Le projet choisi : prix, secteur, statut, l'app, puis ses liens (le projet lui-même et les pièces du même nom).
     const bloc = el('section', 'bc-bloc');
@@ -270,6 +276,33 @@
     frag.append(bloc);
     boite.replaceChildren(frag);
   }
+  // ------------------------------------------------------------ LES REMARQUES DU CLIENT
+  // Charlie (07/12/2026) : « les commentaires doivent arriver dans ma base clients : Blue Martini a répondu à un BAT, le
+  // commentaire doit apparaître directement ». Ce que le client écrit en répondant (BAT, devis), gardé dans sa fiche de la
+  // base commune (olda-base, remarques). Un projet choisi : les siennes ; sinon toutes celles du client. Les deux plus
+  // récentes en entier (la colonne ne défile pas, aucun texte coupé), le nombre des autres dessous.
+  const TONS = { modif: ['À modifier', 'warn'], question: ['Question', 'warn'], valide: ['Validé', 'ok'], refus: ['Refusé', 'danger'] };
+  function remarques(c, p, f) {
+    const bloc = el('section', 'bc-bloc');
+    bloc.append(el('h3', 'olda-intertitre', 'Remarques du client'));
+    if (!etat.fiches.has(c.id)) { bloc.append(el('p', 'bc-muet bc-notes', 'Chargement')); return bloc; }
+    const toutes = (f.remarques || []).filter((x) => !p || (x.source === p.source && x.ref === p.ref));
+    if (!toutes.length) { bloc.append(el('p', 'bc-muet bc-notes', p ? 'Aucune remarque sur ce projet.' : 'Aucune remarque.')); return bloc; }
+    for (const x of toutes.slice(0, 2)) bloc.append(remarque(x, !p));
+    if (toutes.length > 2) bloc.append(el('p', 'bc-muet bc-notes', '+ ' + (toutes.length - 2) + (toutes.length - 2 > 1 ? ' plus anciennes' : ' plus ancienne')));
+    return bloc;
+  }
+  function remarque(x, avecProjet) {
+    const [mot, ton] = TONS[x.ton] || ['Remarque', ''];
+    const b = el('article', 'bc-remarque' + (ton ? ' bc-remarque--' + ton : ''));
+    const tete = el('p', 'bc-remarque__tete');
+    tete.append(el('span', 'olda-pastille' + (ton ? ' olda-pastille--' + ton : ''), mot));
+    const quoi = [avecProjet && x.projet && String(x.projet).toLocaleLowerCase('fr-FR'), ({ bat: 'BAT', laser: 'BAT Trotec', devis: 'Devis' }[x.source] || APPS[x.source] || '') + (x.version ? ' v' + x.version : ''), date(x.le)];
+    tete.append(el('span', 'bc-remarque__quoi', quoi.filter(Boolean).join(' · ')));
+    b.append(tete, el('p', 'bc-remarque__texte', x.texte));
+    return b;
+  }
+
   // ------------------------------------------------------------ LES BULLES DU PROJET (BAT Studio)
   // Charlie (07/12/2026) : « un client enregistré par le BAT dans la base client : instantanément et par projet, accès à
   // toutes les bulles — devis, BAT, liens… ». Le dossier d'un projet BAT Studio se lit par le relais /olda-bat/ (la même
@@ -328,19 +361,22 @@
     };
   }
 
-  // Quatre bulles, une par ligne, toujours à la même place (le BAT, le devis, le lien du BAT, le lien du devis), puis les logos.
-  // Une pièce qui n'existe pas encore garde sa place, en gris : rien ne bouge quand le dossier arrive.
+  // LE RÉCAP DE LA CHARTE (m-recap d'olda-composants.css, comme BAT Studio et Devis textile) : quatre tuiles, toujours à la
+  // même place et dans le même ordre — BAT · Devis · Lien (le lien client du BAT) · Lien devis. Verte = fait (validé),
+  // ambre = attend le client, pointillée = pas encore là. Un clic montre (le PDF) ou copie (le lien), jamais ne crée.
+  // Puis les logos en vignettes.
   function bulles(p) {
     const d = dossiers.get(p.ref) || { charge: true };
     const boite = el('div', 'bc-pieces');
-    const grille = el('div', 'bc-bulles');
-    const att = d.charge ? 'Chargement' : 'Pas encore';
-    const v = (n) => (n ? 'V' + n : '');
+    const grille = el('div', 'm-recap');
+    grille.setAttribute('role', 'group'); grille.setAttribute('aria-label', 'Récap : BAT, devis, lien client, lien du devis');
+    const att = d.charge ? '…' : 'pas encore';
+    const valide = p.etat === 'valide', modif = p.etat === 'modif';
     grille.append(
-      bulle('bat', 'BAT', d.bat ? [v(d.bat.version), p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ') || 'PDF' : att, d.bat?.url),
-      bulle('devis', 'Devis', d.devis ? [d.devis.numero && 'n° ' + d.devis.numero, typeof d.devis.total === 'number' && euros(d.devis.total)].filter(Boolean).join(' · ') || 'PDF' : att, d.devis?.url),
-      bulle('lien', 'Lien du BAT', d.lienBat ? ['validation client', v(d.lienBat.version)].filter(Boolean).join(' · ') : att, d.lienBat?.url, true),
-      bulle('lien', 'Lien du devis', d.lienDevis ? 'validation client' : att, d.lienDevis?.url, true),
+      tuile('bat', 'BAT', d.bat ? 'v' + d.bat.version : att, { ouvrir: d.bat?.url, ton: d.bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: 'Voir le PDF du BAT' + (valide ? ' (validé)' : modif ? ' (à modifier)' : '') }),
+      tuile('devis', 'Devis', d.devis ? (typeof d.devis.total === 'number' ? EUROS_RONDS.format(d.devis.total) : 'PDF') : att, { ouvrir: d.devis?.url, titre: 'Voir le devis' + (d.devis?.numero ? ' n° ' + d.devis.numero : '') + (typeof d.devis?.total === 'number' ? ' · ' + euros(d.devis.total) : '') + ' (PDF)' }),
+      tuile('lien', 'Lien', d.lienBat ? (valide ? 'validé' : modif ? 'remarque' : 'envoyé') : d.charge ? att : 'à envoyer', { copier: d.lienBat?.url, ton: d.lienBat && (valide ? 'ok' : 'attente'), titre: 'Copier le lien de validation du BAT' }),
+      tuile('lien', 'Lien devis', d.lienDevis ? 'copier' : d.charge ? att : 'à envoyer', { copier: d.lienDevis?.url, titre: 'Copier le lien du devis' }),
     );
     boite.append(grille);
     if (d.erreur) boite.append(el('p', 'bc-muet bc-pieces__note', 'BAT Studio ne répond pas : ouvrez le projet dans BAT Studio.'));
@@ -353,11 +389,11 @@
         a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
         a.title = l.nom; a.setAttribute('aria-label', 'Logo ' + l.nom);
         if (l.image) { const im = el('img'); im.src = l.url; im.alt = ''; im.width = 40; im.height = 40; im.loading = 'lazy'; im.decoding = 'async'; a.append(im); }
-        else a.append(el('span', 'bc-logo__type', 'PDF'));
+        else a.append(el('span', '', 'PDF'));
         rang.append(a);
       }
       if (d.logos.length > MAX && p.url) {
-        const plus = el('a', 'bc-logo bc-logo__type', '+' + (d.logos.length - MAX));
+        const plus = el('a', 'bc-logo', '+' + (d.logos.length - MAX));
         plus.href = p.url; plus.target = '_blank'; plus.rel = 'noopener'; plus.title = 'Tous les logos dans BAT Studio';
         rang.append(plus);
       }
@@ -365,32 +401,21 @@
     }
     return boite;
   }
-  function bulle(icone, nom, detail, url, copier) {
-    const tete = el('span', 'olda-i olda-i--' + icone);
-    tete.setAttribute('aria-hidden', 'true');
-    const texte = el('span', 'bc-bulle__texte');
-    texte.append(el('span', 'bc-bulle__nom', nom), el('span', 'bc-bulle__detail', detail));
-    if (!url) {
-      const s = el('span', 'bc-bulle bc-bulle--vide');
-      s.append(tete, texte);
-      return s;
-    }
-    const a = el('a', 'bc-bulle');
-    a.href = url; a.target = '_blank'; a.rel = 'noopener';
-    a.append(tete, texte);
-    if (!copier) return a;
-    // Un lien client se copie d'un geste (pour WhatsApp) : le bouton à côté, la bulle elle-même ouvre la page du client.
-    const d = el('span', 'bc-bulle__duo');
-    const b = el('button', 'bc-bulle__copier');
-    b.type = 'button'; b.title = 'Copier le lien'; b.setAttribute('aria-label', 'Copier le ' + nom.toLowerCase());
-    const ic = el('span', 'olda-i olda-i--copier'); ic.setAttribute('aria-hidden', 'true');
-    b.append(ic);
-    b.onclick = async () => {
-      try { await navigator.clipboard.writeText(url); oldaMessages?.toast(nom + ' copié.'); }
-      catch (_) { oldaMessages?.toast('Copie impossible : ouvrez le lien et copiez son adresse.', { erreur: true }); }
+  // Une tuile du récap : <a> qui montre (ouvrir), <button> qui copie (copier), ou <button disabled> (pointillée).
+  function tuile(icone, nom, mot, { ouvrir, copier, ton, titre }) {
+    const t = el(ouvrir ? 'a' : 'button', 'm-recap__piece' + (ton ? ' m-recap__piece--' + ton : ''));
+    const ic = el('span', 'olda-i olda-i--' + icone);
+    ic.setAttribute('aria-hidden', 'true');
+    t.append(ic, el('span', 'm-recap__nom', nom), el('span', 'm-recap__etat', mot));
+    t.title = titre;
+    if (ouvrir) { t.href = ouvrir; t.target = '_blank'; t.rel = 'noopener'; return t; }
+    t.type = 'button';
+    if (!copier) { t.disabled = true; return t; }
+    t.onclick = async () => {
+      try { await navigator.clipboard.writeText(copier); oldaMessages?.toast(nom + ' copié.'); }
+      catch (_) { oldaMessages?.toast('Copie impossible : le presse-papiers est refusé.', { erreur: true }); }
     };
-    d.append(a, b);
-    return d;
+    return t;
   }
 
   function rangee(nom, valeur) {
