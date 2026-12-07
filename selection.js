@@ -32,6 +32,9 @@
  *     supprimer:  async (ids) => …,             facultatif : TOUJOURS après la confirmation
  *     definitif:  (ids) => 'Le texte…',         facultatif : ce que la suppression entraîne (dit dans la confirmation)
  *     actif:      () => bool,                   facultatif : faux pendant une édition, un glisser…
+ *     archivable: (id, noeud) => bool,          facultatif : cet élément-là peut-il s'archiver ? (sinon : pas d'Archiver pour lui)
+ *     silencieux: true | ['supprimer', …],      facultatif : l'appli dit elle-même le résultat (son toast « Annuler » à elle),
+ *                                               pour tous les gestes ou seulement ceux nommés (archiver, remettre, supprimer)
  *   })
  *   s.vider()  s.ids()  s.ouvrirMenu(noeud, { x, y, droite, source })  s.archiver(ids)  s.supprimer(ids)  s.remettre(ids)
  *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste
@@ -254,8 +257,9 @@
     };
     const ordonnes = () => tous().map(opt.id).filter((id) => choisis.has(id));
     const estArchive = (id) => !!opt.archive?.(id, noeud(id));
+    const muet = (geste) => opt.silencieux === true || (Array.isArray(opt.silencieux) && opt.silencieux.includes(geste));
     const repartir = (ids) => ({
-      aRanger: opt.archiver ? ids.filter((id) => !estArchive(id)) : [],
+      aRanger: opt.archiver ? ids.filter((id) => !estArchive(id) && (!opt.archivable || opt.archivable(id, noeud(id)))) : [],
       aRemettre: opt.desarchiver ? ids.filter(estArchive) : [],
     });
 
@@ -385,7 +389,7 @@
       planifier();
       try {
         await opt.archiver(ids);
-        toast(dit, opt.desarchiver ? { action: { label: 'Annuler', onClick: () => Promise.resolve(opt.desarchiver(ids)).catch((e) => toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true })) } } : {});
+        if (!muet('archiver')) toast(dit, opt.desarchiver ? { action: { label: 'Annuler', onClick: () => Promise.resolve(opt.desarchiver(ids)).catch((e) => toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true })) } } : {});
       } catch (e) { toast(`Rien n’a été archivé : ${e.message || 'réseau indisponible'}.`, { erreur: true }); }
     }
     async function remettre(ids) {
@@ -393,7 +397,7 @@
       for (const id of ids) choisis.delete(id);
       planifier();
       const m = mot(ids), dit = `${quoi(ids)} ${m.feminin ? accord(m, ids.length, 'remis') : 'remis'} en place.`;
-      try { await opt.desarchiver(ids); toast(dit); }
+      try { await opt.desarchiver(ids); if (!muet('remettre')) toast(dit); }
       catch (e) { toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
     }
     async function supprimer(ids) {
@@ -408,7 +412,7 @@
       planifier();
       try {
         await opt.supprimer(ids);
-        toast(`${quoi(ids)} ${accord(m, n, 'supprimé')}.`);
+        if (!muet('supprimer')) toast(`${quoi(ids)} ${accord(m, n, 'supprimé')}.`);
       } catch (e) { toast(`Rien n’a été supprimé : ${e.message || 'réseau indisponible'}.`, { erreur: true }); }
     }
 
