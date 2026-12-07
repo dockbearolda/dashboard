@@ -188,6 +188,9 @@
     const parent = apres ? apres.parentNode : barre;
     const ref = apres ? apres.nextSibling : barre.firstChild;
     if (bouton.parentNode !== parent || bouton.previousSibling !== apres) parent.insertBefore(bouton, ref);
+    // Une barre qui range son fil par « order » (BAT Studio) : le bouton prend le même rang, il reste juste après lui.
+    const ordre = apres ? getComputedStyle(apres).order : '0', b = bouton.shadowRoot.querySelector('.ouvrir');
+    if (b.style.order !== ordre) b.style.order = ordre;
   }
 
   async function charger() {
