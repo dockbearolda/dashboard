@@ -10,6 +10,7 @@
                                              rend le nombre de clients montrés, se redessine quand les données arrivent
      barre(hote)                             le champ « Chercher un client » et son panneau (le Dashboard)
      precharger()                            lit les données sans attendre la frappe
+   Clic droit, sélection multiple et Supprimer : le standard commun (selection.js, chargé d'ici s'il manque).
    Les couleurs : olda.css (--ok, --warn, --danger, --muted…). */
 (() => {
   if (window.oldaFiches) return;
@@ -104,7 +105,7 @@
   const sur = (u) => (/^https?:\/\//.test(String(u || '')) ? u : '');
   function ligne(l, cote) {
     l = { ...l, lien: sur(l.lien), ouvrir: sur(l.ouvrir) };
-    return `<div class="ofi-ligne" data-etat="${esc(l.etat)}">
+    return `<div class="ofi-ligne" data-etat="${esc(l.etat)}" data-sel="${esc(cote)}|${esc(l.id || '')}|${esc(l.projet)}">
       <span class="ofi-ic">${svg(I[l.etat] || I.attente)}</span>
       <span class="ofi-txt"><b>${esc(l.projet)}</b><small>${esc(meta(l, cote))}</small></span>
       <span class="ofi-pil">${MOT[l.etat] || ''}</span>
@@ -161,9 +162,10 @@
   }
   const ficheDe = (el) => (clients || []).find((f) => f.cle === el.closest('[data-cle]')?.dataset.cle);
 
-  // SUPPRIMER D'UNE CROIX (27/11/2026, Charlie : « supprimer définitivement un client, ou uniquement son
-  // projet, via une croix ») : une confirmation (c'est définitif), puis BAT Studio /api/clients/supprimer
-  // (textile, stock, et le Trotec chez Trotec Maker). La fiche se redessine tout de suite.
+  // SUPPRIMER (27/11/2026, Charlie : « supprimer définitivement un client, ou uniquement son projet, via une croix ») :
+  // la croix, le clic droit ou la sélection multiple (selection.js, 07/12/2026) — toujours après la confirmation,
+  // puis BAT Studio /api/clients/supprimer (textile, stock, et le Trotec chez Trotec Maker), un élément après l'autre.
+  // La fiche se redessine tout de suite ; une erreur remet tout.
   async function demander(o) {
     if (window.oldaMessages?.confirmer) return window.oldaMessages.confirmer(o);
     return window.confirm(`${o.titre}\n\n${o.texte}`);   // charte-ok : secours si messages.js n'a pas chargé
@@ -172,45 +174,111 @@
     if (window.oldaMessages?.toast) window.oldaMessages.toast(texte, { erreur });
     else if (erreur) window.alert(texte);   // charte-ok : secours si messages.js n'a pas chargé
   }
-  async function supprimer(bouton, conteneur) {
-    const f = ficheDe(bouton);
-    if (!f) return;
-    const quoi = bouton.dataset.suppr;
-    const demande = quoi === 'client' ? { client: f.client }
-      : quoi === 'trotec' ? { client: f.client, trotec: bouton.dataset.id } : { client: f.client, projet: bouton.dataset.projet };
-    const n = f.textile.length + f.trotec.length;
-    const ok = await demander(quoi === 'client'
-      ? { titre: `Supprimer ${f.client} ?`, texte: `Le client et ${n > 1 ? `ses ${n} projets` : 'son projet'} (textile et Trotec) sont supprimés définitivement, pour tout le monde. Les liens déjà envoyés ne mèneront plus à rien.`, ok: 'Supprimer définitivement', danger: true }
-      : { titre: `Supprimer « ${bouton.dataset.projet} » ?`, texte: `Ce projet de ${f.client} est supprimé définitivement, pour tout le monde. Son lien déjà envoyé ne mènera plus à rien.`, ok: 'Supprimer définitivement', danger: true });
-    if (!ok) return;
+  // L'identifiant d'un élément pour la sélection : « k|<client> » (une fiche), « l|<client>|<côté>|<id>|<projet> » (une ligne).
+  function idSel(n) {
+    const f = n.closest('.ofi-fiche')?.dataset.cle;
+    if (!f) return '';
+    return n.classList.contains('ofi-fiche') ? `k|${f}` : n.dataset.sel ? `l|${f}|${n.dataset.sel}` : '';
+  }
+  function lire(id) {
+    const [sorte, cle, cote, lid, ...reste] = id.split('|');
+    const f = (clients || []).find((x) => x.cle === cle);
+    if (!f) return null;
+    if (sorte === 'k') return { f };
+    const projet = reste.join('|');
+    const l = (f[cote] || []).find((x) => (cote === 'trotec' ? x.id === lid : x.projet === projet));
+    return { f, cote, id: lid, projet, l };
+  }
+  async function supprimerIds(ids, conteneur) {
+    const cibles = ids.map(lire).filter(Boolean);
+    const entiers = new Set(cibles.filter((c) => !c.cote).map((c) => c.f.cle));
+    const demandes = cibles.filter((c) => !c.cote || !entiers.has(c.f.cle))   // un client supprimé emporte ses projets
+      .map((c) => ({ c, corps: !c.cote ? { client: c.f.client } : c.cote === 'trotec' ? { client: c.f.client, trotec: c.id } : { client: c.f.client, projet: c.projet } }));
     // Tout de suite à l'écran ; le serveur suit.
     const avant = clients;
-    clients = clients.map((x) => (x.cle !== f.cle ? x : quoi === 'client' ? null
-      : { ...x, [quoi === 'trotec' ? 'trotec' : 'textile']: x[quoi === 'trotec' ? 'trotec' : 'textile'].filter((l) => (quoi === 'trotec' ? l.id !== bouton.dataset.id : l.projet !== bouton.dataset.projet)) }))
-      .filter((x) => x && x.textile.length + x.trotec.length);
+    const reste = (x, cote) => x[cote].filter((l) => !demandes.some(({ c }) => c.f.cle === x.cle && c.cote === cote && (cote === 'trotec' ? l.id === c.id : l.projet === c.projet)));
+    clients = clients.filter((x) => !entiers.has(x.cle)).map((x) => ({ ...x, textile: reste(x, 'textile'), trotec: reste(x, 'trotec') }))
+      .filter((x) => x.textile.length + x.trotec.length);
     for (const g of abonnes) g();
     try {
-      const r = await fetch(API + '/api/clients/supprimer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-      dire(quoi === 'client' ? `${f.client} supprimé.` : `« ${bouton.dataset.projet} » supprimé.`);
-      conteneur.__apresSuppression?.(j);
+      for (const { corps } of demandes) {
+        const r = await fetch(API + '/api/clients/supprimer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        conteneur.__apresSuppression?.(j);
+      }
     } catch (e) {
       clients = avant;
       for (const g of abonnes) g();
-      dire(`Rien n'a été supprimé : ${e.message}`, true);
-    }
-    charger(true);
+      throw e;
+    } finally { charger(true); }
+  }
+  function definitif(ids) {
+    const cibles = ids.map(lire).filter(Boolean), k = cibles.filter((c) => !c.cote);
+    const n = k.reduce((t, c) => t + c.f.textile.length + c.f.trotec.length, 0);
+    if (k.length && k.length === cibles.length) return `${k.length > 1 ? 'Ces clients et leurs' : 'Le client et ' + (n > 1 ? 'ses' : 'son')} ${n > 1 ? n + ' projets' : 'projet'} (textile et Trotec) sont supprimés définitivement, pour tout le monde. Les liens déjà envoyés ne mèneront plus à rien.`;
+    if (k.length) return 'Les clients cochés partent avec tous leurs projets, les projets cochés seuls. C’est définitif, pour tout le monde : les liens déjà envoyés ne mèneront plus à rien.';
+    return `${cibles.length > 1 ? 'Ces projets sont supprimés' : 'Ce projet est supprimé'} définitivement, pour tout le monde. ${cibles.length > 1 ? 'Leurs liens déjà envoyés' : 'Son lien déjà envoyé'} ne ${cibles.length > 1 ? 'mèneront' : 'mènera'} plus à rien.`;
+  }
+  // Sans selection.js (pas encore chargé) : la croix garde sa confirmation à elle.
+  async function supprimerSeul(bouton, conteneur) {
+    const n = bouton.closest('.ofi-ligne') || bouton.closest('.ofi-fiche');
+    const id = n && idSel(n), c = id && lire(id);
+    if (!c) return;
+    if (conteneur.__sel) return conteneur.__sel.supprimer([id]);
+    const ok = await demander({ titre: `Supprimer « ${c.cote ? c.projet : c.f.client} » ?`, texte: 'Êtes-vous sûr ?\n' + definitif([id]), ok: 'Supprimer', danger: true });
+    if (!ok) return;
+    try { await supprimerIds([id], conteneur); dire(`« ${c.cote ? c.projet : c.f.client} » supprimé.`); }
+    catch (e) { dire(`Rien n'a été supprimé : ${e.message}`, true); }
+  }
+
+  // LE MENU ET LA SÉLECTION COMMUNS (selection.js, 07/12/2026) : clic droit sur un client ou un projet, ⌘/Maj + clic
+  // pour en cocher plusieurs, Supprimer (avec confirmation) pour tous. Chargé d'ici s'il manque (BAT Studio, Trotec Maker).
+  function selection() {
+    if (window.oldaSelection) return Promise.resolve(window.oldaSelection);
+    if (!selection.p) selection.p = new Promise((ok) => {
+      const s = document.createElement('script');
+      s.src = new URL('selection.js', (script && script.src) || location.href).href;
+      s.onload = () => ok(window.oldaSelection || null); s.onerror = () => ok(null);
+      document.head.appendChild(s);
+    });
+    return selection.p;
+  }
+  function brancherSelection(conteneur) {
+    selection().then((S) => {
+      if (!S || conteneur.__sel) return;
+      conteneur.__sel = S.liste(conteneur, {
+        items: '.ofi-fiche, .ofi-ligne', id: idSel,
+        nom: (id) => { const c = lire(id); return c ? (c.cote ? c.projet : c.f.client) : ''; },
+        mot: (ids) => (ids.every((x) => x.startsWith('k|')) ? { un: 'client', plusieurs: 'clients' }
+          : ids.every((x) => x.startsWith('l|')) ? { un: 'projet', plusieurs: 'projets' } : null),
+        actions: (ids) => {
+          if (ids.length > 1) return [];
+          const c = lire(ids[0]); if (!c) return [];
+          if (!c.cote) {
+            const u = urlClient(c.f);
+            return u ? [{ label: 'Ouvrir le client', fn: () => { conteneur.__fermer?.(); if (conteneur.__ouvrirClient) conteneur.__ouvrirClient(c.f); else ouvrirParDefaut(u); } }] : [];
+          }
+          const l = c.l || {}, out = [];
+          if (sur(l.ouvrir)) out.push({ label: 'Ouvrir', fn: () => { conteneur.__fermer?.(); (conteneur.__ouvrir || ouvrirParDefaut)(l.ouvrir); } });
+          if (sur(l.lien)) out.push({ label: 'Copier le lien envoyé au client', fn: () => navigator.clipboard.writeText(l.lien).then(() => dire('Lien copié.'), () => dire('Le presse-papiers est refusé.', true)) });
+          return out;
+        },
+        supprimer: (ids) => supprimerIds(ids, conteneur),
+        definitif,
+      });
+    });
   }
 
   function brancher(conteneur) {
     if (conteneur.__ofi) return;
     conteneur.__ofi = true;
+    brancherSelection(conteneur);
     conteneur.addEventListener('click', (e) => {
       const c = e.target.closest('[data-copier]');
       if (c) { e.preventDefault(); copier(c); return; }
       const s = e.target.closest('[data-suppr]');
-      if (s) { e.preventDefault(); supprimer(s, conteneur); return; }
+      if (s) { e.preventDefault(); supprimerSeul(s, conteneur); return; }
       const p = e.target.closest('[data-plus]');
       if (p) { p.previousElementSibling.hidden = false; p.remove(); return; }
       const n = e.target.closest('[data-client]');
@@ -274,7 +342,7 @@
     champ.addEventListener('focus', () => { if (appli()) return; charger(); if (champ.value) maj(); });
     champ.addEventListener('keydown', (e) => { if (e.key === 'Escape') { champ.value = ''; maj(); champ.blur(); } });
     // Un clic ailleurs la ferme — pas celui de la fenêtre de confirmation (messages.js) ouverte par une croix.
-    document.addEventListener('pointerdown', (e) => { if (!hote.contains(e.target) && !e.target.closest?.('dialog, .msg-ecran, .msg-flottant')) panneau.hidden = true; });
+    document.addEventListener('pointerdown', (e) => { if (!hote.contains(e.target) && !e.target.closest?.('dialog, .msg-ecran, .msg-flottant, olda-messages, olda-selection')) panneau.hidden = true; });
     abonnes.add(() => { if (!panneau.hidden && !appli()) maj(); });
     return champ;
   }
