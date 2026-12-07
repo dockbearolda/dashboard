@@ -18,6 +18,23 @@ export default {
       if (!chemin.startsWith('/api/')) return new Response('Introuvable', { status: 404 });
       return env.BAT.fetch(new Request('https://bat.myolda.com' + chemin + url.search, request));
     }
+    // BASE CLIENTS & PROJETS (07/12/2026) : l'appli clients/ lit et corrige la base commune (olda-base) par la liaison BASE.
+    // Seulement sur olda.myolda.com (Cloudflare Access) et en local, et seulement ces routes : l'index, la fiche d'un client
+    // (lire, compléter ses notes et son téléphone) et le prix / secteur d'un élément. Rien d'autre de la base ne passe ici.
+    if (url.pathname.startsWith('/base/')) {
+      if (!['olda.myolda.com', 'localhost', '127.0.0.1'].includes(url.hostname)) return new Response('Introuvable', { status: 404 });
+      const chemin = url.pathname.slice('/base'.length), m = request.method;
+      const permis = (m === 'GET' && chemin === '/index')
+        || (/^\/clients\/[a-f0-9]{16}$/.test(chemin) && (m === 'GET' || m === 'PATCH'))
+        || (/^\/elements\/[a-z][a-z0-9-]{1,19}\/[^/]{1,300}$/.test(chemin) && m === 'PATCH');
+      if (!permis) return new Response('Introuvable', { status: 404 });
+      // Une écriture porte X-Olda : un autre site ne peut pas l'ajouter sans pré-vol CORS, qu'on ne lui accorde pas.
+      if (m === 'PATCH' && request.headers.get('X-Olda') !== '1') return new Response('Refusé', { status: 403 });
+      if (m === 'PATCH' && Number(request.headers.get('Content-Length') || 0) > 16 * 1024) return new Response('Trop gros', { status: 413 });
+      const corps = m === 'PATCH' ? await request.text() : undefined;
+      if (corps && corps.length > 16 * 1024) return new Response('Trop gros', { status: 413 });
+      return env.BASE.fetch(new Request('https://base' + chemin + url.search, { method: m, headers: { 'Content-Type': 'application/json' }, body: corps }));
+    }
     // DEVIS TEXTILE (05/12/2026) : une appli à part (dépôt devis-rapide, Worker devis-olda) sans adresse publique,
     // servie ici sous /devis/ par la liaison de service DEVIS (hôte interne devis.interne), comme le catalogue :
     // derrière Cloudflare Access avec le Dashboard. Le jeton Access suit (l'appli le vérifie pour son API).

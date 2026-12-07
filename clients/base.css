@@ -1,0 +1,49 @@
+/* Base Clients & Projets : seulement des jetons d'olda.css (tailles, graisses, arrondis, couleurs). */
+
+/* À gauche : un client par ligne, son nombre de projets au bout. */
+.olda-nav .bc-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bc-rien { padding: var(--pas-2) var(--pas-3); }
+
+/* Au centre : les secteurs sous la recherche, puis le titre et son résumé. */
+.bc-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); margin-bottom: var(--pas-4); }
+.m-segmente .bc-compte { margin-left: var(--pas-1); font-weight: var(--graisse-texte); color: var(--faint); font-variant-numeric: tabular-nums; }
+.m-segmente button[aria-pressed="true"] .bc-compte { color: var(--muted); }
+.bc-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pas-2) var(--pas-3); margin-bottom: var(--pas-4); }
+.bc-resume { margin: 0; font-size: var(--fs-texte); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Tous les clients : un intertitre par client (cliquable), le total de ses prix à droite. */
+.bc-projets .olda-liste + .bc-groupe { margin-top: var(--pas-5); }
+.bc-groupe { display: flex; align-items: center; gap: var(--pas-2); }
+.bc-groupe__nom {
+  min-height: var(--cible); padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; letter-spacing: inherit; text-transform: none; color: var(--muted);
+}
+.bc-groupe__nom:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-mini); }
+@media (hover: hover) { .bc-groupe__nom:hover { color: var(--duck); } }
+.bc-groupe__total { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Une ligne de projet : nom (minuscules) et détail à gauche ; secteur, statut et prix au bout. */
+.bc-ligne { flex-wrap: wrap; row-gap: var(--pas-1); padding-right: var(--pas-3); }
+.bc-ligne__texte { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bc-ligne .olda-ligne__note { flex: none; }
+.bc-ligne .olda-ligne__fin { gap: var(--pas-2); }
+.bc-prix { min-width: 96px; text-align: right; font-weight: var(--graisse-note); font-variant-numeric: tabular-nums; }
+.bc-prix--vide { font-weight: var(--graisse-texte); color: var(--faint); }
+.bc-secteur { background: var(--surface-doux); }
+.bc-vide { min-height: 240px; }
+
+/* À droite : la fiche, sans défilement. Le résultat de Modifier n'occupe rien tant qu'il n'y a rien à dire. */
+.m-resultat[hidden] { display: none; }
+.bc-fiche { gap: var(--pas-4); overflow: hidden; }
+.bc-bloc { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; }
+.bc-bloc .olda-intertitre { margin: 0; }
+.bc-tel { display: flex; align-items: center; gap: var(--pas-2); min-height: var(--cible); }
+.bc-tel__num { flex: 1; font-size: var(--fs-titre); font-weight: var(--graisse-note); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.bc-notes { margin: 0; font-size: var(--fs-note); line-height: var(--ligne-texte); white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
+.bc-projet { margin: 0; font-size: var(--fs-titre); font-weight: var(--graisse-note); overflow-wrap: anywhere; }
+.bc-rangee { display: flex; align-items: baseline; gap: var(--pas-3); font-size: var(--fs-note); }
+.bc-rangee__nom { flex: none; width: 88px; color: var(--muted); }
+.bc-rangee__val { flex: 1; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bc-liens { display: flex; flex-direction: column; align-items: stretch; gap: var(--pas-1); margin-top: var(--pas-1); }
+.bc-lien { justify-content: flex-start; white-space: normal; text-align: left; }
+.bc-muet { color: var(--faint); }

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- BASE CLIENTS & PROJETS (07/12/2026, Charlie : « une app à gauche du Dashboard : par client et par projet, le prix,
+     classés par secteur — DTF, Trotec, Sous-traitance, Autre — pour retrouver n'importe quelle info en un clin d'œil »).
+     S'ouvre dans un onglet du Dashboard (l'entrée fixe en tête de la barre des apps). Les données : la base commune
+     (olda-base) par le relais /base/ du Dashboard (worker.js). Clients en MAJUSCULES, projets en minuscules, partout.
+     Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Base Clients &amp; Projets · OLDA</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/fonts/inter.css">
+  <link rel="stylesheet" href="/olda.css">
+  <link rel="stylesheet" href="/olda-composants.css">
+  <link rel="stylesheet" href="base.css">
+  <script src="/messages.js" defer></script>
+  <script src="/barre.js" defer></script>
+</head>
+<body class="olda-coque montagne">
+  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Base Clients &amp; Projets</span></span></div></header>
+  <div class="olda-trois">
+    <!-- À GAUCHE : les clients, de A à Z (seulement ceux qui ont ce qu'on cherche). -->
+    <aside class="olda-cote olda-cote--gauche" aria-labelledby="bc-t-clients">
+      <div class="olda-cote__tete">
+        <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
+        <p class="olda-cote__note" id="bc-n-clients">Chargement</p>
+      </div>
+      <div class="olda-cote__corps">
+        <nav class="olda-nav" id="bc-clients" aria-label="Clients"></nav>
+      </div>
+    </aside>
+    <!-- AU CENTRE : la recherche, les secteurs, puis les projets (du client choisi, ou de tous). -->
+    <main class="olda-centre" aria-labelledby="bc-t-projets">
+      <div class="olda-centre__largeur">
+        <div class="olda-centre__tete">
+          <label class="olda-recherche">
+            <span class="olda-i olda-i--chercher" aria-hidden="true"></span>
+            <input type="search" id="bc-q" placeholder="Chercher un client, un projet, un numéro, une référence, un téléphone" aria-label="Chercher" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="bc-filtres">
+          <div class="m-segmente" id="bc-secteurs" role="group" aria-label="Secteur"></div>
+        </div>
+        <div class="bc-tete">
+          <h1 class="olda-titre-page" id="bc-t-projets">Tous les clients</h1>
+          <p class="bc-resume" id="bc-resume"></p>
+        </div>
+        <div id="bc-projets" class="bc-projets"></div>
+      </div>
+    </main>
+    <!-- À DROITE : la fiche du client (téléphone, WhatsApp, notes) et le projet choisi (prix, secteur, statut, liens).
+         L'action finale en bas à droite : Modifier ouvre la fenêtre commune, remplie de ce qui est connu. -->
+    <aside class="olda-cote olda-cote--droite" aria-labelledby="bc-t-fiche">
+      <div class="olda-cote__tete">
+        <h2 class="olda-cote__titre" id="bc-t-fiche">Fiche</h2>
+        <p class="olda-cote__note" id="bc-n-fiche"></p>
+      </div>
+      <div class="olda-cote__corps bc-fiche" id="bc-fiche"></div>
+      <div class="olda-cote__pied">
+        <div class="m-resultat" id="bc-resultat" role="status" hidden></div>
+        <button type="button" class="olda-btn olda-btn--primaire olda-btn--large" id="bc-modifier" disabled>Modifier</button>
+      </div>
+    </aside>
+  </div>
+  <script src="base.js" defer></script>
+</body>
+</html>
