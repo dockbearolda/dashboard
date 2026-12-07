@@ -25,6 +25,7 @@
  *     whatsapp(v, texte?) → 'https://wa.me/590690123456…' ou '' (0, absent, illisible)
  *     message(v) → '' si le numéro va, sinon ce qu'il faut dire (« Le téléphone, ou 0 s'il n'en donne pas. »)
  *     enregistrer({ client, clientId, telephone }) → Promise : le numéro dans la fiche du client (base commune)
+ *     connu(nom, clientId?) → Promise<'0690123456' | ''> : le numéro déjà dans la fiche de ce client (pré-remplir)
  *
  * Les toasts paraissent EN HAUT, au centre, dans toutes les applis (22/11/2026, Charlie : en bas
  * ils gênaient). Réglages par l'appli (variables CSS sur :root) : --olda-message-haut (écart au
@@ -173,7 +174,8 @@
     if (!T?.contact) throw new Error('La base client ne répond pas.');
     return T.contact({ client, clientId, telephone: utile(telephone) });
   }
-  window.oldaTelephone = { normaliser, whatsapp, message, enregistrer: enregistrerTel };
+  const connu = (nom, clientId) => chargerTrouver().then(T => T?.telephoneDe?.(nom, clientId) || '').catch(() => '');
+  window.oldaTelephone = { normaliser, whatsapp, message, enregistrer: enregistrerTel, connu };
 
   // Trois messages au plus à l'écran : le plus ancien laisse sa place.
   function toast(texte, { action = null, erreur = false, ms, onFermer = null } = {}){
@@ -234,9 +236,9 @@
       const champClient = entrees.find(([c]) => c.nom === 'client')?.[1];
       const champTel = entrees.find(([c]) => c.type === 'telephone')?.[1];
       if (champClient && champTel) {
-        const preremplir = () => chargerTrouver().then(T => T?.telephoneDe?.(champClient.value, champClient.dataset.clientId)).then(t => {
+        const preremplir = () => connu(champClient.value, champClient.dataset.clientId).then(t => {
           if (t && !champTel.value.trim()) { champTel.value = t; champTel.dispatchEvent(new Event('input', { bubbles: true })); }
-        }).catch(() => {});
+        });
         champClient.addEventListener('change', preremplir);
         if (champClient.value.trim()) preremplir();
       }
