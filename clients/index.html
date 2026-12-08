@@ -7,6 +7,7 @@
      des cases à cocher dans la liste (Maj + clic pour une plage, « Tout sélectionner »), et à droite un clic sur Pro / One Shot les range tous.
      La base est en deux (07/12/2026) : clients Pro et clients One Shot, côte à côte au-dessus de la liste (« À classer » seulement
      tant qu'un client n'a pas de catégorie).
+     L'ordre des clients (07/12/2026) : « A → Z » ou « Récents » (dernière modification), un mot discret sous « Clients ».
      Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
 <html lang="fr">
 <head>
@@ -31,7 +32,7 @@
         <div class="bc-tete-clients">
           <div class="bc-tete-clients__texte">
             <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
-            <p class="olda-cote__note" id="bc-n-clients">Chargement</p>
+            <p class="olda-cote__note bc-note-clients"><span id="bc-n-clients">Chargement</span><span aria-hidden="true">·</span><button type="button" class="bc-tri" id="bc-tri">A → Z</button></p>
           </div>
           <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="bc-selection" aria-pressed="false">Sélectionner</button>
         </div>

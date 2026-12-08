@@ -44,6 +44,7 @@
     selection: null,   // Set des ids cochés quand « Sélectionner » est ouvert, sinon null
     ancre: '',         // le dernier client coché (Maj + clic : la plage jusqu'ici)
     ordre: [],         // les clients visibles à gauche, dans l'ordre affiché
+    tri: lireTri(),    // l'ordre des clients : 'az' (A → Z) ou 'recent' (dernière modification d'abord), gardé sur ce poste
     cat: 'pro',        // la liste affichée : 'pro', 'oneshot', ou '' (à classer)
     client: '',        // l'id du client choisi à gauche, '' = tous
     secteur: '',       // '' = tous
@@ -68,7 +69,9 @@
       etat.parId = new Map(etat.clients.map((c) => [c.id, c]));
       etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
       for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
-      for (const c of etat.clients) c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' '));
+      for (const c of etat.clients) { c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' ')); c.maj_ = String(c.maj || ''); }
+      // La dernière modification d'un client : sa fiche, ou le plus récent de ses projets.
+      for (const e of etat.elements) { const c = etat.parId.get(e.c); if (String(e.maj || '') > c.maj_) c.maj_ = String(e.maj); }
       if (etat.selection) for (const id of [...etat.selection]) if (!etat.parId.has(id)) etat.selection.delete(id);
       lireAdresse();
       tout();
@@ -98,6 +101,22 @@
   }
 
   // ------------------------------------------------------------ À GAUCHE : LES CLIENTS
+  // L'ORDRE (07/12/2026, Charlie : « les clients, on doit pouvoir les afficher de façon discrète par date de dernière modif,
+  // ou par ordre alphabétique ») : un mot cliquable sous « Clients », « A → Z » ou « Récents ». Le même ordre au centre.
+  function lireTri() { try { return localStorage.getItem('bc_tri') === 'recent' ? 'recent' : 'az'; } catch (_) { return 'az'; } }
+  const alpha = (a, b) => nomClient(a).localeCompare(nomClient(b), 'fr');
+  const ordreClients = (a, b) => (etat.tri === 'recent' && b.maj_.localeCompare(a.maj_)) || alpha(a, b);
+  function rendreTri() {
+    const b = $('#bc-tri'), recent = etat.tri === 'recent';
+    b.textContent = recent ? 'Récents' : 'A → Z';
+    b.title = recent ? 'Classés par dernière modification. Cliquer : de A à Z' : 'Classés de A à Z. Cliquer : les derniers modifiés d’abord';
+  }
+  $('#bc-tri').onclick = () => {
+    etat.tri = etat.tri === 'recent' ? 'az' : 'recent';
+    try { localStorage.setItem('bc_tri', etat.tri); } catch (_) {}
+    rendreTri(); rendreClients(); rendreProjets();
+  };
+  rendreTri();
   // Les clients d'une catégorie qui répondent : un projet qui répond, ou son nom (et qu'aucun secteur n'est imposé).
   function clientsVisibles(cat) {
     const m = mots(), avec = new Set(projets({ sansClient: true, sansCat: true }).map((e) => e.c));
@@ -122,7 +141,7 @@
     const m = mots(), liste = projets({ sansClient: true });
     const n = new Map();
     for (const e of liste) n.set(e.c, (n.get(e.c) || 0) + 1);
-    const visibles = clientsVisibles(etat.cat);
+    const visibles = clientsVisibles(etat.cat).sort(ordreClients);
     etat.ordre = visibles.map((c) => c.id);
     const frag = document.createDocumentFragment();
     if (etat.selection) {
@@ -270,10 +289,10 @@
       for (const e of liste) ul.append(ligne(e));
       frag.append(ul);
     } else {
-      // Tous les clients : groupés par client (A → Z), le plus récent d'abord dans chacun.
+      // Tous les clients : groupés par client (dans l'ordre de la liste à gauche), le plus récent d'abord dans chacun.
       const groupes = new Map();
       for (const e of liste) { if (!groupes.has(e.c)) groupes.set(e.c, []); groupes.get(e.c).push(e); }
-      const ordre = [...groupes.keys()].sort((a, b) => nomClient(etat.parId.get(a)).localeCompare(nomClient(etat.parId.get(b)), 'fr'));
+      const ordre = [...groupes.keys()].sort((a, b) => ordreClients(etat.parId.get(a), etat.parId.get(b)));
       for (const id of ordre) {
         const g = groupes.get(id);
         const t = el('h2', 'olda-intertitre bc-groupe');
@@ -708,7 +727,8 @@
     if (!Object.keys(fiche).length && !Object.keys(reglage).length) { resultat('Rien n’a changé.'); return; }
 
     // UI optimiste : on montre le résultat tout de suite, on revient en arrière si la base refuse.
-    const avant = { tel: c.tel, cat: c.cat, f: { ...f }, prix: p?.prix, secteur: p?.secteur, etatCat: etat.cat };
+    const avant = { tel: c.tel, cat: c.cat, maj: c.maj_, f: { ...f }, prix: p?.prix, secteur: p?.secteur, etatCat: etat.cat };
+    c.maj_ = new Date().toISOString();
     if (fiche.telephone) c.tel = fiche.telephone;
     // Classé dans l'autre liste : la page suit le client (on le voit arriver, la fiche reste ouverte).
     if ('categorie' in fiche) { c.cat = fiche.categorie || undefined; etat.cat = c.cat || ''; }
@@ -725,7 +745,7 @@
         p && Object.keys(reglage).length && api('/elements/' + p.source + '/' + encodeURIComponent(p.ref), { method: 'PATCH', body: JSON.stringify(reglage) }),
       ]);
     } catch (err) {
-      c.tel = avant.tel; c.cat = avant.cat; etat.cat = avant.etatCat; etat.fiches.set(c.id, avant.f);
+      c.tel = avant.tel; c.cat = avant.cat; c.maj_ = avant.maj; etat.cat = avant.etatCat; etat.fiches.set(c.id, avant.f);
       if (p) { p.prix = avant.prix; p.secteur = avant.secteur; }
       garderAdresse();
       tout();
