@@ -148,7 +148,10 @@
     if (!pushPossible) return dire('Ce navigateur ne reçoit pas les notifications.', 'Sur iPhone : ouvre cette page dans Safari et installe-la sur l’écran d’accueil.');
     if (Notification.permission === 'denied') return dire('Les notifications sont coupées pour cette appli.', 'Réglages de l’iPhone → Notifications → Réponses → Autoriser.');
     const reg = await enregistrement().catch(() => null);
-    const abo = reg && await reg.pushManager.getSubscription().catch(() => null);
+    let abo = reg && await reg.pushManager.getSubscription().catch(() => null);
+    // Autorisé mais plus abonné (iOS perd parfois l'abonnement, ou il n'a jamais abouti) : on se réabonne tout seul,
+    // sans redemander (l'autorisation est déjà donnée).
+    if (reg && !abo && Notification.permission === 'granted') abo = await abonnerIci(reg).catch(() => null);
     if (abo && Notification.permission === 'granted') {
       // L'abonnement de ce téléphone, redonné à BAT Studio à chaque ouverture (rien ne se perd s'il a changé).
       api('/api/consignes/push/abonner?qui=' + encodeURIComponent(moi()), { abonnement: abo.toJSON() }).catch(() => {});
@@ -165,23 +168,30 @@
       // Demandée dans le toucher : iOS refuse sinon.
       const ok = await Notification.requestPermission();
       if (ok !== 'granted') return peindrePush();
-      const reg = await enregistrement();
-      await navigator.serviceWorker.ready;
-      const { cle } = await api('/api/consignes/push/cle');
-      if (!cle) throw new Error('Le push n’est pas encore prêt chez BAT Studio.');
-      const abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64url(cle) });
-      await api('/api/consignes/push/abonner?qui=' + encodeURIComponent(moi()), { abonnement: abo.toJSON() });
+      await abonnerIci(await enregistrement());
       await peindrePush();
       await essayer();
     } catch (e) {
       dire('Les notifications n’ont pas pu s’activer.', e.message || 'Réessaie dans un instant.', [bouton('Réessayer', 'primaire', activer)]);
     }
   }
+  // L'abonnement de ce téléphone, enregistré chez BAT Studio (sinon rien ne peut sonner ici).
+  async function abonnerIci(reg){
+    await navigator.serviceWorker.ready;
+    const { cle } = await api('/api/consignes/push/cle');
+    if (!cle) throw new Error('Le push n’est pas encore prêt chez BAT Studio.');
+    const abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64url(cle) });
+    await api('/api/consignes/push/abonner?qui=' + encodeURIComponent(moi()), { abonnement: abo.toJSON() });
+    return abo;
+  }
   async function essayer(){
     try {
       const r = await api('/api/consignes/push/essai?qui=' + encodeURIComponent(moi()), {});
       $('#rp-push-d').hidden = false;
-      $('#rp-push-d').textContent = r.envoyes ? 'Essai envoyé : la notification arrive dans quelques secondes.' : 'L’essai n’est pas parti : coupe puis réactive les notifications.';
+      // Ce qui s'est passé, dit tel quel : sinon on ne sait jamais pourquoi rien ne sonne.
+      $('#rp-push-d').textContent = r.envoyes ? 'Essai envoyé : la notification arrive dans quelques secondes.'
+        : !r.abonnes ? 'Ce téléphone n’est pas enregistré chez BAT Studio : touche Couper, puis réactive les notifications.'
+        : `Le service de notifications a refusé l’essai (${r.raison || 'sans raison'}). Touche Couper, puis réactive.`;
     } catch (e) { $('#rp-push-d').hidden = false; $('#rp-push-d').textContent = e.message; }
   }
   async function couper(abo){
