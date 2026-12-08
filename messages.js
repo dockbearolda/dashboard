@@ -39,9 +39,9 @@
  *     enregistrer({ client, clientId, telephone }) → Promise : le numéro dans la fiche du client (base commune)
  *     connu(nom, clientId?) → Promise<'0690123456' | ''> : le numéro déjà dans la fiche de ce client (pré-remplir)
  *
- * Les toasts paraissent EN HAUT, au centre, dans toutes les applis (22/11/2026, Charlie : en bas
- * ils gênaient). Réglages par l'appli (variables CSS sur :root) : --olda-message-haut (écart au
- * bord haut), --olda-message-x (son centre). Toujours clair (pas de mode nuit).
+ * Les toasts ne s'affichent plus (08/12/2026, Charlie : les bulles noires en haut de la page,
+ * supprimées pour toujours). toast() reste appelable par toutes les applis mais n'affiche rien :
+ * le texte part dans la console du navigateur. Toujours clair (pas de mode nuit).
  */
 (() => {
   if (window.oldaMessages) return;
@@ -58,24 +58,6 @@
   }
   button,input,select,textarea{ font:inherit; color:inherit; }
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
-
-  /* ---------- Le toast : la pilule d'encre du Dashboard ---------- */
-  .pile{ position:fixed; z-index:2147483000; left:var(--olda-message-x,50%); transform:translateX(-50%);
-    top:calc(var(--olda-message-haut,12px) + env(safe-area-inset-top,0px));
-    display:flex; flex-direction:column; align-items:center; gap:8px; width:max-content; max-width:calc(100vw - 32px); pointer-events:none; }
-  .toast{ display:flex; align-items:center; gap:4px; max-width:100%; min-height:48px; padding:4px 4px 4px 18px;
-    border-radius:var(--radius-ligne, 14px); background:#202930; color:#fff; font-size:var(--fs-note, 14px); font-weight:var(--graisse-texte, 400); line-height:1.35;
-    box-shadow:0 12px 30px rgba(32,41,48,.3); pointer-events:auto;
-    opacity:0; transform:translateY(-16px); transition:opacity .25s, transform .35s var(--ressort); }
-  .toast.on{ opacity:1; transform:none; }
-  .toast .txt{ padding:10px 14px 10px 0; }
-  .toast.seul .txt{ padding-right:14px; }
-  .toast.erreur::before{ content:""; flex:none; width:8px; height:8px; margin:0 10px 0 -4px; border-radius:50%; background:#f28b82; }
-  .toast .act{ flex:none; min-height:40px; padding:0 14px; border:0; border-radius:var(--radius-champ, 12px); background:none; color:#9fd0ff; font-weight:700; white-space:nowrap; }
-  .toast .x{ flex:none; width:40px; height:40px; border:0; border-radius:50%; background:none; color:#fff; display:grid; place-items:center; opacity:.75; }
-  .toast :is(.act,.x):hover{ background:rgba(255,255,255,.1); opacity:1; }
-  .toast :is(.act,.x):focus-visible{ outline:3px solid rgba(159,208,255,.6); outline-offset:-2px; }
-  .x svg,.fermer svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
 
   /* ---------- La fenêtre : la feuille du Dashboard ---------- */
   dialog{ border:0; padding:0; margin:auto; background:var(--surface); color:var(--encre);
@@ -123,11 +105,11 @@
   .btn.principal.danger:hover{ filter:brightness(1.08); }
   .btn.second{ background:transparent; color:var(--ardoise); border-color:var(--filet); }
   .btn.second:hover{ background:var(--survol); }
-  @media (prefers-reduced-motion:reduce){ .toast,dialog[open]{ transition:none; animation:none; } }
+  @media (prefers-reduced-motion:reduce){ dialog[open]{ transition:none; animation:none; } }
   `;
   const CROIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
 
-  let racine = null, pile = null;
+  let racine = null;
   // La recherche commune, chargée à côté de ce fichier la première fois qu'une fenêtre demande un client.
   const ICI = document.currentScript?.src || 'https://olda-dashboard.dockbear.workers.dev/messages.js';
   let trouver = null;
@@ -141,8 +123,8 @@
     if (racine) return;
     const hote = document.createElement('olda-messages');
     const sh = hote.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="racine"><div class="pile" role="status" aria-live="polite"></div></div>`;
-    racine = sh.querySelector('.racine'); pile = sh.querySelector('.pile');
+    sh.innerHTML = `<style>${CSS}</style><div class="racine"></div>`;
+    racine = sh.querySelector('.racine');
     (document.body || document.documentElement).appendChild(hote);
   }
   const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
@@ -228,30 +210,10 @@
   }
   window.oldaNommer = nommer;
 
-  // Trois messages au plus à l'écran : le plus ancien laisse sa place.
-  function toast(texte, { action = null, erreur = false, ms, onFermer = null } = {}){
-    monter();
-    const t = el('div', 'toast' + (erreur ? ' erreur' : ''));
-    t.setAttribute('role', erreur ? 'alert' : 'status');
-    t.append(el('span', 'txt', texte));
-    let minuterie = null;
-    const fermer = () => { clearTimeout(minuterie); t.classList.remove('on'); setTimeout(() => t.remove(), 300); };
-    if (action) {
-      const b = el('button', 'act', action.label); b.type = 'button';
-      b.onclick = () => { fermer(); action.onClick?.(); };
-      t.append(b);
-    }
-    const duree = ms ?? (action ? 6000 : erreur ? 6000 : 3000);
-    if (duree === 0) {
-      const x = el('button', 'x'); x.type = 'button'; x.innerHTML = CROIX; x.setAttribute('aria-label', 'Fermer');
-      x.onclick = () => { fermer(); onFermer?.(); }; t.append(x);
-    }
-    if (!action && duree !== 0) t.classList.add('seul');
-    while (pile.children.length >= 3) pile.firstElementChild.remove();
-    pile.append(t);
-    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
-    if (duree > 0) minuterie = setTimeout(fermer, duree);
-    return { fermer };
+  // Plus de bulle à l'écran (08/12/2026) : le message va dans la console, l'appli continue comme avant.
+  function toast(texte, { erreur = false } = {}){
+    (erreur ? console.warn : console.info)('[OLDA]', texte);
+    return { fermer(){} };
   }
 
   // Une fenêtre : titre, texte, champs éventuels, « Annuler » + le bouton principal.

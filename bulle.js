@@ -65,10 +65,10 @@
   /* L'HABIT DE MÉLINA (27/11/2026), sur le Dashboard seulement (data-poste = l'habit du Dashboard, posé par poserHabit) :
      les mêmes formes, l'ardoise devient un vieux rose poudré — comme le reste du Dashboard. */
   :host([data-poste="melina"]){ --duck-rgb:154,85,113; --ombre-rgb:110,60,85; }
-  :host([data-poste="melina"]) :is(.chat, .todo, .ctx, .rappel, dialog, .toast, .info){
+  :host([data-poste="melina"]) :is(.chat, .todo, .ctx, .rappel, dialog, .info){
     --duck:#9a5571; --duck-hover:#884b64; --duck-focus:#c79aad; --ink:#2a2428; --muted:#685b63; --line:#e8dde2;
   }
-  .chat, .todo, .ctx, .rappel, dialog, .toast, .info{
+  .chat, .todo, .ctx, .rappel, dialog, .info{
     --duck:#4A6274; --duck-hover:#42596A; --duck-focus:#6B8191;
     --ink:#202930; --muted:#5b6b78; --line:#d6dde3; --danger:#d93025;
     --spring:cubic-bezier(.34,1.56,.64,1); --safe-b:env(safe-area-inset-bottom,0px);
@@ -92,14 +92,6 @@
   dialog[open]{ display:flex; flex-direction:column; animation:sheetIn .35s var(--spring); }
   dialog::backdrop{ background:rgba(32,41,48,.36); }
   @keyframes sheetIn{ from{ opacity:0; transform:translateY(24px) scale(.98); } }
-  .toast{
-    position:fixed; left:50%; bottom:calc(24px + var(--safe-b)); transform:translate(-50%,16px);
-    display:flex; align-items:center; max-width:calc(100vw - 32px); width:max-content;
-    padding:12px 18px; min-height:48px; border-radius:var(--radius-ligne, 14px);
-    background:var(--ink); color:#fff; font-size:var(--fs-note, 14px); box-shadow:0 12px 30px rgba(32,41,48,.3);
-    opacity:0; pointer-events:none; transition:opacity .25s, transform .35s var(--spring);
-  }
-  .toast.show{ opacity:1; transform:translate(-50%,0); }
   /* Pas encore de prénom sur cet appareil : on le choisit dans la bulle, une fois */
   .chat.sans-nom .chat-pour, .chat.sans-nom .chat-form, .chat.sans-nom .chat-dnd{ display:none; }
   .chat.sans-nom .chat-list{ grid-column:1 / -1; grid-row:2 / 4; justify-content:center; align-items:center; gap:14px; padding:20px; }
@@ -508,7 +500,6 @@
   </div>
 </dialog>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="info" id="info" aria-hidden="true"></div>`;
   const $ = s => root.querySelector(s);
   const el = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
@@ -518,16 +509,9 @@
   // Ce qu'on tape dans la bulle reste dans la bulle : les raccourcis de l'appli ne le voient pas.
   for (const t of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut']) root.addEventListener(t, e => e.stopPropagation());
 
-  let toastTimer;
-  // Le toast commun (messages.js) quand l'appli le charge ; sinon celui de la bulle, au même dessin.
-  function toast(msg){
-    // Une fenêtre qui s'impose (message urgent) couvre tout : le toast passe dedans.
-    const modale = [...root.querySelectorAll('dialog')].reverse().find(d => d.open);
-    if (window.oldaMessages && !modale) return window.oldaMessages.toast(msg, { ms: 3500 });
-    const t = $('#toast'), ici = modale || root; if (t.parentNode !== ici) ici.append(t);
-    t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
-  }
+  // Plus de bulle noire à l'écran (08/12/2026) : le message va dans la console.
+  function toast(msg){ console.info('[OLDA]', msg); }
+
   // UN SEUL ONGLET SONNE (26/11/2026). Chaque appli ouverte (BAT Studio, planning, laser, cotes, Dashboard)
   // a sa bulle et sa connexion : un message urgent sonnait et s'imposait dans toutes à la fois, toutes les 20 s.
   // Les applis n'ont pas la même adresse : elles ne peuvent pas se parler entre elles. C'est BAT Studio, qui
