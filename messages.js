@@ -20,6 +20,14 @@
  *              0690123456 ; « Ouvrir WhatsApp » sous le champ ouvre la discussion. Déjà connu du client (base commune) :
  *              pré-rempli. Avec un champ « client », le numéro va dans la fiche du client à la validation.
  *
+ *       image (07/12/2026, sur un champ texte, ex. { nom: 'projet', label: 'Projet', image: fichier }) : tant que le champ est
+ *         vide, l'IA de BAT Studio le remplit d'après ce logo (oldaNommer) ; on le garde ou on le corrige.
+ *
+ *   oldaNommer(image) (07/12/2026) → Promise<'Voiture bleue' | null> : le nom d'un projet d'après son logo. `image` : File,
+ *     Blob, data URI, adresse, <img> ou <canvas>. Workers AI gratuit, par BAT Studio (/api/ia/nommer, même compteur du jour
+ *     que ses autres appels IA) : marque reconnue, sinon texte lu, sinon ce qu'on voit et sa couleur. null : pas de nom
+ *     (quota du jour, réseau, image illisible) — l'appli fait comme avant.
+ *
  *   oldaTelephone (07/12/2026, même règle que olda-base/src/telephone.js — les garder pareilles) :
  *     normaliser(v) → '0690123456' | '+17215551234' (étranger) | '0' (pas de numéro) | '' (illisible)
  *     whatsapp(v, texte?) → 'https://wa.me/590690123456…' ou '' (0, absent, illisible)
@@ -89,6 +97,7 @@
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
   .champ :is(input,select):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
   .champ .erreur{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--rouge); }
+  .champ span .ia{ font-style:normal; font-weight:400; color:var(--encre-2); }
   .tel-suite{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
   .tel-suite small{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--encre-2); }
   .wa{ flex:none; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border-radius:var(--pilule, 999px);
@@ -177,6 +186,43 @@
   const connu = (nom, clientId) => chargerTrouver().then(T => T?.telephoneDe?.(nom, clientId) || '').catch(() => '');
   window.oldaTelephone = { normaliser, whatsapp, message, enregistrer: enregistrerTel, connu };
 
+  // LE NOM D'UN PROJET D'APRÈS SON LOGO (07/12/2026, Charlie : « un logo de voiture bleue, tu l'enregistres sous le nom
+  // projet voiture bleue ») : l'image en JPEG 512 px sur fond blanc, envoyée à BAT Studio comme la recherche commune
+  // (recherche.js) — sur myolda.com, chaque appli relaie /olda-bat/… à BAT Studio.
+  const API_BAT = (() => {
+    const h = location.hostname, local = h === 'localhost' || h === '127.0.0.1';
+    if (h === 'bat.myolda.com' || local) return location.origin;
+    return /\.myolda\.com$/.test(h) ? location.origin + '/olda-bat' : 'https://bat.myolda.com';
+  })();
+  async function enImage(source){
+    if (source instanceof HTMLCanvasElement || source instanceof HTMLImageElement) return source;
+    const url = source instanceof Blob ? URL.createObjectURL(source) : String(source || '');
+    if (!url) return null;
+    try {
+      const img = new Image(); img.decoding = 'async'; img.crossOrigin = 'anonymous'; img.src = url;
+      await img.decode();
+      return img;
+    } finally { if (source instanceof Blob) setTimeout(() => URL.revokeObjectURL(url), 0); }
+  }
+  async function nommer(source){
+    try {
+      const img = await enImage(source);
+      const w = img?.naturalWidth || img?.width || 0, h = img?.naturalHeight || img?.height || 0;
+      if (!w || !h) return null;
+      const e = Math.min(1, 512 / Math.max(w, h));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w * e)); cv.height = Math.max(1, Math.round(h * e));
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      const r = await fetch(API_BAT + '/api/ia/nommer', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: cv.toDataURL('image/jpeg', 0.85) }) });
+      const d = r.ok ? await r.json() : null;
+      return d?.nom || null;
+    } catch { return null; }
+  }
+  window.oldaNommer = nommer;
+
   // Trois messages au plus à l'écran : le plus ancien laisse sa place.
   function toast(texte, { action = null, erreur = false, ms, onFermer = null } = {}){
     monter();
@@ -230,6 +276,7 @@
         }
         i.name = c.nom; l.append(i); corps.append(l);
         if (c.type === 'telephone') telephone(l, i);
+        if (c.image && !i.value.trim() && i.tagName === 'INPUT') nomDuLogo(l, i, c.image);
         return [c, i];
       });
       // Le téléphone pré-rempli de la fiche du client, quand on le connaît (au nom tapé, ou choisi dans la recherche).
@@ -289,6 +336,19 @@
       d.showModal();
       // Détruire demande un geste visé : le focus va sur « Annuler ». Un champ, lui, prend le focus.
       (entrees[0]?.[1] || (choix ? boutons.find(b => b.classList.contains('principal')) || boutons[0] : danger ? non : oui)).focus();
+    });
+  }
+
+  // Le champ nommé d'après le logo : « Je lis le logo… », puis le nom, tant que personne n'a rien tapé.
+  function nomDuLogo(label, i, image){
+    const attente = i.placeholder;
+    i.placeholder = 'Je lis le logo…';
+    nommer(image).then(nom => {
+      if (i.placeholder === 'Je lis le logo…') i.placeholder = attente;
+      if (!nom || i.value.trim() || !i.isConnected) return;
+      i.value = nom;
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      label.firstElementChild?.append(' ', el('i', 'ia', 'd’après le logo'));
     });
   }
 
