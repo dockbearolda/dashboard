@@ -69,8 +69,10 @@
       etat.parId = new Map(etat.clients.map((c) => [c.id, c]));
       etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
       for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
-      for (const c of etat.clients) { c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' ')); c.maj_ = String(c.maj || ''); }
-      // La dernière modification d'un client : sa fiche, ou le plus récent de ses projets.
+      for (const c of etat.clients) { c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' ')); c.maj_ = String(c.cree || ''); }
+      // « Récents » = la dernière activité d'un client : le plus récent de ses projets, sinon sa création. Pas la date de sa
+      // fiche : un classement Pro / One Shot (même automatique, souvent des dizaines d'un coup) la change pour tous et les
+      // remettait à égalité, donc dans l'ordre alphabétique (Charlie, 07/12/2026).
       for (const e of etat.elements) { const c = etat.parId.get(e.c); if (String(e.maj || '') > c.maj_) c.maj_ = String(e.maj); }
       if (etat.selection) for (const id of [...etat.selection]) if (!etat.parId.has(id)) etat.selection.delete(id);
       lireAdresse();
@@ -727,8 +729,7 @@
     if (!Object.keys(fiche).length && !Object.keys(reglage).length) { resultat('Rien n’a changé.'); return; }
 
     // UI optimiste : on montre le résultat tout de suite, on revient en arrière si la base refuse.
-    const avant = { tel: c.tel, cat: c.cat, maj: c.maj_, f: { ...f }, prix: p?.prix, secteur: p?.secteur, etatCat: etat.cat };
-    c.maj_ = new Date().toISOString();
+    const avant = { tel: c.tel, cat: c.cat, f: { ...f }, prix: p?.prix, secteur: p?.secteur, etatCat: etat.cat };
     if (fiche.telephone) c.tel = fiche.telephone;
     // Classé dans l'autre liste : la page suit le client (on le voit arriver, la fiche reste ouverte).
     if ('categorie' in fiche) { c.cat = fiche.categorie || undefined; etat.cat = c.cat || ''; }
@@ -745,7 +746,7 @@
         p && Object.keys(reglage).length && api('/elements/' + p.source + '/' + encodeURIComponent(p.ref), { method: 'PATCH', body: JSON.stringify(reglage) }),
       ]);
     } catch (err) {
-      c.tel = avant.tel; c.cat = avant.cat; c.maj_ = avant.maj; etat.cat = avant.etatCat; etat.fiches.set(c.id, avant.f);
+      c.tel = avant.tel; c.cat = avant.cat; etat.cat = avant.etatCat; etat.fiches.set(c.id, avant.f);
       if (p) { p.prix = avant.prix; p.secteur = avant.secteur; }
       garderAdresse();
       tout();
