@@ -784,6 +784,11 @@
   // garde la sienne. La famille d'une appli : celle de sa feuille (« famille » dans shortcuts.json), sinon cette liste.
   // La base commune des clients et de leurs projets (clients/) : l'entrée fixe en tête de la barre des apps.
   const BASE = { name: 'Base Clients & Projets', url: location.origin + '/clients/', icon: 'users', color: 'marine' };
+  // Le téléphone (appli de l'écran d'accueil, ou écran tactile) : pas d'onglets du Dashboard, tout s'ouvre à la place.
+  const telephone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || matchMedia('(pointer: coarse)').matches;
+  // RÉPONSES CLIENTS SUR LE TÉLÉPHONE (08/12/2026, Charlie : « je n'ai pas Réponses sur le téléphone ») : sur le téléphone, une
+  // entrée fixe sous la base mène à la page Réponses (reponses.html), d'où l'on installe l'icône et active les notifications.
+  const REPONSES = { name: 'Réponses clients', url: location.origin + '/reponses', icon: 'chat', color: 'vert' };
   // SORTIE PRESSAGE MINUTE (07/12/2026) : un client passe en boutique pour un pressage minute, sans BAT ni devis — on sort
   // le t-shirt du stock en quelques secondes. Sous la base, la page à part de Stock textile (/minute), dans SON onglet :
   // elle s'ouvre directement sur la recherche de référence.
@@ -847,6 +852,13 @@
       card.setAttribute('aria-label', BASE.name); card.dataset.nom = BASE.name;
       card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(BASE.url); } };
       fillCard(card, BASE); tile.append(card); frag.append(tile);
+    }
+    if (telephone()) {
+      const tile = el('div', 'tile tile--base'), card = el('a', 'card');
+      card.href = REPONSES.url; card.draggable = false; card.dataset.url = REPONSES.url;
+      card.setAttribute('aria-label', REPONSES.name); card.dataset.nom = REPONSES.name;
+      card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(REPONSES.url); } };
+      fillCard(card, REPONSES); tile.append(card); frag.append(tile);
     }
     // La sortie pressage minute, juste dessous, fixe comme la base, pour qui l'a allumée. Son adresse en data-url : le survol
     // (ou le doigt posé) la précharge, le clic la montre aussitôt.
@@ -1136,7 +1148,6 @@
   }
   window.oldaOuvrir = ouvrir;
   const fenetres = new Map();   // nom → { w, url } : les onglets du navigateur ouverts d'ici
-  const telephone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || matchMedia('(pointer: coarse)').matches;
   function ouvrirDehors(url){
     let nom; try { nom = 'olda-' + new URL(url).host.replace(/[^\w-]/g, '-'); } catch (_) { return; }
     const f = fenetres.get(nom);
@@ -1144,10 +1155,10 @@
     // Un site de l'équipe (une appli du Dashboard) garde le lien avec nous : c'est ce qui permet de retrouver son onglet.
     // Tout autre site (Dropbox, WhatsApp… cliqués dans une appli) s'ouvre détaché : il ne peut pas toucher au Dashboard.
     if (!appDe(url)) { window.open(url, '_blank', 'noopener'); return; }
-    // SUR LE TÉLÉPHONE (08/12/2026, Charlie : « sur iPhone, dans Notifications, il ne peut plus revenir en arrière ») :
-    // une page du Dashboard (Notifications…) s'ouvre à la place, pas dans une nouvelle fenêtre — l'appli de l'écran
-    // d'accueil n'a pas d'onglets, et une fenêtre neuve n'a pas d'historique. Ici, le geste Retour ramène au Dashboard.
-    if (telephone() && new URL(url).origin === location.origin) { location.href = avecPoste(url); return; }
+    // SUR LE TÉLÉPHONE (08/12/2026, Charlie : « quand je vais dans une appli depuis le Dashboard, on ne peut pas revenir en
+    // arrière ») : l'appli (ou Notifications, Réponses…) s'ouvre à la place, pas dans une nouvelle fenêtre — l'appli de l'écran
+    // d'accueil n'a pas d'onglets, et une fenêtre neuve n'a pas d'historique. Ici, Retour (bouton ou geste) ramène au Dashboard.
+    if (telephone()) { location.href = avecPoste(url); return; }
     const w = window.open(avecPoste(url), nom);
     if (w) fenetres.set(nom, { w, url });
   }
@@ -1179,7 +1190,7 @@
   // LES NOTIFICATIONS, UNE APPLI COMME LES AUTRES (06/12/2026, Charlie : « dans un onglet à côté du Planning ») :
   // le compteur sous le prénom (consignes.js) l'ouvre ici, en onglet. Elle n'a pas de carte sur la grille : c'est le compteur, sa porte.
   const NOTIFS = { name: 'Notifications', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
-  const raccourci = url => url === NOTIFS.url ? NOTIFS : url === BASE.url ? BASE : url === MINUTE.url ? MINUTE : state?.shortcuts.find(s => s.url === url);
+  const raccourci = url => url === NOTIFS.url ? NOTIFS : url === BASE.url ? BASE : url === MINUTE.url ? MINUTE : url === REPONSES.url ? REPONSES : state?.shortcuts.find(s => s.url === url);
   const hoteDe = u => { try { return new URL(u).hostname; } catch (_) { return u; } };
   const nomDe = url => raccourci(url)?.name || hoteDe(url);
   function ongletEl(s, o){
