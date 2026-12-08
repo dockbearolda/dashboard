@@ -1,9 +1,12 @@
 /* LA PAGE NOTIFICATIONS (ex-Suivi, 06/12/2026) — chaque consigne porte ses boutons : on répond en un clic, sans chercher.
  * Ce qu'on vient de faire part tout de suite (on n'attend pas BAT Studio), puis la relève confirme.
- * Sur chaque carte, d'un clic : « Terminé » (la bulle du projet passe en Terminé), archiver, supprimer de ma vue.
+ * Sur chaque carte, d'un clic : « Terminé » (la bulle du projet passe en Terminé), archiver, supprimer.
  * Le reste au clic droit (ou « ⋯ ») : répondre, copier, déplacer le projet vers une section du planning — le menu et la
  * sélection multiple communs (selection.js) : ⌘/Maj + clic coche plusieurs cartes, Archiver / Supprimer agit sur toutes.
- * Archiver / supprimer ne touchent que MA vue (BAT Studio, vue.json) : rien ne change pour les autres ni pour le projet.
+ * LE CENTRE DE CONTRÔLE (07/12/2026, Charlie : « supprimé ou archivé : partout et pour tout le monde, en temps réel, Planning compris ») :
+ * archiver / supprimer valent pour TOUTE l'équipe et ne reviennent plus (BAT Studio, server/controle.mjs). Un projet et un élément
+ * « À régler » emportent leur bulle du planning (Archives, ou supprimée) ; « Annuler » la ramène dans sa section. « À régler » : ce que
+ * la bascule depuis l'ancien système a laissé — commandes en double, dossiers sans téléphone, sans prix (server/consignes.mjs aRegler).
  * Les données et la voix : consignes.js ; la logique (qui, quoi, quand) : BAT Studio, server/consignes.mjs.
  */
 (() => {
@@ -20,12 +23,12 @@
   const masques = new Map();  // clé → la liste qu'elle vient de quitter ('vue' | 'archives') : cachée jusqu'à ce que la relève le confirme
   const registre = new Map(); // clé → { c } (une consigne) ou { p } (un projet), refait à chaque dessin : ce que vise le clic droit
   let mode = 'faire';         // 'faire' | 'archives'
-  const CLE_OK = /^[cp]:[\w-]{1,64}$/;   // ce que BAT Studio accepte de ranger (server/consignes.mjs poserVue)
+  const CLE_OK = /^[cpb]:[\w-]{1,64}$/;   // ce que BAT Studio accepte de ranger (server/consignes.mjs CLE_VUE) ; b: une bulle « À régler »
 
   const qui = () => C.moi();
   const api = (chemin, corps) => fetch(C.BAT_API + chemin, corps === undefined ? { method: 'POST' }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
-    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Réseau indisponible, réessaie.'), { statut: r.status }); return j; });
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Réseau indisponible, réessaie.'), { statut: r.status, faits: Array.isArray(j.faits) ? j.faits : [] }); return j; });
   // Un lien ne s'ouvre que vers un site OLDA (myolda.com, nos workers, BAT Studio, ici) : jamais ailleurs.
   const ORIGINES = new Set([location.origin, new URL(C.BAT).origin]);
   const sitOlda = u => (u.protocol === 'https:' && /(^|\.)(myolda\.com|dockbear\.workers\.dev)$/.test(u.hostname)) || ORIGINES.has(u.origin);
@@ -213,11 +216,46 @@
   function clesDe(d){
     const ar = d.archives || {};
     return {
-      vue: new Set([...d.maintenant.map(c => `c:${c.id}`), ...d.attente.map(c => `c:${c.id}`), ...(d.projets || []).map(p => `p:${p.projetId}`)]),
+      vue: new Set([...d.maintenant.map(c => `c:${c.id}`), ...d.attente.map(c => `c:${c.id}`), ...(d.projets || []).map(p => `p:${p.projetId}`), ...(d.aRegler || []).map(x => `b:${x.id}`)]),
       archives: new Set([...(ar.consignes || []).map(c => `c:${c.id}`), ...(ar.projets || []).map(p => `p:${p.projetId}`)]),
     };
   }
   const vide = (texte) => el('li', 'sv-vide', texte);
+
+  // --- À RÉGLER : LE CENTRE DE CONTRÔLE (07/12/2026, Charlie : « traiter vite ce que la bascule depuis l'ancien système a laissé ») ---
+  // Une bulle en cours du planning par carte, avec ce qui cloche ; Archiver et Supprimer bien visibles, et pour tout un groupe coché.
+  const RAISON = { chevauche: 'Commande en double', telephone: 'Sans téléphone', prix: 'Sans prix' };
+  function carteRegler(x){
+    const cle = `b:${x.id}`;
+    const li = el('li', 'sv-c sv-regler');
+    const haut = el('div', 'sv-c-haut'), t = el('p', 'sv-titre', x.client || 'Client');
+    if (x.projet) t.append(el('span', '', ` · ${x.projet}`));
+    haut.append(t);
+    li.append(haut);
+    const mots = x.raisons.map(r => r === 'chevauche' && x.avec?.length ? `${RAISON[r]} (${x.avec.length + 1} bulles)` : RAISON[r]).filter(Boolean);
+    li.append(el('p', 'sv-quoi', mots.join(' · ')));
+    if (CLE_OK.test(cle)) {
+      li.dataset.cle = cle; registre.set(cle, { b: x, li }); haut.append(rondMenu(`${x.client}${x.projet ? ' · ' + x.projet : ''}`));
+      const acts = el('div', 'sv-actions');
+      const bouton = (label, fn) => { const b = el('button', 'olda-btn olda-btn--secondaire olda-btn--compact', label); b.type = 'button'; b.onclick = fn; return b; };
+      acts.append(bouton('Archiver', () => selMoi.archiver([cle])), bouton('Supprimer', () => selMoi.supprimer([cle])));
+      li.append(acts);
+    }
+    return li;
+  }
+  function groupeRegler(l){
+    if (!l.length) return [];
+    const ouvert = sortesOuvertes.has('regler');
+    const h = el('li', 'sv-groupe sv-g-regler' + (ouvert ? ' sv-ouvert' : ''));
+    h.append(el('span', 'sv-g-nom', 'À régler'), el('span', 'sv-g-n', String(l.length)));
+    h.insertAdjacentHTML('beforeend', '<svg class="sv-g-v" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+    h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', String(ouvert));
+    h.title = 'Ce que la bascule depuis l’ancien système a laissé : commandes en double, dossiers sans téléphone ou sans prix';
+    const bascule = () => { if (sortesOuvertes.has('regler')) sortesOuvertes.delete('regler'); else sortesOuvertes.add('regler'); peindre(); };
+    h.addEventListener('click', bascule);
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bascule(); } });
+    return ouvert ? [h, ...l.map(carteRegler)] : [h];
+  }
   // TROIS SORTES (06/12/2026, Charlie : « nous sommes là pour valider, créer le BAT, rentrer les informations prises aux clients ») :
   // la colonne de gauche les range dans cet ordre, puis les tâches de l'équipe, puis ce qui n'est qu'à savoir.
   const SORTES = [['valider', 'À valider'], ['creer', 'À créer'], ['saisir', 'À saisir'], ['tache', 'Tâches'], ['info', 'Pour info']];
@@ -286,8 +324,9 @@
     const tout = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
     const moi = classer(T, tout.filter(c => trouvee(T, c)));
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
-    $('#sv-moi').replaceChildren(...parSorte(moi));
-    if (!moi.length) $('#sv-moi').replaceChildren(vide(T?.filtre && tout.length ? 'Aucune notification pour cette recherche du planning.' : 'Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
+    const regler = classer(T, (d.aRegler || []).map(x => ({ ...x, bulle: x.id })).filter(x => visible(`b:${x.id}`, 'vue') && trouvee(T, x)));
+    $('#sv-moi').replaceChildren(...groupeRegler(regler), ...parSorte(moi));
+    if (!moi.length && !regler.length) $('#sv-moi').replaceChildren(vide(T?.filtre && tout.length ? 'Aucune notification pour cette recherche du planning.' : 'Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
     const pr = classer(T, (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue') && trouvee(T, p)), p => Number(p.termine));
     $('#sv-projets').replaceChildren(...pr.map(p => projet(p)));
     // Chacun ne suit que les projets qu'il a créés (06/12/2026) : ceux des autres n'arrivent pas ici, seulement leurs bulles du planning.
@@ -308,17 +347,22 @@
     $('#sv-moi').replaceChildren(...moi.map(c => carte(c, { archive: true })));
     if (!moi.length) $('#sv-moi').replaceChildren(vide('Aucune consigne archivée.'));
     $('#sv-projets').replaceChildren(...arP.map(p => projet(p, { archive: true })));
-    if (!arP.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', 'Aucun projet archivé. « Archiver » sur un projet le range ici, sans rien changer pour les autres.'));
+    if (!arP.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', 'Aucun projet archivé. « Archiver » sur un projet le range ici pour toute l’équipe, et sa bulle aux Archives du planning.'));
   }
 
-  // --- RANGER (ma vue seulement) : archiver, supprimer, remettre — tout de suite à l'écran ; selection.js dit le résultat
-  // (« Annuler » compris) et demande confirmation avant de supprimer. Une erreur remet tout et remonte à selection.js.
+  // --- RANGER, POUR TOUTE L'ÉQUIPE (server/controle.mjs) : archiver, supprimer, remettre — tout de suite à l'écran, en UN appel pour toute la
+  // sélection ; selection.js dit le résultat (« Annuler » compris) et demande confirmation avant de supprimer. BAT Studio range aussi la
+  // bulle du planning (projets, « À régler ») puis fait battre le pouls : les autres écrans suivent. Une erreur remet ce qui n'est pas fait.
   async function ranger(cles, etat, de){
     for (const cle of cles) masques.set(cle, de);
     peindre();
-    try { for (const cle of cles) await api('/api/consignes/vue', { qui: qui(), cle, etat }); }
-    catch (e) { for (const cle of cles) masques.delete(cle); peindre(); C.relever().then(peindre); throw e; }
-    C.relever().then(peindre);
+    try { await api('/api/consignes/vue', { qui: qui(), cles, etat }); }
+    catch (e) {
+      const faits = new Set(e.faits || []);
+      for (const cle of cles) if (!faits.has(cle)) masques.delete(cle);
+      peindre(); C.relever({ frais: true }).then(peindre); throw e;
+    }
+    C.relever({ frais: true }).then(peindre);
   }
 
   // --- DÉPLACER vers une section du planning (la bulle du projet ; les règles du planning s'appliquent).
@@ -372,9 +416,9 @@
       g.append(t);
     }
     if (CLE_OK.test(cle) && !compact) {
-      g.append(archive ? rond('retour', `Remettre ${nom} dans ma vue`, () => selDe(cle).remettre([cle]))
+      g.append(archive ? rond('retour', `Remettre ${nom}`, () => selDe(cle).remettre([cle]))
         : rond('boite', `Archiver ${nom}`, () => selDe(cle).archiver([cle])));
-      g.append(rond('supprimer', `Supprimer ${nom} de ma vue`, () => selDe(cle).supprimer([cle]), true));
+      g.append(rond('supprimer', `Supprimer ${nom}`, () => selDe(cle).supprimer([cle]), true));
     }
     return g;
   }
@@ -405,6 +449,8 @@
   // Archiver / Supprimer (avec confirmation) pour un élément ou toute la sélection. Ici, les actions propres seulement.
   function actionsDe(cle){
     const x = registre.get(cle); if (!x) return [];
+    if (x.b) return [{ label: 'Voir le planning', fn: () => ouvrirLien(PLANNING) },
+      { label: 'Copier le nom du client', fn: async () => { try { await copier(x.b.client); } catch (e) { toast(e.message, { erreur: true }); } } }];
     if (x.c) {
       const c = x.c;
       const copier1 = { label: 'Copier le message', fn: async () => { try { await copier([c.phrase, c.detail].filter(Boolean).join('\n')); } catch (e) { toast(e.message, { erreur: true }); } } };
@@ -424,7 +470,18 @@
     const x = registre.get(cle);
     if (x?.c) return x.c.client || aFaire(x.c) || x.c.phrase;
     if (x?.p) return [x.p.client || 'Client', x.p.projet].filter(Boolean).join(' · ');
+    if (x?.b) return [x.b.client || 'Client', x.b.projet].filter(Boolean).join(' · ');
     return '';
+  };
+  // Ce que c'est, pour le menu et la confirmation : des consignes, des dossiers (À régler), ou les deux.
+  const motMoi = ids => ids.every(c => c.startsWith('b:')) ? { un: 'dossier', plusieurs: 'dossiers' }
+    : ids.every(c => c.startsWith('c:')) ? { un: 'consigne', plusieurs: 'consignes', feminin: true } : { un: 'élément', plusieurs: 'éléments' };
+  // Ce que la suppression entraîne, dit dans la confirmation.
+  const definitif = ids => {
+    const n = ids.length, bulles = ids.filter(c => !c.startsWith('c:')).length;
+    const tous = n > 1 ? 'Ils disparaissent' : 'Il disparaît';
+    return bulles ? `${tous} pour toute l’équipe, et ${bulles > 1 ? 'leurs bulles sont supprimées' : 'sa bulle est supprimée'} du Planning.`
+      : `${tous} des Notifications de toute l’équipe.`;
   };
   const gestion = mot => ({
     items: '[data-cle]', id: n => n.dataset.cle, nom: nomDe, mot,
@@ -432,14 +489,14 @@
     archive: () => mode === 'archives',
     archiver: ids => ranger(ids, 'archive', 'vue'),
     desarchiver: ids => ranger(ids, '', 'archives'),
-    remettre: 'Remettre dans ma vue',
+    remettre: 'Remettre',
     supprimer: ids => ranger(ids, 'supprime', mode === 'archives' ? 'archives' : 'vue'),
-    definitif: ids => `${ids.length > 1 ? 'Ils sont retirés' : 'Il est retiré'} de ta vue seulement : rien ne change pour les autres ni pour le projet.`,
+    definitif,
   });
   const S = window.oldaSelection;
-  const selMoi = S.liste($('#sv-moi'), gestion({ un: 'consigne', plusieurs: 'consignes', feminin: true }));
+  const selMoi = S.liste($('#sv-moi'), gestion(motMoi));
   const selProjets = S.liste($('#sv-projets'), gestion({ un: 'projet', plusieurs: 'projets' }));
-  const selDe = cle => (cle.startsWith('c:') ? selMoi : selProjets);
+  const selDe = cle => (cle.startsWith('p:') ? selProjets : selMoi);
   const menuOuvert = () => S.ouvert();
   // Un menu ouvert ne disparaît pas sous la souris : on redessine à sa fermeture.
   let repeindre = false;
