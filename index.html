@@ -784,6 +784,10 @@
   // garde la sienne. La famille d'une appli : celle de sa feuille (« famille » dans shortcuts.json), sinon cette liste.
   // La base commune des clients et de leurs projets (clients/) : l'entrée fixe en tête de la barre des apps.
   const BASE = { name: 'Base Clients & Projets', url: location.origin + '/clients/', icon: 'users', color: 'marine' };
+  // SORTIE PRESSAGE MINUTE (07/12/2026) : un client passe en boutique pour un pressage minute, sans BAT ni devis — on sort
+  // le t-shirt du stock en quelques secondes. L'action rapide, sous la base, pour tout le monde : Stock textile s'ouvre
+  // dans son onglet, directement sur la sortie (?minute).
+  const MINUTE = { name: 'Sortie pressage minute', url: 'https://bat.myolda.com/stock?minute', icon: 'press', color: 'orange' };
   const FAMILLES = [{ id: 'textile', nom: 'Textile' }, { id: 'laser', nom: 'Laser' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites' }];
   const FAMILLE_PAR_ADRESSE = {
     'https://bat.myolda.com/': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
@@ -838,6 +842,15 @@
       card.setAttribute('aria-label', BASE.name); card.dataset.nom = BASE.name;
       card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(BASE.url); } };
       fillCard(card, BASE); tile.append(card); frag.append(tile);
+    }
+    // La sortie pressage minute, juste dessous, fixe comme la base. Pas de data-url : le survol ne précharge pas un second
+    // Stock textile (ouvrir() ramène l'adresse à l'onglet Stock textile, qui se recharge sur la sortie).
+    {
+      const tile = el('div', 'tile tile--base'), card = el('a', 'card');
+      card.href = MINUTE.url; card.draggable = false; card.target = '_blank'; card.rel = 'noopener';
+      card.setAttribute('aria-label', MINUTE.name); card.dataset.nom = MINUTE.name;
+      card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(MINUTE.url); } };
+      fillCard(card, MINUTE); tile.append(card); frag.append(tile);
     }
     let derniere = null;
     apps.forEach(({ s, i }, k) => {
