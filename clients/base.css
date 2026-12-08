@@ -7,6 +7,15 @@
 /* Sélectionner : le titre à gauche, le bouton à droite ; en mode sélection, une case par client (cible de 44 px, la ligne entière). */
 .bc-tete-clients { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-2); }
 .bc-tete-clients__texte { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* L'ordre des clients : un mot discret après le nombre, souligné en pointillé ; la cible déborde (44 px) sans pousser la ligne. */
+.bc-note-clients { display: flex; align-items: baseline; gap: var(--pas-1); }
+.bc-tri {
+  position: relative; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.bc-tri::after { content: ''; position: absolute; inset: -14px -8px; }
+.bc-tri:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-mini); }
+@media (hover: hover) { .bc-tri:hover { color: var(--duck); } }
 .bc-case {
   flex: none; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px;
   border: 2px solid var(--line-strong); border-radius: var(--radius-mini); background: var(--surface);
