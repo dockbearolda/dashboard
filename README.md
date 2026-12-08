@@ -18,7 +18,7 @@ La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKX
 ## Les réponses des clients sur le téléphone de Loïc (08/12/2026)
 
 Charlie : « toute réponse de client, de validation de devis ou de BAT etc., Loïc veut tout recevoir sur l'app mobile et pouvoir
-répondre rapidement ». **olda.myolda.com/reponses.html**, installée sur l'écran d'accueil de l'iPhone (Safari → Partager → Sur
+répondre rapidement ». **olda.myolda.com/reponses**, installée sur l'écran d'accueil de l'iPhone (Safari → Partager → Sur
 l'écran d'accueil, puis « Activer les notifications » dans l'appli) :
 - **Toutes** les réponses des clients des 14 derniers jours, quel que soit l'auteur : BAT validé ou à modifier, devis validé,
   refusé ou question, BAT laser, commande mix. Vert = validé, ambre = à modifier ou question, rouge = refusé ; le mot du client

@@ -16,13 +16,13 @@ self.addEventListener('push', e => {
     body: d.corps || 'Un client a répondu.',
     tag: d.tag || undefined,
     icon: '/icones/icone-192.png',
-    data: { url: d.url || '/reponses.html' },
+    data: { url: d.url || '/reponses' },
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || '/reponses.html', self.location.origin).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || '/reponses', self.location.origin).href;
   e.waitUntil((async () => {
     const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const meme = fenetres.find(c => new URL(c.url).pathname === new URL(url).pathname);
