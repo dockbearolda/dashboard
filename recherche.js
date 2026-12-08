@@ -18,7 +18,9 @@
                                          appli() : l'appli ouverte qui prend la frappe ({ chercher(q), touche(key) }) ou rien
      lier(champ, { remplir, choisi, enLigne })  un champ « Client » de formulaire : derniers clients au focus, suggestions en tapant ;
                                          au choix, remplir = { email: <input>, telephone: <input>, adresse, siret, societe, code }
-                                         se remplissent (s'ils sont vides), choisi(fiche) est appelé, champ.dataset.clientId est posé
+                                         se remplissent (s'ils sont vides), choisi(fiche) est appelé, champ.dataset.clientId est posé.
+                                         En tapant, les entreprises de Saint-Martin pas encore clientes (l'annuaire de la base, 08/12/2026)
+                                         viennent sous les clients : en choisir une remplit ses contacts ; elle devient cliente à l'enregistrement.
      indexer(element)        → Promise<{ clientId }>   une app pousse ce qu'elle vient d'enregistrer (affiché ici tout de suite)
                                          { source, ref, type, client | clientId, contact?, titre?, numero?, reference?, etat?, url?, mots? }
      contact({ client | clientId, telephone }) → Promise<{ clientId }>  le numéro dans la fiche (messages.js, à l'enregistrement)
@@ -56,7 +58,10 @@
         if (!j) { if (!donnees) annoncer(); return; }
         lu = Date.now();
         if (j.inchange) return;
-        if (Array.isArray(j.clients) && Array.isArray(j.elements)) { donnees = { version: j.version, clients: j.clients, elements: j.elements }; garder(); annoncer(); }
+        if (Array.isArray(j.clients) && Array.isArray(j.elements)) {
+          donnees = { version: j.version, clients: j.clients, elements: j.elements, annuaire: Array.isArray(j.annuaire) ? j.annuaire : [] };
+          garder(); annoncer();
+        }
       })
       .catch(() => { muet = true; if (!donnees) annoncer(); })   // base muette : on garde ce qu'on a
       .finally(() => { enCours = null; });
@@ -241,6 +246,7 @@
   const TYPES = { projet: 'Projet', bat: 'BAT', devis: 'Devis', opportunite: 'Opportunité', commande: 'Commande', chiffrage: 'Chiffrage', fiche: 'Fiche', gabarit: 'Gabarit' };
   const ETATS = { valide: ['Validé', 'ok'], termine: ['Terminé', 'ok'], attente: ['Attente du client', 'attente'], modif: ['À modifier', 'danger'], refuse: ['Refusé', 'danger'], brouillon: ['Brouillon', ''] };
   const champsClient = (c) => [{ v: c.nom, bonus: 30 }, { v: c.societe, bonus: 20 }, { v: c.code, mode: 'exact', bonus: 25 }];
+  const champsAnnuaire = (a) => [{ v: a.nom, bonus: 30 }];
   const champsElement = (e) => [
     { v: e.numero, mode: 'ref', bonus: 40 }, { v: e.titre, bonus: 20 }, { v: e.client, bonus: 10 }, { v: e.reference, mode: 'ref', bonus: 15 },
     { v: e.mots }, { v: e.ref, mode: 'exact' }, { v: TYPES[e.type] }, { v: APPS[e.source] },
@@ -323,6 +329,14 @@
     const u = sur(e.url);
     return u ? `<a class="otr-l" data-k="${k}" role="option" aria-selected="false" href="${esc(u)}" target="_blank" rel="noopener">${corps}</a>`
       : `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">${corps}</button>`;
+  }
+  // Une entreprise de l'annuaire (pas encore cliente) : son métier, son quartier, son numéro.
+  function ligneAnnuaire(a, q, k) {
+    const meta = [a.act, a.q, a.tel].filter(Boolean).join(' · ');
+    return `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">
+      <span class="otr-ic">${svg(I.client)}</span>
+      <span class="otr-t"><b>${surligner(a.nom, q)}</b><small>${esc(meta || 'Saint-Martin')}</small></span>
+      <span class="otr-suite">${svg(I.suite)}</span></button>`;
   }
   const attente = () => (muet ? 'La recherche commune ne répond pas pour l’instant : réessayez dans un moment.' : 'Chargement…');
   const groupe = (titre) => `<div class="otr-g" role="presentation">${esc(titre)}</div>`;
@@ -581,14 +595,37 @@
     function dessiner() {
       const q = champ.value.trim(), d = prepare();
       if (choisi && cle(q) === cle(choisi.nom)) { items = []; montrer(false); return; }
-      items = squelette(q) ? classer(d.clients, champsClient, q).slice(0, 6)
-        : [...d.clients].sort((a, b) => String(b.cree || '').localeCompare(String(a.cree || ''))).slice(0, 6);
-      sugg.innerHTML = items.length ? (squelette(q) ? '' : groupe('Derniers clients ajoutés')) + items.map((c, k) => ligneClient(c, q, k)).join('') : '';
+      if (!squelette(q)) {
+        items = [...d.clients].sort((a, b) => String(b.cree || '').localeCompare(String(a.cree || ''))).slice(0, 6);
+        sugg.innerHTML = items.length ? groupe('Derniers clients ajoutés') + items.map((c, k) => ligneClient(c, q, k)).join('') : '';
+      } else {
+        // Les clients d'abord ; dessous, les entreprises de l'île qui répondent (pas encore clientes).
+        const cl = classer(d.clients, champsClient, q).slice(0, 6);
+        const noms = new Set(cl.map((c) => cle(c.nom)));
+        const an = classer(donnees?.annuaire || [], champsAnnuaire, q).filter((a) => !noms.has(cle(a.nom))).slice(0, 4).map((a) => ({ ...a, annuaire: true }));
+        items = [...cl, ...an];
+        sugg.innerHTML = cl.map((c, k) => ligneClient(c, q, k)).join('')
+          + (an.length ? groupe('Entreprises de Saint-Martin') + an.map((a, k) => ligneAnnuaire(a, q, cl.length + k)).join('') : '');
+      }
       at = items.length && squelette(q) ? 0 : -1;
       marquer();
       montrer(document.activeElement === champ || racine.activeElement === champ);
     }
+    // Une entreprise de l'annuaire : son nom, ses contacts dans les champs vides, pas de fiche (elle naît à l'enregistrement).
+    function choisirEntreprise(a) {
+      choisi = a; pose = true;
+      champ.value = a.nom; delete champ.dataset.clientId;
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+      pose = false;
+      items = []; montrer(false);
+      const f = { id: null, nom: a.nom, telephone: a.tel || '', email: a.mail || '', adresse: a.adr || a.q || '', activite: a.act || '' };
+      for (const [k, el] of Object.entries(opts.remplir || {})) {
+        if (el && f[k] && !String(el.value || '').trim()) { el.value = f[k]; el.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+      opts.choisi?.(f);
+    }
     async function choisir(c) {
+      if (c.annuaire) return choisirEntreprise(c);
       choisi = c; pose = true;
       champ.value = c.nom;
       if (!String(c.id).startsWith('local:')) champ.dataset.clientId = c.id; else delete champ.dataset.clientId;

@@ -16,6 +16,7 @@
  *            | 'client' (07/12/2026) : la recherche commune (recherche.js) — derniers clients au focus, suggestions en
  *              tapant ; un client choisi remplit les champs encore vides de la fenêtre nommés email, telephone, adresse,
  *              siret, societe ou code, et la réponse porte clientId (sa fiche dans la base commune, sinon null).
+ *            | 'zone' (08/12/2026) : un texte sur plusieurs lignes (le message d'un e-mail) ; lignes = sa hauteur (8).
  *            | 'telephone' (07/12/2026) : OBLIGATOIRE, « 0 » accepté (le client n'en a pas donné). Rendu au format
  *              0690123456 ; « Ouvrir WhatsApp » sous le champ ouvre la discussion. Déjà connu du client (base commune) :
  *              pré-rempli. Avec un champ « client », le numéro va dans la fiche du client à la validation.
@@ -52,7 +53,7 @@
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
     font-variant-numeric:tabular-nums; color:var(--encre);
   }
-  button,input,select{ font:inherit; color:inherit; }
+  button,input,select,textarea{ font:inherit; color:inherit; }
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
 
   /* ---------- Le toast : la pilule d'encre du Dashboard ---------- */
@@ -93,9 +94,10 @@
   .corps p{ font-size:var(--fs-texte, 16px); line-height:1.5; color:var(--encre-2); white-space:pre-line; }
   .champ{ display:grid; gap:6px; }
   .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:#7d8b96; }   /* l'intitulé de BAT Studio */
-  .champ :is(input,select){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
+  .champ :is(input,select,textarea){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
-  .champ :is(input,select):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
+  .champ textarea{ height:auto; padding:10px 12px; line-height:1.5; resize:vertical; }
+  .champ :is(input,select,textarea):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
   .champ .erreur{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--rouge); }
   .champ span .ia{ font-style:normal; font-weight:400; color:var(--encre-2); }
   .tel-suite{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
@@ -267,6 +269,10 @@
           i = el('select');
           for (const o of c.options || []) { const opt = el('option', '', String(o)); opt.value = String(o); i.append(opt); }
           if (c.valeur != null) i.value = String(c.valeur);
+        } else if (c.type === 'zone') {
+          i = el('textarea'); i.rows = c.lignes || 8;
+          if (c.valeur != null) i.value = String(c.valeur);
+          if (c.placeholder) i.placeholder = c.placeholder;
         } else {
           i = el('input'); i.autocomplete = 'off'; i.spellcheck = false;
           if (c.type === 'telephone') { i.type = 'tel'; i.inputMode = 'tel'; i.autocomplete = 'tel'; i.placeholder = '0690 12 34 56 — ou 0 s’il n’en donne pas'; }

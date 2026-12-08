@@ -6,6 +6,9 @@
      POST  /base/clients/categorie          { ids: [200 au plus], categorie }    (la sélection multiple : plusieurs clients d'un coup)
      PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app)
      DELETE /base/clients/<id>?partout=1    le client, ses projets dans les apps compris
+     GET   /base/prospection                 les métiers de l'annuaire (joignables par e-mail) et les envois faits
+     POST  /base/prospection/envois          { activite | null, sujet, texte }  un e-mail Brevo (280 au plus d'un coup)
+     POST  /base/prospection/groupes/<g>/suite  le même message aux suivantes
    À l'ouverture, POST /base/sync : la base relit les apps, puis la page se remontre.
    Les bulles d'un projet BAT Studio (le BAT, son devis, leurs liens client, les logos) : lues dans BAT Studio par le
    relais /olda-bat/ du Dashboard — voir « LES BULLES DU PROJET » plus bas. */
@@ -42,6 +45,7 @@
   const etat = {
     clients: [], parId: new Map(), elements: [],
     selection: null,   // Set des ids cochés quand « Sélectionner » est ouvert, sinon null
+    prospection: null, // { vue, activite, groupe, envoi } quand « Prospection » est ouvert, sinon null
     ancre: '',         // le dernier client coché (Maj + clic : la plage jusqu'ici)
     ordre: [],         // les clients visibles à gauche, dans l'ordre affiché
     tri: lireTri(),    // l'ordre des clients : 'az' (A → Z) ou 'recent' (dernière modification d'abord), gardé sur ce poste
@@ -134,7 +138,7 @@
       b.type = 'button';
       b.setAttribute('aria-pressed', String(etat.cat === c.id));
       b.append(el('span', '', c.nom), el('span', 'bc-compte', String(clientsVisibles(c.id).length)));
-      b.onclick = () => { if (etat.cat === c.id) return; etat.cat = c.id; etat.client = ''; etat.choisi = null; etat.selection?.clear(); garderAdresse(); tout(); };
+      b.onclick = () => { if (etat.cat === c.id && !etat.prospection) return; etat.prospection = null; etat.cat = c.id; etat.client = ''; etat.choisi = null; etat.selection?.clear(); garderAdresse(); tout(); };
       frag.append(b);
     }
     $('#bc-cats').replaceChildren(frag);
@@ -200,7 +204,7 @@
     rendreFiche();
   }
   function ouvrirSelection() {
-    etat.selection = new Set(); etat.ancre = ''; etat.client = ''; etat.choisi = null;
+    etat.selection = new Set(); etat.ancre = ''; etat.client = ''; etat.choisi = null; etat.prospection = null;
     garderAdresse(); tout();
   }
   function fermerSelection() { etat.selection = null; etat.ancre = ''; tout(); }
@@ -248,7 +252,186 @@
     boite.replaceChildren(frag);
   }
 
+  // ------------------------------------------------------------ LA PROSPECTION (08/12/2026)
+  // Charlie : « Loïc envoie un mail de prospection à toutes les adresses, classées par catégorie (restaurants, BTP…) — je voudrais
+  // qu'on puisse le faire directement depuis la base client ». Les entreprises de Saint-Martin sont dans l'annuaire de la base,
+  // jamais dans la liste des clients : ici on ne voit que leurs métiers et ce qui leur a été envoyé. L'envoi passe par Brevo
+  // (lien de désinscription automatique) ; ni les clients ni les désinscrits ne reçoivent rien, et personne deux fois le même message.
+  // 280 au plus d'un coup (la limite gratuite du jour) : « Continuer » envoie le même message aux suivantes.
+  const TOUTES = 'Toutes les entreprises';
+  const nb = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
+  async function ouvrirProspection() {
+    etat.selection = null; etat.ancre = ''; etat.client = ''; etat.choisi = null;
+    etat.prospection = { vue: null, activite: null, groupe: null, envoi: false };
+    garderAdresse(); tout();
+    await lireProspection();
+  }
+  function fermerProspection() { etat.prospection = null; garderAdresse(); tout(); }
+  $('#bc-prospection').onclick = () => (etat.prospection ? fermerProspection() : ouvrirProspection());
+  async function lireProspection() {
+    try {
+      const vue = await api('/prospection');
+      if (!etat.prospection) return;
+      etat.prospection.vue = vue;
+    } catch (err) {
+      if (!etat.prospection) return;
+      etat.prospection.vue = { erreur: err.message };
+    }
+    rendreProjets(); rendreFiche();
+  }
+  const metier = (activite) => etat.prospection?.vue?.activites?.find((a) => a.activite === activite);
+  const joignables = (activite) => (activite ? metier(activite)?.joignables || 0 : (etat.prospection?.vue?.activites || []).reduce((t, a) => t + a.joignables, 0));
+  const groupeChoisi = () => etat.prospection?.vue?.groupes?.find((g) => g.groupe === etat.prospection.groupe) || null;
+  const ETATS_ENVOI = { preparation: ['En préparation', 'warn'], envoyee: ['Envoyé', 'ok'], erreur: ['Raté', 'danger'] };
+
+  function rendreProspection() {
+    const P = etat.prospection, vue = P.vue, boite = $('#bc-projets');
+    $('#bc-t-projets').textContent = 'Prospection';
+    if (!vue) { $('#bc-resume').textContent = ''; boite.replaceChildren(vide('Chargement des entreprises de Saint-Martin')); return; }
+    if (vue.erreur) { $('#bc-resume').textContent = ''; boite.replaceChildren(vide(vue.erreur)); return; }
+    const total = vue.activites.reduce((t, a) => t + a.entreprises, 0);
+    $('#bc-resume').textContent = nb(joignables(null), 'entreprise joignable', 'entreprises joignables') + ' par e-mail, sur ' + total + ' à Saint-Martin';
+    const frag = document.createDocumentFragment();
+    frag.append(el('h2', 'olda-intertitre', 'À qui écrire'));
+    const ul = el('div', 'olda-liste');
+    for (const a of [{ activite: null, entreprises: total, joignables: joignables(null) }, ...vue.activites]) {
+      const b = ligneProspection(a.activite || TOUTES, nb(a.entreprises, 'entreprise', 'entreprises') + ' dans l’annuaire', a.joignables,
+        !P.groupe && P.activite === a.activite);
+      b.onclick = () => { P.activite = a.activite; P.groupe = null; rendreProspection(); rendreFiche(); };
+      ul.append(b);
+    }
+    frag.append(ul);
+    if (vue.groupes.length) {
+      frag.append(el('h2', 'olda-intertitre bc-prosp-titre', 'Envois'));
+      const ug = el('div', 'olda-liste');
+      for (const g of vue.groupes) {
+        const detail = [g.activite || TOUTES, date(g.dernier), nb(g.envoyes, 'envoyé', 'envoyés'), g.ouverts && nb(g.ouverts, 'ouvert', 'ouverts'),
+          g.desinscrits && nb(g.desinscrits, 'désinscrit', 'désinscrits')].filter(Boolean).join(' · ');
+        const b = ligneProspection(g.sujet, detail, null, P.groupe === g.groupe, ETATS_ENVOI[g.etat]);
+        b.onclick = () => { P.groupe = g.groupe; rendreProspection(); rendreFiche(); };
+        ug.append(b);
+      }
+      frag.append(ug);
+    }
+    boite.replaceChildren(frag);
+  }
+  function ligneProspection(nom, detail, n, choisi, etatEnvoi) {
+    const b = el('button', 'olda-ligne bc-ligne');
+    b.type = 'button';
+    if (choisi) b.setAttribute('aria-current', 'true');
+    const texte = el('span', 'bc-ligne__texte');
+    texte.append(el('span', 'olda-ligne__nom', nom), el('span', 'olda-ligne__note', detail));
+    const fin = el('span', 'olda-ligne__fin');
+    if (etatEnvoi) fin.append(el('span', 'olda-pastille olda-pastille--' + etatEnvoi[1], etatEnvoi[0]));
+    if (n != null) fin.append(el('span', 'bc-prosp-n' + (n ? '' : ' bc-prosp-n--vide'), n ? nb(n, 'e-mail', 'e-mails') : 'Aucun e-mail'));
+    b.append(texte, fin);
+    return b;
+  }
+
+  function ficheProspection() {
+    const P = etat.prospection, vue = P.vue, boite = $('#bc-fiche'), bouton = $('#bc-modifier'), g = groupeChoisi();
+    const frag = document.createDocumentFragment();
+    bouton.disabled = true;
+    if (!vue || vue.erreur) {
+      $('#bc-t-fiche').textContent = 'Prospection'; $('#bc-n-fiche').textContent = '';
+      bouton.textContent = 'Écrire aux entreprises';
+      boite.replaceChildren(vide(vue ? 'La prospection ne répond pas.' : 'Chargement'));
+      return;
+    }
+    if (!vue.brevo) {
+      const a = el('p', 'bc-alerte', 'L’envoi n’est pas encore branché : il manque la clé Brevo dans la base commune. Les envois partiront dès qu’elle y sera.');
+      frag.append(a);
+    }
+    if (g) {
+      $('#bc-t-fiche').textContent = g.sujet;
+      $('#bc-n-fiche').textContent = [g.activite || TOUTES, date(g.debut)].join(' · ');
+      const bloc = el('section', 'bc-bloc');
+      bloc.append(el('h3', 'olda-intertitre', 'Suivi'));
+      const st = rangee('Statut', '');
+      st.lastChild.replaceChildren(el('span', 'olda-pastille olda-pastille--' + ETATS_ENVOI[g.etat][1], ETATS_ENVOI[g.etat][0]));
+      bloc.append(st);
+      bloc.append(rangee('Envoyés', String(g.envoyes)), rangee('Ouverts', String(g.ouverts)), rangee('Cliqués', String(g.cliques)),
+        rangee('Rebonds', String(g.rebonds)), rangee('Désinscrits', String(g.desinscrits)));
+      if (g.attente) bloc.append(rangee('En attente', String(g.attente)));
+      bloc.append(rangee('Restants', String(g.restants)));
+      if (g.erreur) bloc.append(el('p', 'bc-alerte', g.erreur));
+      frag.append(bloc);
+      const aide = el('section', 'bc-bloc');
+      aide.append(el('h3', 'olda-intertitre', 'Continuer'));
+      aide.append(el('p', 'bc-texte', g.restants
+        ? 'Le même message part aux ' + nb(Math.min(g.restants, vue.quota), 'entreprise suivante', 'entreprises suivantes') + '. Celles qui l’ont déjà reçu, les clients et les désinscrits sont laissés de côté.'
+        : 'Toutes les entreprises joignables de ce métier ont reçu ce message.'));
+      frag.append(aide);
+      bouton.textContent = g.restants ? 'Envoyer aux ' + Math.min(g.restants, vue.quota) + ' suivantes' : 'Tout est envoyé';
+      bouton.disabled = !g.restants || !vue.brevo || P.envoi || g.etat === 'preparation';
+    } else {
+      const n = joignables(P.activite), m = P.activite ? metier(P.activite) : null;
+      $('#bc-t-fiche').textContent = P.activite || TOUTES;
+      $('#bc-n-fiche').textContent = nb(n, 'joignable par e-mail', 'joignables par e-mail') + (m ? ' · ' + nb(m.entreprises, 'entreprise', 'entreprises') : '');
+      const bloc = el('section', 'bc-bloc');
+      bloc.append(el('h3', 'olda-intertitre', 'Comment ça part'));
+      bloc.append(el('p', 'bc-texte', 'Un e-mail à chaque entreprise, envoyé par Brevo depuis l’adresse OLDA, avec un lien pour ne plus en recevoir. Les clients et les désinscrits ne reçoivent rien.'));
+      bloc.append(el('p', 'bc-texte', n > vue.quota
+        ? 'Aujourd’hui ' + vue.quota + ' au plus (la limite gratuite du jour) : les ' + (n - vue.quota) + ' suivantes avec « Continuer » sur l’envoi, le lendemain.'
+        : 'Ouvertures, rebonds et désinscriptions s’affichent ensuite sur l’envoi, mis à jour chaque heure.'));
+      frag.append(bloc);
+      bouton.textContent = n ? 'Écrire aux ' + Math.min(n, vue.quota) + ' entreprises' : 'Personne à qui écrire';
+      bouton.disabled = !n || !vue.brevo || P.envoi;
+    }
+    if (P.envoi) bouton.textContent = 'Envoi en cours…';
+    boite.replaceChildren(frag);
+  }
+
+  async function agirProspection() {
+    const P = etat.prospection, vue = P?.vue;
+    if (!vue?.activites || P.envoi) return;
+    const g = groupeChoisi();
+    let chemin, corps, n;
+    if (g) {
+      n = Math.min(g.restants, vue.quota);
+      chemin = '/prospection/groupes/' + g.groupe + '/suite'; corps = undefined;
+    } else {
+      // Objet et message dans la fenêtre de l'action finale ; le métier se change encore là.
+      const choix = [{ activite: null, n: joignables(null) }, ...vue.activites.map((a) => ({ activite: a.activite, n: a.joignables }))].filter((x) => x.n);
+      const libelle = (x) => (x.activite || TOUTES) + ' (' + x.n + ')';
+      const actuel = choix.find((x) => x.activite === P.activite) || choix[0];
+      if (!actuel) return;
+      const v = await oldaMessages.demander({
+        titre: 'Écrire aux entreprises',
+        texte: 'Chaque entreprise reçoit son propre e-mail, avec un lien pour ne plus en recevoir.',
+        champs: [
+          { nom: 'qui', label: 'À qui', type: 'choix', options: choix.map(libelle), valeur: libelle(actuel) },
+          { nom: 'sujet', label: 'Objet', type: 'texte', placeholder: 'ex. Vos t-shirts et enseignes faits à Saint-Martin' },
+          { nom: 'texte', label: 'Message', type: 'zone', lignes: 10, placeholder: 'Bonjour,\n\n…\n\nLoïc, OLDA' },
+        ],
+        ok: 'Envoyer',
+      });
+      if (!v) return;
+      const x = choix.find((c) => libelle(c) === v.qui) || actuel;
+      if (v.texte.length < 10) { oldaMessages.toast('Le message est trop court.', { erreur: true }); return; }
+      P.activite = x.activite;
+      n = Math.min(x.n, vue.quota);
+      chemin = '/prospection/envois'; corps = JSON.stringify({ activite: x.activite, sujet: v.sujet, texte: v.texte });
+    }
+    P.envoi = true;
+    resultat('Envoi à ' + nb(n, 'entreprise', 'entreprises') + ' en cours.');
+    rendreFiche();
+    try {
+      const r = await api(chemin, { method: 'POST', body: corps });
+      if (etat.prospection) etat.prospection.groupe = r?.groupe || null;
+      resultat(r?.etat === 'preparation'
+        ? 'Prêt chez Brevo : l’e-mail part dans quelques minutes à ' + nb(r.attente || n, 'entreprise', 'entreprises') + '.'
+        : 'Envoyé à ' + nb(g ? n : r?.envoyes || n, 'entreprise', 'entreprises') + '.');
+    } catch (err) {
+      resultat('Pas envoyé.');
+      oldaMessages.toast(err.message, { erreur: true });
+    } finally {
+      if (etat.prospection) { etat.prospection.envoi = false; await lireProspection(); }
+    }
+  }
+
   function choisirClient(id) {
+    etat.prospection = null;
     etat.client = id;
     etat.choisi = null;
     garderAdresse();
@@ -276,6 +459,8 @@
   }
 
   function rendreProjets() {
+    $('.bc-filtres').hidden = !!etat.prospection;
+    if (etat.prospection) { rendreProspection(); return; }
     const liste = projets().sort((a, b) => String(b.maj || '').localeCompare(String(a.maj || '')));
     const c = etat.parId.get(etat.client);
     $('#bc-t-projets').textContent = c ? nomClient(c) : nomCat(etat.cat).titre;
@@ -362,7 +547,10 @@
     $('#bc-selection').textContent = etat.selection ? 'Fermer' : 'Sélectionner';
     $('#bc-selection').setAttribute('aria-pressed', String(!!etat.selection));
     $('#bc-modifier').textContent = etat.selection ? 'Terminer' : 'Modifier';
+    $('#bc-prospection').textContent = etat.prospection ? 'Fermer' : 'Prospection';
+    $('#bc-prospection').setAttribute('aria-pressed', String(!!etat.prospection));
     if (etat.selection) { $('#bc-modifier').disabled = false; rendreSelection(); return; }
+    if (etat.prospection) { ficheProspection(); return; }
     const c = clientFiche(), p = projetChoisi(), boite = $('#bc-fiche');
     $('#bc-modifier').disabled = !c;
     if (!c) {
@@ -698,6 +886,7 @@
   // La fenêtre commune, remplie de ce qui est connu : le secteur (un choix) d'abord, le téléphone, puis le facultatif.
   $('#bc-modifier').onclick = async () => {
     if (etat.selection) { fermerSelection(); return; }   // « Terminer » : on referme la sélection
+    if (etat.prospection) { agirProspection(); return; }   // « Écrire aux N entreprises » ou « Continuer »
     const c = clientFiche(), p = projetChoisi();
     if (!c) return;
     await lireFiche(c.id);
@@ -782,6 +971,7 @@
     etat.q = u.get('q') || '';
     $('#bc-q').value = etat.q;
     if (etat.client) { lireFiche(etat.client); lireDossiersDe(etat.client); }
+    if (u.get('vue') === 'prospection' && !etat.client && !etat.prospection) ouvrirProspection();
   }
   function garderAdresse() {
     const u = new URLSearchParams();
@@ -789,6 +979,7 @@
     if (etat.client) u.set('client', etat.client);
     if (etat.secteur) u.set('secteur', etat.secteur);
     if (etat.q) u.set('q', etat.q);
+    if (etat.prospection) u.set('vue', 'prospection');
     history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
   }
 
@@ -796,12 +987,13 @@
   let minuterie = 0;
   $('#bc-q').addEventListener('input', (e) => {
     clearTimeout(minuterie);
-    minuterie = setTimeout(() => { etat.q = e.target.value; garderAdresse(); tout(); }, 80);
+    minuterie = setTimeout(() => { etat.q = e.target.value; etat.prospection = null; garderAdresse(); tout(); }, 80);
   });
   $('#bc-q').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; etat.q = ''; garderAdresse(); tout(); }
   });
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && etat.prospection && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !window.oldaMessages?.ouverte()) { fermerProspection(); return; }
     if (e.key === 'Escape' && etat.selection && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !window.oldaMessages?.ouverte()) fermerSelection();
   });
   // « / » met dans la recherche, d'où qu'on soit (sauf en train d'écrire).

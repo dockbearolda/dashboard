@@ -8,6 +8,9 @@
      La base est en deux (07/12/2026) : clients Pro et clients One Shot, côte à côte au-dessus de la liste (« À classer » seulement
      tant qu'un client n'a pas de catégorie).
      L'ordre des clients (07/12/2026) : « A → Z » ou « Récents » (dernière activité sur ses projets), un mot discret sous « Clients ».
+     « Prospection » (08/12/2026, Charlie : « je voudrais qu'on puisse le faire directement depuis la base client », par Brevo) :
+     au centre les métiers des entreprises de Saint-Martin (l'annuaire de la base, jamais mêlé aux clients) et les envois faits ;
+     à droite le détail, et l'action finale « Écrire aux N entreprises » (objet et message dans la fenêtre), ou « Continuer ».
      Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
 <html lang="fr">
 <head>
@@ -34,7 +37,10 @@
             <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
             <p class="olda-cote__note bc-note-clients"><span id="bc-n-clients">Chargement</span><span aria-hidden="true">·</span><button type="button" class="bc-tri" id="bc-tri">A → Z</button></p>
           </div>
-          <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="bc-selection" aria-pressed="false">Sélectionner</button>
+          <div class="bc-tete-actions">
+            <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="bc-selection" aria-pressed="false">Sélectionner</button>
+            <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="bc-prospection" aria-pressed="false">Prospection</button>
+          </div>
         </div>
         <div class="m-segmente bc-cats" id="bc-cats" role="group" aria-label="Pro ou One Shot"></div>
       </div>
