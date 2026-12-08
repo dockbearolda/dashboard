@@ -9,7 +9,18 @@
   // L'HABIT DE LA PERSONNE AU POSTE (27/11/2026) : posé avant le premier rendu (Mélina : le rose, voir la fin du <style>).
   // Elle peut l'éteindre (« Qui est au poste ? » → Thème rose) : « olda_habit_rose » = « non » sur l'appareil.
   try { document.documentElement.dataset.habit = localStorage.getItem('olda_poste') === 'melina' && localStorage.getItem('olda_habit_rose') !== 'non' ? 'melina' : ''; } catch (_) {}
+  // LES APPLIS DÉMARRENT VITE (07/12/2026) : la connexion aux onglets gardés s'ouvre dès maintenant (DNS + TLS, ~150 ms
+  // de gagnés par appli), avant même que les scripts du Dashboard arrivent.
+  try {
+    const m = JSON.parse(localStorage.getItem('olda_onglets') || 'null');
+    new Set((m?.ouverts || []).map(u => { try { const o = new URL(u).origin; return /^https:\/\/[a-z0-9-]+\.myolda\.com$/.test(o) ? o : null; } catch (_) { return null; } }))
+      .forEach(o => { if (o) { const l = document.createElement('link'); l.rel = 'preconnect'; l.href = o; document.head.append(l); } });
+  } catch (_) {}
 </script>
+<link rel="preconnect" href="https://planning.myolda.com" />
+<!-- bulle.js, barre.js, messages.js, olda.css… que chaque appli charge d'ici -->
+<link rel="preconnect" href="https://olda-dashboard.dockbear.workers.dev" />
+<link rel="preconnect" href="https://olda-dashboard.dockbear.workers.dev" crossorigin />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#f4f6f8" />
 <title>Dashboard</title>
@@ -896,7 +907,9 @@
   addEventListener('message', e => {
     if (e.source !== frame.contentWindow || e.origin !== hubOrigin() || !e.data?.olda) return;
     const t = e.data.olda;
-    if (t === 'hub-ready') { hubReady = true; tellHub(); }
+    // « hub-ready » vient de barre.js, qui s'exécute après le code de l'appli : elle est dessinée, on la montre tout de suite
+    // sans attendre « load » (ses images, ses polices, ses appels) — c'était souvent une seconde de plus.
+    if (t === 'hub-ready') { hubReady = true; frame.classList.add('on'); tellHub(); majOnglets(); }
     else if (t === 'hub-grow') setMax(!maxed);
     else if (t === 'hub-ranger' && large.matches && !maxed && !editing) rangerApps(!document.body.classList.contains('side-rangee'));
   });
@@ -981,6 +994,7 @@
   // Une même appli peut être ouverte deux fois (bouton Dupliquer) : chaque onglet a son id.
   const onglets = [];          // { id, url, frame } — frame créé à la première ouverture
   let actif = null;            // id de l'onglet affiché ; null = le planning
+  let reserve = null;          // l'appli survolée qui se charge avant le clic : un onglet pas encore dans « onglets »
   let ongletNo = 0;
   const nouvelOnglet = url => ({ id: 'o' + (++ongletNo), url, frame: null });
   const ongletDe = id => onglets.find(o => o.id === id);
@@ -1010,6 +1024,7 @@
     }
     let o = ongletDe(actif);
     if (o?.url !== app) o = onglets.find(x => x.url === app);
+    if (!o && reserve?.url === app) { onglets.push(o = reserve); reserve = null; annoncerApps(o.frame); }   // déjà en route depuis le survol
     if (!o) onglets.push(o = nouvelOnglet(app));
     if (url !== app) { o.src = url; if (o.frame) { o.frame.classList.remove('on'); o.frame.src = avecPoste(url); } }
     montrer(o.id);
@@ -1017,6 +1032,36 @@
     return true;
   }
   function montrer(id){ actif = id; garderOnglets(); majOnglets(); }
+  // LES APPLIS DÉMARRENT VITE (07/12/2026, Charlie : « mes applis démarrent le plus vite possible tout en étant parfaitement
+  // utilisables depuis le Dashboard »). Trois choses, en plus de montrer une appli dès son « hub-ready » :
+  // 1. LE SURVOL : la souris reste un instant sur une carte (ou appuie dessus) → l'appli se charge, cachée, avant le clic.
+  //    Une seule à la fois ; elle a déjà son cadre de Dashboard (recherche, menu OLDA) et devient l'onglet au clic.
+  function reserver(url){
+    if (!url || !ongletsActifs() || !cadreOk(url) || url === state?.shortcuts[hubIndex()]?.url
+      || onglets.some(o => o.url === url) || reserve?.url === url) return;
+    reserve?.frame?.remove();
+    reserve = nouvelOnglet(url); cadreDe(reserve);
+  }
+  let survol = 0;
+  grid.addEventListener('pointerover', e => {
+    const c = e.target.closest?.('.card[data-url]'); if (!c || editing) return;
+    clearTimeout(survol); survol = setTimeout(() => reserver(c.dataset.url), 120);
+  });
+  grid.addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.card[data-url]')) clearTimeout(survol); });
+  grid.addEventListener('pointerdown', e => { const c = e.target.closest?.('.card[data-url]'); if (c && !editing && !e.button) reserver(c.dataset.url); });
+  // 2. LES ONGLETS GARDÉS : le Dashboard rouvert, ils se chargent l'un après l'autre en arrière-plan, quand tout est calme,
+  //    au lieu d'attendre le clic. Passer d'un onglet à l'autre est alors immédiat.
+  const auCalme = fn => window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 3000 }) : setTimeout(fn, 300);
+  function prechauffer(){
+    if (!ongletsActifs()) return;
+    const o = onglets.find(x => !x.frame); if (!o) return;
+    const f = cadreDe(o);
+    let fait = false;
+    const suite = () => { if (fait) return; fait = true; clearTimeout(t); auCalme(prechauffer); };
+    const t = setTimeout(suite, 15000);
+    f.addEventListener('load', suite, { once: true });
+  }
+  addEventListener('load', () => setTimeout(() => auCalme(prechauffer), 800), { once: true });
   // Dupliquer : la même appli dans un second onglet, juste à côté, avec son propre cadre.
   function dupliquerOnglet(id){
     const k = onglets.findIndex(o => o.id === id); if (k < 0) return;
@@ -1232,7 +1277,7 @@
     if (champRech.value !== q && document.activeElement !== champRech) champRech.value = q;
   }
   // Chaque cadre (planning, onglets) : ce qu'il nous dit de sa recherche.
-  const cadres = () => [frame, ...onglets.map(o => o.frame).filter(Boolean)];
+  const cadres = () => [frame, ...onglets.map(o => o.frame), reserve?.frame].filter(Boolean);
   addEventListener('message', e => {
     const t = e.data?.olda; if (t !== 'recherche' && t !== 'chercher-focus') return;
     const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;
@@ -1270,7 +1315,7 @@
   // Chaque appli ouverte ici reçoit les apps de la personne au poste (son ordre, sans celles qu'elle a retirées) :
   // c'est son menu « OLDA ». Son Retour, tout en haut (« Retour au Dashboard »), nous ramène au planning.
   function appsPour(f){
-    const h = hubIndex(), o = onglets.find(x => x.frame === f);
+    const h = hubIndex(), o = [...onglets, reserve].find(x => x?.frame === f);
     const apps = ordonner(state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && visible(x.s)))
       .map(({ s }) => ({ name: s.name, url: s.url, icon: s.icon, color: s.color, img: s.img || '' }));
     return { olda: 'apps', apps, ici: o ? o.url : state.shortcuts[h]?.url || null };
@@ -1285,7 +1330,10 @@
     const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;
     let o; try { o = new URL(f.src).origin; } catch (_) { return; }
     if (e.origin !== o) return;
-    if (t === 'hub-ready') annoncerApps(f);
+    if (t === 'hub-ready') {
+      annoncerApps(f);
+      if (!f.classList.contains('on')) { f.classList.add('on'); majOnglets(); }   // dessinée : on la montre sans attendre « load »
+    }
     else if (f !== frame) montrer(null);
   });
   $('#onglet-reglages').onclick = () => { const f = cadreVu(); if (f) dire(f, { olda: 'reglages' }); };
