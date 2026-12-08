@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- LES RÉPONSES DES CLIENTS, SUR LE TÉLÉPHONE (08/12/2026, Charlie : « toute réponse de client, de validation de devis ou de BAT
+     etc., Loïc veut tout recevoir sur l'app mobile et pouvoir répondre rapidement »).
+     Une page pour l'iPhone, installée sur l'écran d'accueil (reponses.webmanifest) : toutes les réponses des clients, quel que soit
+     l'auteur (BAT Studio, GET /api/consignes/reponses, server/reponses.mjs), et le push à chaque nouvelle (sw.js). Un toucher sur
+     WhatsApp ouvre la discussion du client (son numéro vient de la base commune) avec une réponse prête. Rien ne change pour les
+     consignes : chacun garde les siennes dans Notifications. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Réponses">
+  <title>Réponses clients · OLDA</title>
+  <link rel="manifest" href="reponses.webmanifest">
+  <link rel="icon" href="favicon.svg">
+  <link rel="apple-touch-icon" href="icones/icone-192.png">
+  <link rel="stylesheet" href="fonts/inter.css">
+  <link rel="stylesheet" href="olda.css">
+  <link rel="stylesheet" href="olda-composants.css">
+  <style>
+    .rp-defile { min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+    .rp { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto;
+      padding: calc(var(--pas-3) + env(safe-area-inset-top)) calc(var(--pas-3) + env(safe-area-inset-right)) calc(var(--pas-5) + env(safe-area-inset-bottom)) calc(var(--pas-3) + env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: var(--pas-3); }
+    .rp-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-2); }
+    .rp-tete h1 { margin: 0; font-size: var(--fs-grand); font-weight: var(--graisse-forte); line-height: 1.2; color: var(--ink); }
+    .rp-qui { margin: 0; font-size: var(--fs-note); color: var(--muted); }
+    .rp-bloc { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .rp-bloc[hidden], .rp-qui-choix[hidden] { display: none; }
+    .rp-bloc p { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
+    .rp-bloc p.rp-doux { font-size: var(--fs-note); color: var(--muted); }
+    .rp-rangee { display: flex; flex-wrap: wrap; gap: var(--pas-2); }
+    .rp-rangee > .olda-btn { flex: 1 1 auto; }
+    .rp-qui-choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pas-2); }
+    /* Le filtre : à traiter / tout. */
+    .rp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--pilule); background: var(--duck-voile); }
+    .rp-seg button { min-height: 44px; border: 0; border-radius: var(--pilule); background: transparent; color: var(--muted); font-weight: var(--graisse-note); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .rp-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+    .rp-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--pas-2); }
+    .rp-c { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3); border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--radius-ligne); background: var(--surface); scroll-margin-top: var(--pas-3); }
+    .rp-c.rp-ok { border-left-color: var(--ok); }
+    .rp-c.rp-modif { border-left-color: var(--warn); }
+    .rp-c.rp-refus { border-left-color: var(--danger); }
+    .rp-c.rp-fait { opacity: .62; }
+    .rp-c.rp-ici { box-shadow: var(--ring); }
+    .rp-c h2 { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-note); line-height: var(--ligne-texte); color: var(--ink); overflow-wrap: anywhere; }
+    .rp-c h2 span { font-weight: var(--graisse-texte); color: var(--muted); }
+    .rp-phrase { margin: 0; font-size: var(--fs-texte); line-height: var(--ligne-texte); color: var(--ink); }
+    .rp-mot { margin: 0; padding: var(--pas-2) var(--pas-3); border-radius: var(--radius-champ); font-size: var(--fs-texte); line-height: var(--ligne-texte); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--warn-bg); }
+    .rp-ok .rp-mot { background: var(--ok-bg); }
+    .rp-refus .rp-mot { background: var(--danger-bg); }
+    .rp-meta { margin: 0; font-size: var(--fs-note); color: var(--muted); }
+    .rp-vide, .rp-etat { margin: 0; padding: var(--pas-4) 0; text-align: center; font-size: var(--fs-texte); color: var(--muted); }
+    .rp-etat[hidden] { display: none; }
+  </style>
+  <script src="messages.js" defer></script>
+  <script src="mise-a-jour.js" defer></script>
+</head>
+<body class="olda-coque montagne">
+  <div class="rp-defile">
+    <main class="rp">
+      <div class="rp-tete">
+        <div>
+          <h1>Réponses clients</h1>
+          <p class="rp-qui" id="rp-qui"></p>
+        </div>
+        <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="rp-actualiser">Actualiser</button>
+      </div>
+
+      <!-- Qui est au téléphone : demandé une fois (l'appli de l'écran d'accueil ne voit pas ce que Safari sait). -->
+      <section class="rp-bloc" id="rp-qui-bloc" hidden aria-labelledby="rp-qui-t">
+        <p id="rp-qui-t">Qui utilise ce téléphone ?</p>
+        <div class="rp-qui-choix" id="rp-qui-choix"></div>
+      </section>
+
+      <!-- Les notifications sur ce téléphone : à installer, à activer, activées, refusées. -->
+      <section class="rp-bloc" id="rp-push" hidden aria-live="polite">
+        <p id="rp-push-t"></p>
+        <p class="rp-doux" id="rp-push-d"></p>
+        <div class="rp-rangee" id="rp-push-b"></div>
+      </section>
+
+      <div class="rp-seg" role="group" aria-label="Filtre">
+        <button type="button" id="rp-f-traiter" aria-pressed="true">À traiter</button>
+        <button type="button" id="rp-f-tout" aria-pressed="false">Tout</button>
+      </div>
+      <p class="rp-etat" id="rp-etat" hidden></p>
+      <ul class="rp-liste" id="rp-liste" aria-label="Réponses des clients"></ul>
+    </main>
+  </div>
+  <script src="reponses.js" defer></script>
+</body>
+</html>

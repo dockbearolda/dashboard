@@ -15,6 +15,25 @@ La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKX
 - `selection.js` (`window.oldaSelection`, 07/12/2026) est LE menu clic droit et LA sélection multiple de toute liste ou colonne (clients, projets, articles, références, logos, apps, consignes…). Même menu partout : actions propres, puis Sélectionner, puis Archiver (ou Remettre) et Supprimer en dernier. ⌘/Ctrl + clic, Maj + clic, ⌘/Ctrl + A, la case ronde ; Échap vide ; la barre de sélection en bas porte Archiver et Supprimer pour le groupe. Supprimer passe TOUJOURS par la confirmation (« Supprimer ces 3 clients ? Êtes-vous sûr ? »), Archiver jamais (toast avec Annuler). Une appli ne fait plus son propre menu : `oldaSelection.liste(conteneur, { items, id, nom, mot, actions, archiver, desarchiver, supprimer })` — l'API est en tête du fichier. Branché ici sur les Notifications, les apps du Dashboard et les fiches clients (fiches.js le charge tout seul dans BAT Studio et Trotec Maker).
 - `article.js` (`window.oldaArticle`, 07/12/2026) est L'AJOUT D'UN ARTICLE PAR SA RÉFÉRENCE, dans toute appli qui ajoute une référence via l'API (TopTex). Toujours le même flux : 1) recherche (on tape la référence, Entrée) ; 2) sélection (la référence trouvée se dit en clair sous le champ) ; 3) la couleur en menu déroulant JUSTE EN DESSOUS, ouvert d'office — pastille + nom, recherche au-delà de douze coloris, ↑ ↓ Entrée Échap — un clic met l'article à jour tout de suite ; 4) repli : une référence inconnue de l'API est gardée telle que tapée et sa couleur s'écrit à la main. `oldaArticle.champ(hote, { chercher, onChange })` ; le menu seul : `oldaArticle.couleur(hote, { couleurs, valeur, onChoix })` — l'API est en tête du fichier. Branché sur la Demande de BAT ; BAT Studio suit le même flux avec son catalogue à photos (le menu Couleur s'ouvre sous son champ après l'import). Devis textile suit le même flux avec son catalogue en tuiles : une référence absente s'importe (BAT Studio l'ajoute à son catalogue, `POST /api/catalogue/reference`), puis le menu Couleur s'ouvre sous son champ. **Contrôlé** : `controle-charte.mjs --montagne` refuse une appli qui appelle `/api/toptex/product` ou `/api/catalogue/reference` sans `oldaArticle` (exception justifiée : `charte-ok` avec la raison).
 
+## Les réponses des clients sur le téléphone de Loïc (08/12/2026)
+
+Charlie : « toute réponse de client, de validation de devis ou de BAT etc., Loïc veut tout recevoir sur l'app mobile et pouvoir
+répondre rapidement ». **olda.myolda.com/reponses.html**, installée sur l'écran d'accueil de l'iPhone (Safari → Partager → Sur
+l'écran d'accueil, puis « Activer les notifications » dans l'appli) :
+- **Toutes** les réponses des clients des 14 derniers jours, quel que soit l'auteur : BAT validé ou à modifier, devis validé,
+  refusé ou question, BAT laser, commande mix. Vert = validé, ambre = à modifier ou question, rouge = refusé ; le mot du client
+  en entier ; « Chez Mélina » / « Fait ». À traiter (par défaut) ou Tout.
+- **WhatsApp** ouvre la discussion du client (son numéro vient de la base commune) avec une réponse prête selon ce qu'il a fait ;
+  sans numéro connu, WhatsApp demande le contact. **Ouvrir** rouvre le BAT ou le devis (BAT Studio), le BAT laser (Trotec Maker).
+- **Le push** : chaque nouvelle réponse sonne sur le téléphone, appli fermée (`sw.js`, sans cache ni interception du réseau). Seules
+  les réponses des clients sonnent, jamais les rappels du matin. La pastille de l'icône compte ce qui reste à traiter.
+- Rien ne change pour les consignes : chacun garde les siennes dans Notifications, Loïc ne reçoit aucune tâche de plus.
+- Côté BAT Studio : `server/reponses.mjs` (qui voit tout : `VOIT_TOUT`, ce qui sonne), `worker/webpush.js` (le chiffrement Web
+  Push et VAPID, sans dépendance), `GET /api/consignes/reponses`, `/api/consignes/push/{cle,abonner,desabonner,essai}`. Clé
+  publique `VAPID_PUBLIQUE` dans `wrangler.jsonc`, privée en secret `VAPID_PRIVEE` (`node scripts/cles-vapid.mjs`).
+- Un autre téléphone (Mélina…) : même page, il choisit son prénom une fois ; il reçoit alors les réponses de ses propres projets.
+  Pour qu'il voie tout, ajouter son prénom à `VOIT_TOUT`.
+
 ## Le nom proposé d'un projet : l'article, puis le logo (08/12/2026)
 
 Charlie : « dans projet mettre le nom de la désignation de l'article, et quelque chose de simple genre casquette ours,

@@ -1,0 +1,17 @@
+{
+  "id": "/reponses.html",
+  "name": "Réponses clients · OLDA",
+  "short_name": "Réponses",
+  "description": "Toutes les réponses des clients (BAT, devis, laser), avec WhatsApp pour leur répondre tout de suite.",
+  "lang": "fr",
+  "start_url": "/reponses.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-masquable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
