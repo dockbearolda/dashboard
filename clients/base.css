@@ -4,6 +4,19 @@
 .olda-nav .bc-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bc-rien { padding: var(--pas-2) var(--pas-3); }
 
+/* Sélectionner : le titre à gauche, le bouton à droite ; en mode sélection, une case par client (cible de 44 px, la ligne entière). */
+.bc-tete-clients { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-2); }
+.bc-tete-clients__texte { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bc-case {
+  flex: none; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px;
+  border: 2px solid var(--line-strong); border-radius: var(--radius-mini); background: var(--surface);
+}
+.bc-case .olda-i { --taille: 14px; color: var(--surface); }
+.bc-choix[aria-pressed="true"] { background: var(--duck-voile); }
+.bc-choix[aria-pressed="true"] .bc-case { border-color: var(--duck); background: var(--duck); }
+.bc-rangement { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.bc-coche { margin: 0; font-size: var(--fs-note); overflow-wrap: anywhere; }
+
 /* La base en deux : Pro / One Shot (et À classer s'il en reste), les trois à la même largeur sous « Clients ». */
 .bc-cats { display: flex; margin-top: var(--pas-2); }
 .bc-cats button { flex: 1 1 0; min-width: 0; padding: 0 var(--pas-2); white-space: nowrap; }

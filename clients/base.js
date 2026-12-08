@@ -3,6 +3,7 @@
    chaque frappe répond tout de suite. La fiche entière d'un client (ses notes) se lit à son ouverture.
    Écritures (UI optimiste, retour arrière si la base refuse) :
      PATCH /base/clients/<id>               { telephone?, notes?, categorie? }   (categorie : pro | oneshot | null = à classer)
+     POST  /base/clients/categorie          { ids: [200 au plus], categorie }    (la sélection multiple : plusieurs clients d'un coup)
      PATCH /base/elements/<source>/<ref>    { prix?, secteur? }   (null : pas de prix / le secteur de l'app)
      DELETE /base/clients/<id>?partout=1    le client, ses projets dans les apps compris
    À l'ouverture, POST /base/sync : la base relit les apps, puis la page se remontre.
@@ -40,6 +41,9 @@
 
   const etat = {
     clients: [], parId: new Map(), elements: [],
+    selection: null,   // Set des ids cochés quand « Sélectionner » est ouvert, sinon null
+    ancre: '',         // le dernier client coché (Maj + clic : la plage jusqu'ici)
+    ordre: [],         // les clients visibles à gauche, dans l'ordre affiché
     cat: 'pro',        // la liste affichée : 'pro', 'oneshot', ou '' (à classer)
     client: '',        // l'id du client choisi à gauche, '' = tous
     secteur: '',       // '' = tous
@@ -65,6 +69,7 @@
       etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
       for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
       for (const c of etat.clients) c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' '));
+      if (etat.selection) for (const id of [...etat.selection]) if (!etat.parId.has(id)) etat.selection.delete(id);
       lireAdresse();
       tout();
     } catch (err) {
@@ -108,7 +113,7 @@
       b.type = 'button';
       b.setAttribute('aria-pressed', String(etat.cat === c.id));
       b.append(el('span', '', c.nom), el('span', 'bc-compte', String(clientsVisibles(c.id).length)));
-      b.onclick = () => { if (etat.cat === c.id) return; etat.cat = c.id; etat.client = ''; etat.choisi = null; garderAdresse(); tout(); };
+      b.onclick = () => { if (etat.cat === c.id) return; etat.cat = c.id; etat.client = ''; etat.choisi = null; etat.selection?.clear(); garderAdresse(); tout(); };
       frag.append(b);
     }
     $('#bc-cats').replaceChildren(frag);
@@ -118,9 +123,15 @@
     const n = new Map();
     for (const e of liste) n.set(e.c, (n.get(e.c) || 0) + 1);
     const visibles = clientsVisibles(etat.cat);
+    etat.ordre = visibles.map((c) => c.id);
     const frag = document.createDocumentFragment();
-    frag.append(lienClient('', nomCat(etat.cat).tous, liste.length));
-    for (const c of visibles) frag.append(lienClient(c.id, nomClient(c), n.get(c.id) || 0));
+    if (etat.selection) {
+      frag.append(ligneCase('', 'Tout sélectionner', visibles.length));
+      for (const c of visibles) frag.append(ligneCase(c.id, nomClient(c), n.get(c.id) || 0));
+    } else {
+      frag.append(lienClient('', nomCat(etat.cat).tous, liste.length));
+      for (const c of visibles) frag.append(lienClient(c.id, nomClient(c), n.get(c.id) || 0));
+    }
     if (!visibles.length) frag.append(el('p', 'olda-cote__note bc-rien', m.length || etat.secteur ? 'Aucun client ne répond.' : 'Aucun client ' + (etat.cat === 'pro' ? 'Pro' : etat.cat === 'oneshot' ? 'One Shot' : 'à classer') + '.'));
     $('#bc-clients').replaceChildren(frag);
     $('#bc-n-clients').textContent = visibles.length + (visibles.length > 1 ? ' clients' : ' client') + (m.length || etat.secteur ? ' trouvés' : '');
@@ -133,6 +144,89 @@
     b.onclick = () => choisirClient(id);
     return b;
   }
+  // ------------------------------------------------------------ SÉLECTIONNER PLUSIEURS CLIENTS (07/12/2026)
+  // Charlie : « sélectionner plusieurs clients pour les passer en Pro ou One Shot ultra rapidement ». « Sélectionner » met la liste
+  // en cases à cocher : un clic coche, Maj + clic coche toute la plage, « Tout sélectionner » prend ceux qui répondent à la recherche.
+  // À droite, un clic sur Pro / One Shot les range tous (une seule écriture) ; la sélection se vide, on enchaîne avec les suivants.
+  function ligneCase(id, nom, nombre) {
+    const b = el('button', 'olda-nav__lien bc-choix');
+    b.type = 'button'; b.dataset.id = id;
+    const c = el('span', 'bc-case');
+    c.setAttribute('aria-hidden', 'true');
+    b.append(c, el('span', 'bc-nom', nom), el('span', 'olda-nav__compte', String(nombre)));
+    b.onclick = (ev) => cocher(id, ev.shiftKey);
+    majCase(b);
+    return b;
+  }
+  const toutCoche = () => etat.ordre.length > 0 && etat.ordre.every((id) => etat.selection.has(id));
+  function majCase(b) {
+    const coche = b.dataset.id ? etat.selection.has(b.dataset.id) : toutCoche();
+    b.setAttribute('aria-pressed', String(coche));
+    b.firstChild.replaceChildren(...(coche ? [el('span', 'olda-i olda-i--valider')] : []));
+  }
+  // La mise à jour se fait sur place : le bouton cliqué garde le focus (clavier) et la colonne ne bouge pas.
+  function cocher(id, plage) {
+    const s = etat.selection, ordre = etat.ordre;
+    if (!id) {
+      if (toutCoche()) ordre.forEach((x) => s.delete(x)); else ordre.forEach((x) => s.add(x));
+    } else if (plage && etat.ancre && ordre.includes(etat.ancre) && ordre.includes(id)) {
+      const [a, z] = [ordre.indexOf(etat.ancre), ordre.indexOf(id)].sort((x, y) => x - y);
+      const veut = !s.has(id);
+      for (const x of ordre.slice(a, z + 1)) { if (veut) s.add(x); else s.delete(x); }
+    } else if (s.has(id)) s.delete(id); else s.add(id);
+    if (id) etat.ancre = id;
+    document.querySelectorAll('#bc-clients .bc-choix').forEach(majCase);
+    rendreFiche();
+  }
+  function ouvrirSelection() {
+    etat.selection = new Set(); etat.ancre = ''; etat.client = ''; etat.choisi = null;
+    garderAdresse(); tout();
+  }
+  function fermerSelection() { etat.selection = null; etat.ancre = ''; tout(); }
+  $('#bc-selection').onclick = () => (etat.selection ? fermerSelection() : ouvrirSelection());
+  // Les clients cochés passent dans la liste choisie. UI optimiste : ils changent de liste tout de suite, retour arrière si la base refuse.
+  async function classer(cat) {
+    const ids = [...etat.selection].filter((id) => etat.parId.has(id) && (etat.parId.get(id).cat || '') !== cat);
+    if (!ids.length) { resultat('Rien n’a changé.'); return; }
+    const avant = ids.map((id) => [id, etat.parId.get(id).cat]);
+    for (const id of ids) etat.parId.get(id).cat = cat || undefined;
+    etat.selection.clear(); etat.ancre = '';
+    tout();
+    const ou = cat ? 'en ' + nomCat(cat).nom : 'dans À classer';
+    resultat(ids.length + (ids.length > 1 ? ' clients passés ' : ' client passé ') + ou + '.');
+    try {
+      await api('/clients/categorie', { method: 'POST', body: JSON.stringify({ ids, categorie: cat || null }) });
+    } catch (err) {
+      for (const [id, c] of avant) { const x = etat.parId.get(id); if (x) x.cat = c; }
+      tout();
+      resultat('Pas classés.');
+      oldaMessages.toast(err.message, { erreur: true });
+    }
+  }
+  function rendreSelection() {
+    const boite = $('#bc-fiche'), coches = [...etat.selection].map((id) => etat.parId.get(id)).filter(Boolean);
+    $('#bc-t-fiche').textContent = 'Sélection';
+    $('#bc-n-fiche').textContent = coches.length ? coches.length + (coches.length > 1 ? ' clients cochés' : ' client coché') : '';
+    if (!coches.length) { boite.replaceChildren(vide('Cochez les clients à ranger, puis choisissez Pro ou One Shot.')); return; }
+    const frag = document.createDocumentFragment();
+    const ranger = el('section', 'bc-bloc');
+    ranger.append(el('h3', 'olda-intertitre', 'Ranger dans'));
+    const tuiles = el('div', 'm-tuiles bc-rangement');
+    for (const c of CATS.filter((x) => x.id !== etat.cat)) {
+      const b = el('button', 'm-tuile', c.nom);
+      b.type = 'button';
+      b.onclick = () => classer(c.id);
+      tuiles.append(b);
+    }
+    ranger.append(tuiles);
+    const liste = el('section', 'bc-bloc');
+    liste.append(el('h3', 'olda-intertitre', 'Clients cochés'));
+    for (const c of coches.slice(0, 8)) liste.append(el('p', 'bc-coche', nomClient(c)));
+    if (coches.length > 8) liste.append(el('p', 'bc-coche bc-muet', '+ ' + (coches.length - 8) + ' autres'));
+    frag.append(ranger, liste);
+    boite.replaceChildren(frag);
+  }
+
   function choisirClient(id) {
     etat.client = id;
     etat.choisi = null;
@@ -244,6 +338,10 @@
   }
 
   function rendreFiche() {
+    $('#bc-selection').textContent = etat.selection ? 'Fermer' : 'Sélectionner';
+    $('#bc-selection').setAttribute('aria-pressed', String(!!etat.selection));
+    $('#bc-modifier').textContent = etat.selection ? 'Terminer' : 'Modifier';
+    if (etat.selection) { $('#bc-modifier').disabled = false; rendreSelection(); return; }
     const c = clientFiche(), p = projetChoisi(), boite = $('#bc-fiche');
     $('#bc-modifier').disabled = !c;
     if (!c) {
@@ -578,6 +676,7 @@
   // ------------------------------------------------------------ MODIFIER (l'action finale, en bas à droite)
   // La fenêtre commune, remplie de ce qui est connu : le secteur (un choix) d'abord, le téléphone, puis le facultatif.
   $('#bc-modifier').onclick = async () => {
+    if (etat.selection) { fermerSelection(); return; }   // « Terminer » : on referme la sélection
     const c = clientFiche(), p = projetChoisi();
     if (!c) return;
     await lireFiche(c.id);
@@ -680,6 +779,9 @@
   });
   $('#bc-q').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; etat.q = ''; garderAdresse(); tout(); }
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && etat.selection && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !window.oldaMessages?.ouverte()) fermerSelection();
   });
   // « / » met dans la recherche, d'où qu'on soit (sauf en train d'écrire).
   addEventListener('keydown', (e) => {
