@@ -23,6 +23,9 @@
  *
  *       image (07/12/2026, sur un champ texte, ex. { nom: 'projet', label: 'Projet', image: fichier }) : tant que le champ est
  *         vide, l'IA de BAT Studio le remplit d'après ce logo (oldaNommer) ; on le garde ou on le corrige.
+ *       si (08/12/2026, sur n'importe quel champ, ex. { nom: 'client', …, si: { nom: 'cat', valeurs: ['ONE SHOT', 'PRO'] } }) :
+ *         le champ ne paraît que tant que le champ 'choix' nommé vaut l'une de ces valeurs ; caché, il n'est ni vérifié
+ *         (un téléphone caché n'est pas obligatoire) ni rendu dans la réponse.
  *
  *   oldaNommer(image) (07/12/2026) → Promise<'Voiture bleue' | null> : le nom d'un projet d'après son logo. `image` : File,
  *     Blob, data URI, adresse, <img> ou <canvas>. Workers AI gratuit, par BAT Studio (/api/ia/nommer, même compteur du jour
@@ -285,6 +288,12 @@
         if (c.image && !i.value.trim() && i.tagName === 'INPUT') nomDuLogo(l, i, c.image);
         return [c, i];
       });
+      // Les champs « si » : visibles selon un choix de la même fenêtre (cachés : ni vérifiés, ni rendus).
+      const parNom = Object.fromEntries(entrees.map(([c, i]) => [c.nom, i]));
+      const visible = c => !c.si || (c.si.valeurs || []).map(String).includes(parNom[c.si.nom]?.value);
+      const majSi = () => { for (const [c, i] of entrees) if (c.si) i.closest('label').style.display = visible(c) ? '' : 'none'; };
+      for (const [c, i] of entrees) if (c.type === 'choix') i.addEventListener('change', majSi);
+      majSi();
       // Le téléphone pré-rempli de la fiche du client, quand on le connaît (au nom tapé, ou choisi dans la recherche).
       const champClient = entrees.find(([c]) => c.nom === 'client')?.[1];
       const champTel = entrees.find(([c]) => c.type === 'telephone')?.[1];
@@ -321,6 +330,7 @@
         if (!champs.length) return finir(true);
         const v = {};
         for (const [c, i] of entrees) {
+          if (!visible(c)) continue;
           const brut = i.value.trim();
           if (c.type === 'telephone') {
             // Obligatoire sur tout enregistrement (requis n'y change rien) ; « 0 » passe.
@@ -341,7 +351,7 @@
       };
       d.showModal();
       // Détruire demande un geste visé : le focus va sur « Annuler ». Un champ, lui, prend le focus.
-      (entrees[0]?.[1] || (choix ? boutons.find(b => b.classList.contains('principal')) || boutons[0] : danger ? non : oui)).focus();
+      (entrees.find(([c]) => visible(c))?.[1] || (choix ? boutons.find(b => b.classList.contains('principal')) || boutons[0] : danger ? non : oui)).focus();
     });
   }
 
