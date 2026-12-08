@@ -3,6 +3,8 @@
      classés par secteur — DTF, Trotec, Sous-traitance, Autre — pour retrouver n'importe quelle info en un clin d'œil »).
      S'ouvre dans un onglet du Dashboard (l'entrée fixe en tête de la barre des apps). Les données : la base commune
      (olda-base) par le relais /base/ du Dashboard (worker.js). Clients en MAJUSCULES, projets en minuscules, partout.
+     « Sélectionner » (07/12/2026, Charlie : « sélectionner plusieurs clients pour les passer en Pro ou One Shot ultra rapidement ») :
+     des cases à cocher dans la liste (Maj + clic pour une plage, « Tout sélectionner »), et à droite un clic sur Pro / One Shot les range tous.
      La base est en deux (07/12/2026) : clients Pro et clients One Shot, côte à côte au-dessus de la liste (« À classer » seulement
      tant qu'un client n'a pas de catégorie).
      Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
@@ -26,8 +28,13 @@
     <!-- À GAUCHE : les clients, de A à Z (seulement ceux qui ont ce qu'on cherche). -->
     <aside class="olda-cote olda-cote--gauche" aria-labelledby="bc-t-clients">
       <div class="olda-cote__tete">
-        <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
-        <p class="olda-cote__note" id="bc-n-clients">Chargement</p>
+        <div class="bc-tete-clients">
+          <div class="bc-tete-clients__texte">
+            <h2 class="olda-cote__titre" id="bc-t-clients">Clients</h2>
+            <p class="olda-cote__note" id="bc-n-clients">Chargement</p>
+          </div>
+          <button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="bc-selection" aria-pressed="false">Sélectionner</button>
+        </div>
         <div class="m-segmente bc-cats" id="bc-cats" role="group" aria-label="Pro ou One Shot"></div>
       </div>
       <div class="olda-cote__corps">
