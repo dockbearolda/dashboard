@@ -19,13 +19,14 @@
      lier(champ, { remplir, choisi, enLigne })  un champ « Client » de formulaire : derniers clients au focus, suggestions en tapant ;
                                          au choix, remplir = { email: <input>, telephone: <input>, adresse, siret, societe, code }
                                          se remplissent (s'ils sont vides), choisi(fiche) est appelé, champ.dataset.clientId est posé.
-                                         En tapant, les entreprises de Saint-Martin pas encore clientes (l'annuaire de la base, 08/12/2026)
-                                         viennent sous les clients : en choisir une remplit ses contacts ; elle devient cliente à l'enregistrement.
+                                         En tapant, les entreprises de Saint-Martin et de Saint-Barth pas encore clientes (l'annuaire de la base,
+                                         08/12/2026) viennent sous les clients, chacune avec son île (SXM / St Barth) : en choisir une remplit
+                                         ses contacts ; elle devient cliente à l'enregistrement. La recherche (barre, ⌘K) les montre aussi.
      indexer(element)        → Promise<{ clientId }>   une app pousse ce qu'elle vient d'enregistrer (affiché ici tout de suite)
                                          { source, ref, type, client | clientId, contact?, titre?, numero?, reference?, etat?, url?, mots? }
      contact({ client | clientId, telephone }) → Promise<{ clientId }>  le numéro dans la fiche (messages.js, à l'enregistrement)
      telephoneDe(nom, clientId?) → Promise<'0690123456' | ''>  le numéro déjà connu de ce client (pré-remplir)
-     fiche(id)               → Promise<fiche entière>  ·  chercher(q) → { clients, projets, devis }  ·  recents()  ·  precharger()
+     fiche(id)               → Promise<fiche entière>  ·  chercher(q) → { clients, entreprises, projets, devis }  ·  recents()  ·  precharger()
      configurer({ source, ouvrir(el) })  l'appli rouvre elle-même ses éléments, sur place (ouvrir rend true) — sinon un onglet
    Les couleurs, arrondis, tailles : les jetons d'olda.css (charte Montagne). */
 (() => {
@@ -247,6 +248,13 @@
   const ETATS = { valide: ['Validé', 'ok'], termine: ['Terminé', 'ok'], attente: ['Attente du client', 'attente'], modif: ['À modifier', 'danger'], refuse: ['Refusé', 'danger'], brouillon: ['Brouillon', ''] };
   const champsClient = (c) => [{ v: c.nom, bonus: 30 }, { v: c.societe, bonus: 20 }, { v: c.code, mode: 'exact', bonus: 25 }];
   const champsAnnuaire = (a) => [{ v: a.nom, bonus: 30 }];
+  // Dans la recherche (barre, ⌘K) : le nom d'abord, puis le métier et le quartier (« plombier », « gustavia »).
+  const champsEntreprise = (a) => [{ v: a.nom, bonus: 30 }, { v: a.type }, { v: a.act }, { v: a.q }];
+  // L'ÎLE DE CHAQUE ENTREPRISE (08/12/2026, Charlie : « quand je tape le début d'une lettre, ça doit m'indiquer si c'est des
+  // boîtes de SXM ou de St Barth »). Sans île dans l'index : Saint-Martin.
+  const ILES = { sxm: ['SXM', 'Saint-Martin'], sbh: ['St Barth', 'Saint-Barthélemy'] };
+  const ileDe = (a) => ILES[a.ile === 'sbh' ? 'sbh' : 'sxm'];
+  const pastilleIle = (a) => `<span class="otr-pil" data-ile="${a.ile === 'sbh' ? 'sbh' : 'sxm'}">${ileDe(a)[0]}</span>`;
   const champsElement = (e) => [
     { v: e.numero, mode: 'ref', bonus: 40 }, { v: e.titre, bonus: 20 }, { v: e.client, bonus: 10 }, { v: e.reference, mode: 'ref', bonus: 15 },
     { v: e.mots }, { v: e.ref, mode: 'exact' }, { v: TYPES[e.type] }, { v: APPS[e.source] },
@@ -254,12 +262,15 @@
   const classer = (liste, champs, q) => liste.map((x) => [scoreChamps(champs(x), q), x]).filter(([s]) => s > 0)
     .sort((a, b) => b[0] - a[0] || recent(a[1], b[1])).map(([, x]) => x);
 
-  function chercher(q, max = { clients: 5, projets: 8, devis: 5 }) {
+  function chercher(q, max = { clients: 5, entreprises: 5, projets: 8, devis: 5 }) {
     const d = prepare();
-    if (!squelette(q)) return { clients: [], projets: [], devis: [] };
+    if (!squelette(q)) return { clients: [], entreprises: [], projets: [], devis: [] };
     const elements = classer(d.elements, champsElement, q);
+    const clients = classer(d.clients, champsClient, q);
+    const noms = new Set(clients.map((c) => cle(c.nom)));
     return {
-      clients: classer(d.clients, champsClient, q).slice(0, max.clients),
+      clients: clients.slice(0, max.clients),
+      entreprises: classer(donnees?.annuaire || [], champsEntreprise, q).filter((a) => !noms.has(cle(a.nom))).slice(0, max.entreprises ?? 5),
       projets: elements.filter((e) => e.type !== 'devis').slice(0, max.projets),
       devis: elements.filter((e) => e.type === 'devis').slice(0, max.devis),
     };
@@ -335,8 +346,8 @@
     const meta = [a.act, a.q, a.tel].filter(Boolean).join(' · ');
     return `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">
       <span class="otr-ic">${svg(I.client)}</span>
-      <span class="otr-t"><b>${surligner(a.nom, q)}</b><small>${esc(meta || 'Saint-Martin')}</small></span>
-      <span class="otr-suite">${svg(I.suite)}</span></button>`;
+      <span class="otr-t"><b>${surligner(a.nom, q)}</b><small>${esc(meta || ileDe(a)[1])}</small></span>
+      ${pastilleIle(a)}<span class="otr-suite">${svg(I.suite)}</span></button>`;
   }
   const attente = () => (muet ? 'La recherche commune ne répond pas pour l’instant : réessayez dans un moment.' : 'Chargement…');
   const groupe = (titre) => `<div class="otr-g" role="presentation">${esc(titre)}</div>`;
@@ -368,6 +379,20 @@
       if (!siens.length) parts.push('<p class="otr-vide">Aucun projet pour ce client.</p>');
       return { html: parts.join(''), items, riche };
     }
+    if (etat.entreprise) {
+      // Une entreprise de l'annuaire (pas encore cliente) : son île, son métier, ses contacts, sa fiche Google.
+      const a = etat.entreprise;
+      pousser('retour', null, (k) => `<button type="button" class="otr-l otr-retour" data-k="${k}" role="option" aria-selected="false"><span class="otr-ic">${svg(I.retour)}</span><span class="otr-t"><b>Tous les résultats</b></span></button>`);
+      const wa = a.tel && window.oldaTelephone?.whatsapp(a.tel);
+      const tel = a.tel ? (wa ? `<a href="${esc(wa)}" target="_blank" rel="noopener" title="Ouvrir la discussion WhatsApp">${esc(a.tel)} · WhatsApp</a>` : esc(a.tel)) : '';
+      const mail = a.mail ? `<a href="mailto:${esc(a.mail)}">${esc(a.mail)}</a>` : '';
+      const google = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([a.nom, a.q, ileDe(a)[1]].filter(Boolean).join(' '));
+      parts.push(`<div class="otr-fiche"><h3>${esc(a.nom)} ${pastilleIle(a)}</h3>
+        <p>${esc([a.act, a.type, a.q, ileDe(a)[1]].filter(Boolean).join(' · '))}</p>
+        ${tel || mail ? `<p>${[tel, mail].filter(Boolean).join(' · ')}</p>` : ''}${a.adr ? `<p>${esc(a.adr)}</p>` : ''}
+        <p>Pas encore cliente : elle le devient dès qu’un projet est enregistré à son nom. <a href="${esc(google)}" target="_blank" rel="noopener">Fiche Google</a></p></div>`);
+      return { html: parts.join(''), items };
+    }
     const q = etat.q || '';
     if (!squelette(q)) {
       const r = recents(compact ? { clients: 3, projets: 4 } : undefined);
@@ -376,8 +401,9 @@
       if (!items.length) parts.push(`<p class="otr-vide">${donnees ? 'Rien encore : les clients et les projets arrivent ici dès qu’ils sont enregistrés.' : attente()}</p>`);
       return { html: parts.join(''), items };
     }
-    const r = chercher(q, compact ? { clients: 3, projets: 4, devis: 3 } : undefined);
+    const r = chercher(q, compact ? { clients: 3, entreprises: 3, projets: 4, devis: 3 } : undefined);
     if (r.clients.length) { parts.push(groupe('Clients')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, q, k)); }
+    if (r.entreprises.length) { parts.push(groupe('Entreprises SXM et St Barth')); for (const a of r.entreprises) pousser('entreprise', a, (k) => ligneAnnuaire(a, q, k)); }
     if (r.projets.length) { parts.push(groupe('Projets / BAT')); for (const e of r.projets) pousser('element', e, (k) => ligneElement(e, q, k)); }
     if (r.devis.length) { parts.push(groupe('Devis')); for (const e of r.devis) pousser('element', e, (k) => ligneElement(e, q, k)); }
     if (!items.length) parts.push(`<p class="otr-vide">${donnees ? `Rien pour « ${esc(q.trim())} ».` : attente()}</p>`);
@@ -419,7 +445,7 @@
       if (r.riche) window.oldaFiches.rendre(panneau.querySelector('[data-riche]'), etat.client.nom, { max: 1, fermer: opts.fermer });
       items = r.items;
       at = Math.min(at, items.length - 1);
-      if (at < 0 && items.length && !r.riche && (etat.client || squelette(etat.q))) at = etat.client ? (items.length > 1 ? 1 : 0) : 0;
+      if (at < 0 && items.length && !r.riche && (etat.client || etat.entreprise || squelette(etat.q))) at = etat.client ? (items.length > 1 ? 1 : 0) : 0;
       marquer();
       if (r.riche && at < 0) panneau.scrollTop = 0;
     }
@@ -427,6 +453,7 @@
       const it = items[k];
       if (!it) return;
       if (it.sorte === 'retour') { etat = { q: champ.value }; at = -1; dessiner(); champ.focus(); return; }
+      if (it.sorte === 'entreprise') { etat = { q: champ.value, entreprise: it.x }; at = -1; dessiner(); champ.focus(); return; }
       if (it.sorte === 'client') {
         window.oldaFiches?.precharger?.();
         etat = { q: champ.value, client: it.x }; at = -1; dessiner(); champ.focus();
@@ -454,8 +481,8 @@
         at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % items.length; marquer(); return true;
       }
       if (e.key === 'Enter' && at >= 0) { choisir(at, panneau.querySelector(`[data-k="${at}"]`)); return true; }
-      if (e.key === 'Backspace' && etat.client && !champ.value) { etat = { q: '' }; at = -1; dessiner(); return true; }
-      if (e.key === 'Escape' && etat.client) { etat = { q: champ.value }; at = -1; dessiner(); return true; }
+      if (e.key === 'Backspace' && (etat.client || etat.entreprise) && !champ.value) { etat = { q: '' }; at = -1; dessiner(); return true; }
+      if (e.key === 'Escape' && (etat.client || etat.entreprise)) { etat = { q: champ.value }; at = -1; dessiner(); return true; }
       return false;
     }
     const abo = () => { if (panneau.isConnected && !panneau.hidden && (opts.actif ? opts.actif() : true)) dessiner(); };
@@ -602,10 +629,10 @@
         // Les clients d'abord ; dessous, les entreprises de l'île qui répondent (pas encore clientes).
         const cl = classer(d.clients, champsClient, q).slice(0, 6);
         const noms = new Set(cl.map((c) => cle(c.nom)));
-        const an = classer(donnees?.annuaire || [], champsAnnuaire, q).filter((a) => !noms.has(cle(a.nom))).slice(0, 4).map((a) => ({ ...a, annuaire: true }));
+        const an = classer(donnees?.annuaire || [], champsAnnuaire, q).filter((a) => !noms.has(cle(a.nom))).slice(0, 5).map((a) => ({ ...a, annuaire: true }));
         items = [...cl, ...an];
         sugg.innerHTML = cl.map((c, k) => ligneClient(c, q, k)).join('')
-          + (an.length ? groupe('Entreprises de Saint-Martin') + an.map((a, k) => ligneAnnuaire(a, q, cl.length + k)).join('') : '');
+          + (an.length ? groupe('Entreprises SXM et St Barth') + an.map((a, k) => ligneAnnuaire(a, q, cl.length + k)).join('') : '');
       }
       at = items.length && squelette(q) ? 0 : -1;
       marquer();
@@ -676,6 +703,9 @@
 .otr-pil{flex:none;display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:var(--pilule,999px);font-size:var(--fs-mini,12px);font-weight:var(--graisse-note,600);white-space:nowrap;background:var(--element,rgba(74,98,116,.05));color:var(--muted,#5b6b78)}
 .otr-pil[data-ton="ok"]{background:var(--ok-bg,#e6f4ea);color:var(--ok,#137333)}
 .otr-pil[data-ton="attente"]{background:var(--warn-bg,#fdf3e5);color:var(--warn,#b45309)}
+.otr-pil[data-ile]{min-width:64px;justify-content:center}
+.otr-pil[data-ile="sbh"]{background:var(--duck-voile,rgba(74,98,116,.08));color:var(--duck,#4a6274)}
+.otr-fiche h3 .otr-pil{vertical-align:middle;margin-left:4px}
 .otr-pil[data-ton="danger"]{background:var(--danger-bg,#fce8e6);color:var(--danger,#d93025)}
 .otr-retour .otr-ic{background:none;color:var(--muted,#5b6b78)}
 .otr-retour b{font-weight:var(--graisse-texte,400);color:var(--muted,#5b6b78)}

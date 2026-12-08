@@ -287,10 +287,10 @@
   function rendreProspection() {
     const P = etat.prospection, vue = P.vue, boite = $('#bc-projets');
     $('#bc-t-projets').textContent = 'Prospection';
-    if (!vue) { $('#bc-resume').textContent = ''; boite.replaceChildren(vide('Chargement des entreprises de Saint-Martin')); return; }
+    if (!vue) { $('#bc-resume').textContent = ''; boite.replaceChildren(vide('Chargement des entreprises de Saint-Martin et Saint-Barth')); return; }
     if (vue.erreur) { $('#bc-resume').textContent = ''; boite.replaceChildren(vide(vue.erreur)); return; }
     const total = vue.activites.reduce((t, a) => t + a.entreprises, 0);
-    $('#bc-resume').textContent = nb(joignables(null), 'entreprise joignable', 'entreprises joignables') + ' par e-mail, sur ' + total + ' à Saint-Martin';
+    $('#bc-resume').textContent = nb(joignables(null), 'entreprise joignable', 'entreprises joignables') + ' par e-mail, sur ' + total + ' entreprises à Saint-Martin et Saint-Barth';
     const frag = document.createDocumentFragment();
     frag.append(el('h2', 'olda-intertitre', 'À qui écrire'));
     const ul = el('div', 'olda-liste');
