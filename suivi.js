@@ -243,6 +243,30 @@
     return out;
   }
 
+  // LE TRI DU PLANNING (07/12/2026, Charlie : « si je trie le planning, ça trie aussi mes notifications ») : le planning dit, par le Dashboard,
+  // l'ordre où il montre ses bulles et ce qu'on y cherche (localStorage `olda_planning_tri`) ; chaque consigne et chaque projet connaît sa bulle
+  // (`bulle`, BAT Studio). On les range dans cet ordre, et une recherche du planning ne laisse que les bulles trouvées.
+  // Une recherche vieille de plus de 12 h ne compte plus ; « Tout voir » la met de côté jusqu'à ce que le planning en change.
+  const TRI = 'olda_planning_tri';
+  let filtreLaisse = '';
+  function triPlanning(){
+    let t = null; try { t = JSON.parse(localStorage.getItem(TRI) || 'null'); } catch (_) {}
+    if (!t || !Array.isArray(t.ordre) || !t.ordre.length) return null;
+    const rang = new Map(); t.ordre.forEach((id, i) => { if (!rang.has(id)) rang.set(id, i); });
+    const filtre = typeof t.filtre === 'string' && Date.now() - (Number(t.at) || 0) < 12 * 3600e3 ? t.filtre.trim() : '';
+    return { rang, filtre: filtre && filtre !== filtreLaisse ? filtre : '', filtreVu: filtre };
+  }
+  const rangDe = (T, x) => (T && x.bulle && T.rang.has(x.bulle) ? T.rang.get(x.bulle) : Infinity);
+  // Stable : à rang égal (ou sans bulle), l'ordre de BAT Studio (le plus pressé) reste.
+  const classer = (T, l, avant = () => 0) => (T ? l.map((x, i) => [x, i]).sort((a, b) => avant(a[0]) - avant(b[0]) || (rangDe(T, a[0]) === rangDe(T, b[0]) ? 0 : rangDe(T, a[0]) < rangDe(T, b[0]) ? -1 : 1) || a[1] - b[1]).map(a => a[0]) : l);
+  const trouvee = (T, x) => !T?.filtre || T.rang.has(x.bulle);
+  function direFiltre(T){
+    const n = $('#sv-filtre'); if (!n) return;
+    n.hidden = !T?.filtre;
+    if (T?.filtre) $('#sv-filtre-t').textContent = `Planning filtré : « ${T.filtre} »`;
+  }
+  $('#sv-filtre-ok').onclick = () => { filtreLaisse = triPlanning()?.filtreVu || ''; peindre(); };
+
   function peindre(){
     const d = C.donnees();
     if (!d) return;
@@ -257,11 +281,14 @@
     document.body.classList.toggle('sv-en-archives', mode === 'archives');
     if (mode === 'archives') return peindreArchives(arC, arP);
     $('#sv-t-moi').textContent = 'À faire'; $('#sv-t-projets').textContent = 'Mes projets';
-    const moi = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
+    const T = triPlanning();
+    direFiltre(T);
+    const tout = d.maintenant.filter(c => !partis.has(c.id) && visible(`c:${c.id}`, 'vue'));
+    const moi = classer(T, tout.filter(c => trouvee(T, c)));
     for (const id of partis) if (!d.maintenant.some(c => c.id === id)) partis.delete(id);
     $('#sv-moi').replaceChildren(...parSorte(moi));
-    if (!moi.length) $('#sv-moi').replaceChildren(vide('Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
-    const pr = (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue'));
+    if (!moi.length) $('#sv-moi').replaceChildren(vide(T?.filtre && tout.length ? 'Aucune notification pour cette recherche du planning.' : 'Rien ne t’attend. Je te préviens dès qu’il y a du neuf.'));
+    const pr = classer(T, (d.projets || []).filter(p => visible(`p:${p.projetId}`, 'vue') && trouvee(T, p)), p => Number(p.termine));
     $('#sv-projets').replaceChildren(...pr.map(p => projet(p)));
     // Chacun ne suit que les projets qu'il a créés (06/12/2026) : ceux des autres n'arrivent pas ici, seulement leurs bulles du planning.
     if (!pr.length) $('#sv-projets').replaceChildren(el('p', 'sv-vide', qui() === 'julien'
@@ -270,7 +297,7 @@
     const a = $('#sv-ajouter');
     a.hidden = !['melina', 'loic', 'julien'].includes(qui());
     $('#sv-ajouter-t').textContent = qui() === 'julien' ? 'Demander une réimpression' : 'Demander un BAT à Charlie';
-    document.title = moi.length ? `(${moi.length}) Notifications · OLDA` : 'Notifications · OLDA';
+    document.title = tout.length ? `(${tout.length}) Notifications · OLDA` : 'Notifications · OLDA';
   }
 
   // LES ARCHIVES : ce que j'ai rangé, chacun à sa place (mes consignes à gauche, mes projets au centre, celles des autres à droite).
@@ -488,6 +515,8 @@
     const s = JSON.stringify(e.detail);
     if (s !== dernier) { dernier = s; peindre(); }
   });
+  // Le planning change son tri ou sa recherche (le Dashboard l'écrit) : la page se range pareil, tout de suite.
+  addEventListener('storage', e => { if (e.key === TRI) peindre(); });
   setInterval(() => { if (!menuOuvert()) peindre(); }, 60000);   // « il y a 12 min » avance
   if (window.oldaMessages) demarrer(); else addEventListener('load', demarrer);
 })();

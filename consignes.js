@@ -171,4 +171,6 @@
   addEventListener('online', relever);
   // Le prénom change ailleurs (le Dashboard, la discussion) : on suit.
   addEventListener('storage', e => { if (e.key === 'olda_poste') { donnees = null; relever(); } });
+  // Une bulle supprimée ou ramenée dans le planning (le Dashboard l'écrit) : BAT Studio règle ses consignes, on les relève tout de suite.
+  addEventListener('storage', e => { if (e.key === 'olda_planning_pouls') { setTimeout(relever, 1500); setTimeout(relever, 5000); } });
 })();
