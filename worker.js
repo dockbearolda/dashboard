@@ -38,11 +38,16 @@ export default {
         // LA SYNCHRO TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : à l'ouverture de l'appli.
         || (chemin === '/sync' && m === 'POST')
         // PLUSIEURS CLIENTS EN PRO / ONE SHOT D'UN COUP (07/12/2026) : la sélection multiple de Base Clients.
-        || (chemin === '/clients/categorie' && m === 'POST');
+        || (chemin === '/clients/categorie' && m === 'POST')
+        // LA PROSPECTION (08/12/2026, Charlie : « je voudrais qu'on puisse le faire directement depuis la base client ») : l'état
+        // des envois, un e-mail Brevo aux entreprises de l'annuaire d'un métier, et la suite d'un envoi aux suivantes.
+        || (chemin === '/prospection' && m === 'GET')
+        || (chemin === '/prospection/envois' && m === 'POST')
+        || (/^\/prospection\/groupes\/[a-f0-9]{16}\/suite$/.test(chemin) && m === 'POST');
       if (!permis) return new Response('Introuvable', { status: 404 });
       // Une écriture porte X-Olda : un autre site ne peut pas l'ajouter sans pré-vol CORS, qu'on ne lui accorde pas.
       if (m !== 'GET' && request.headers.get('X-Olda') !== '1') return new Response('Refusé', { status: 403 });
-      const ecrit = m === 'PATCH' || chemin === '/clients/categorie';
+      const ecrit = m === 'PATCH' || chemin === '/clients/categorie' || chemin === '/prospection/envois';
       if (ecrit && Number(request.headers.get('Content-Length') || 0) > 16 * 1024) return new Response('Trop gros', { status: 413 });
       const corps = ecrit ? await request.text() : undefined;
       if (corps && corps.length > 16 * 1024) return new Response('Trop gros', { status: 413 });
