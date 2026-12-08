@@ -1246,6 +1246,26 @@
   });
   wide.addEventListener('change', () => { for (const f of cadres()) dire(f, { olda: 'recherche-prise', on: wide.matches }); });
 
+  // ---------- LE PLANNING ET LES NOTIFICATIONS, CÂBLÉS (07/12/2026, Charlie : « si je trie le planning, ça trie aussi mes notifications ») ----------
+  // Le planning dit l'ordre où il montre ses bulles et ce qu'on y cherche (« planning-tri ») : on le garde (localStorage, même adresse que la page
+  // Notifications, qui le lit et se redessine). Une bulle supprimée ou ramenée (« planning-pouls ») : BAT Studio règle ses consignes, on relève tout de suite.
+  const TRI = 'olda_planning_tri', POULS = 'olda_planning_pouls';
+  try { const t = JSON.parse(localStorage.getItem(TRI) || 'null'); if (t?.filtre) localStorage.setItem(TRI, JSON.stringify({ ...t, filtre: '' })); } catch (_) {}   // une recherche d'hier ne cache rien : le planning redit la sienne à l'ouverture
+  addEventListener('message', e => {
+    const t = e.data?.olda; if (t !== 'planning-tri' && t !== 'planning-pouls') return;
+    const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;
+    let o; try { o = new URL(f.src).origin; } catch (_) { return; }
+    if (e.origin !== o) return;
+    if (t === 'planning-pouls') {
+      try { localStorage.setItem(POULS, String(Date.now())); } catch (_) {}   // les autres pages (Notifications) se relèvent par l'événement « storage »
+      for (const ms of [1500, 5000]) setTimeout(() => window.oldaConsignes?.relever(), ms);
+      return;
+    }
+    const ordre = Array.isArray(e.data.ordre) ? e.data.ordre.filter(x => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)).slice(0, 1500) : [];
+    const filtre = typeof e.data.filtre === 'string' ? e.data.filtre.slice(0, 80) : '';
+    try { localStorage.setItem(TRI, JSON.stringify({ ordre, filtre, at: Date.now() })); } catch (_) {}
+  });
+
   // ---------- LA NAVIGATION OLDA (02/12/2026, barre.js) ----------
   // Chaque appli ouverte ici reçoit les apps de la personne au poste (son ordre, sans celles qu'elle a retirées) :
   // c'est son menu « OLDA ». Son Retour, tout en haut (« Retour au Dashboard »), nous ramène au planning.

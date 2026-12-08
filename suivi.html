@@ -35,6 +35,9 @@
     .sv-ouvert { border-color: var(--duck); }
     @media (hover: hover) { .sv-groupe:hover { background: var(--hover); } }
     .sv-groupe:focus-visible { outline: none; box-shadow: var(--ring); }
+    /* Le planning est filtré : on le dit, et on peut tout voir d'un clic. */
+    .sv-filtre { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-2); margin: 0 0 var(--pas-2); font-size: var(--fs-texte); line-height: var(--ligne-texte); color: var(--muted); overflow-wrap: anywhere; }
+    .sv-filtre[hidden] { display: none; }
     .sv-vide { padding: var(--pas-3) 0; font-weight: var(--graisse-texte); color: var(--faint); }
     /* La colonne de gauche un peu plus large (06/12/2026, Charlie : « on peut élargir un peu ») : les cartes respirent. */
     @media (min-width: 961px) { .olda-trois.sv-trois { grid-template-columns: calc(var(--cote-g) + 72px) minmax(0, 1fr); } }
@@ -75,6 +78,7 @@
       <div class="olda-cote__tete"><h2 class="olda-cote__titre" id="sv-t-moi">À faire</h2></div>
       <div class="olda-cote__corps">
         <button type="button" class="olda-ajouter" id="sv-ajouter" hidden><span class="olda-i olda-i--plus" aria-hidden="true"></span><span id="sv-ajouter-t">Demander un BAT à Charlie</span></button>
+        <p class="sv-filtre" id="sv-filtre" hidden><span id="sv-filtre-t"></span><button type="button" class="olda-btn olda-btn--texte olda-btn--compact" id="sv-filtre-ok">Tout voir</button></p>
         <ul class="sv-liste" id="sv-moi" aria-label="Ce que je dois faire"></ul>
       </div>
     </aside>
