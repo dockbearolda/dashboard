@@ -53,6 +53,14 @@ Une nouvelle appli garde la route `/version` de `modele-montagne/worker.js`.
 entier — le planning et chaque onglet repartent dans leur dernière version (tout est servi en no-cache / max-age=0). Les onglets
 ouverts et les retouches non publiées sont gardés ; ce qui est en cours de saisie dans une appli est perdu.
 
+## Les applis démarrent vite (07/12/2026)
+
+Dans le Dashboard (index.html) :
+- une appli se montre dès son `hub-ready` (barre.js, exécuté après le code de l'appli) au lieu d'attendre `load` (images, polices, appels) ;
+- **survol** d'une carte (120 ms) ou appui : l'appli se charge cachée avant le clic (`reserve`, une seule à la fois) et devient l'onglet au clic ;
+- **onglets gardés** : rouverts avec le Dashboard, ils se chargent l'un après l'autre en arrière-plan (`prechauffer`) ;
+- `preconnect` vers le planning, le Worker du Dashboard et les onglets gardés, posé dans `<head>`.
+
 ## Base Clients & Projets (07/12/2026)
 
 `clients/` (olda.myolda.com/clients/) : tous les clients (en MAJUSCULES) et leurs projets (en minuscules), avec prix, statut,
