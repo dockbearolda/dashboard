@@ -1303,7 +1303,7 @@
     if (e.origin !== o) return;
     if (t === 'planning-pouls') {
       try { localStorage.setItem(POULS, String(Date.now())); } catch (_) {}   // les autres pages (Notifications) se relèvent par l'événement « storage »
-      for (const ms of [1500, 5000]) setTimeout(() => window.oldaConsignes?.relever(), ms);
+      window.oldaConsignes?.pouls();
       return;
     }
     const ordre = Array.isArray(e.data.ordre) ? e.data.ordre.filter(x => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)).slice(0, 1500) : [];

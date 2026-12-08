@@ -61,6 +61,22 @@ Dans le Dashboard (index.html) :
 - **onglets gardés** : rouverts avec le Dashboard, ils se chargent l'un après l'autre en arrière-plan (`prechauffer`) ;
 - `preconnect` vers le planning, le Worker du Dashboard et les onglets gardés, posé dans `<head>`.
 
+## Notifications : le centre de contrôle (07/12/2026)
+
+Charlie : « supprimé ou archivé, partout et pour tout le monde, en temps réel, Planning compris ; traiter vite ce que la bascule
+depuis l'ancien système a laissé ».
+- **Archiver / Supprimer valent pour toute l'équipe** et ne reviennent plus (BAT Studio `server/controle.mjs`, vue `_tous` de
+  `vue.json`). Plus de « ma vue seulement ». Une consigne disparaît des Notifications de tous ; un projet emporte aussi sa bulle
+  du planning (Archives, ou supprimée). « Annuler » / « Remettre » ramène la bulle dans sa section. Supprimer demande toujours
+  confirmation, et dit que la bulle quitte le Planning.
+- **« À régler »** (en tête de « À faire », pas pour Julien) : les bulles en cours du planning que la bascule a laissées —
+  commande en double (même client, même projet), sans téléphone (ni sur la bulle ni dans la fiche de la base commune), sans prix
+  (sortie des Opportunités, ni prix dans la base commune ni devis posé). Archiver et Supprimer sur chaque carte, et pour tout un
+  groupe coché (⌘/Maj + clic, ⌘A) : un seul appel pour toute la sélection (200 au plus).
+- **En temps réel** : BAT Studio range, puis appelle `POST /api/pouls` du planning ; chaque écran du planning le redit au
+  Dashboard (`planning-pouls`), qui relève les Notifications (`oldaConsignes.pouls()`, `&frais=1` : BAT Studio relit les bulles
+  au lieu de sa copie de 30 s). Le planning envoie aussi un pouls dès qu'une bulle change de section.
+
 ## Base Clients & Projets (07/12/2026)
 
 `clients/` (olda.myolda.com/clients/) : tous les clients (en MAJUSCULES) et leurs projets (en minuscules), avec prix, statut,

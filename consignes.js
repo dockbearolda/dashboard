@@ -136,14 +136,16 @@
 
   // Une relève demandée pendant une autre (un geste juste fait sur la page Notifications) : elle repart dès la fin de celle-ci,
   // sinon le geste n'apparaîtrait qu'à la relève suivante (30 s).
-  let rejouer = false;
-  async function relever(){
+  // `frais` (07/12/2026) : un pouls du planning — BAT Studio relit ses bulles au lieu de sa copie de 30 s (le centre de contrôle).
+  let rejouer = false, rejouerFrais = false;
+  async function relever(opts){
+    const frais = opts?.frais === true;
     qui = moi();
     if (!qui) { donnees = null; peindre(); return null; }
-    if (releve) { rejouer = true; return donnees; }
+    if (releve) { rejouer = true; rejouerFrais = rejouerFrais || frais; return donnees; }
     releve = true;
     try {
-      const r = await fetch(`${BAT_API}/api/consignes?pour=${encodeURIComponent(qui)}`, { cache: 'no-store' }).catch(() => null);
+      const r = await fetch(`${BAT_API}/api/consignes?pour=${encodeURIComponent(qui)}${frais ? '&frais=1' : ''}`, { cache: 'no-store' }).catch(() => null);
       if (!r?.ok) return donnees;
       const j = await r.json().catch(() => null);
       if (!j || !Array.isArray(j.maintenant)) return donnees;
@@ -156,11 +158,19 @@
       return j;
     } finally {
       releve = false;
-      if (rejouer) { rejouer = false; relever(); }
+      if (rejouer) { const f = rejouerFrais; rejouer = false; rejouerFrais = false; relever({ frais: f }); }
     }
   }
 
-  window.oldaConsignes = { relever, ouvrir, donnees: () => donnees, moi, BAT, BAT_API, NOMS };
+  // LE POULS (07/12/2026, Charlie : « supprimé ou archivé : partout, pour tout le monde, en temps réel ») : une bulle supprimée, rangée
+  // ou ramenée dans le planning, ou un geste du centre de contrôle chez un collègue. Une rafale (50 bulles rangées d'un coup) = une relève
+  // tout de suite et une de confirmation, pas cent.
+  let poulsT = [];
+  function pouls(){
+    poulsT.forEach(clearTimeout);
+    poulsT = [setTimeout(() => relever({ frais: true }), 700), setTimeout(() => relever({ frais: true }), 4000)];
+  }
+  window.oldaConsignes = { relever, pouls, ouvrir, donnees: () => donnees, moi, BAT, BAT_API, NOMS };
   const lancer = () => { poserBouton(); relever(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lancer); else lancer();
   // Une barre posée plus tard (une appli qui la monte en JS) : le compteur la rejoint.
@@ -168,9 +178,9 @@
     .observe(document.documentElement, { childList: true, subtree: true });
   setInterval(() => { if (!document.hidden) relever(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) relever(); });
-  addEventListener('online', relever);
+  addEventListener('online', () => relever());
   // Le prénom change ailleurs (le Dashboard, la discussion) : on suit.
   addEventListener('storage', e => { if (e.key === 'olda_poste') { donnees = null; relever(); } });
-  // Une bulle supprimée ou ramenée dans le planning (le Dashboard l'écrit) : BAT Studio règle ses consignes, on les relève tout de suite.
-  addEventListener('storage', e => { if (e.key === 'olda_planning_pouls') { setTimeout(relever, 1500); setTimeout(relever, 5000); } });
+  // Une bulle supprimée, rangée ou ramenée dans le planning (le Dashboard l'écrit) : BAT Studio règle ses consignes, on les relève tout de suite.
+  addEventListener('storage', e => { if (e.key === 'olda_planning_pouls') pouls(); });
 })();
