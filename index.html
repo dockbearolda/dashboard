@@ -230,9 +230,16 @@
   @media (hover:hover){ .onglet-r:hover > span{ background:var(--fond-icone-survol); color:var(--ink); } }
   @media (hover:hover){ .onglet-x:hover > span{ background:var(--fond-icone-survol); color:var(--ink); } }
   .onglet-btn:focus-visible,.onglet-x:focus-visible,.onglet-r:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:-3px; }
+  /* Trop d'onglets : ceux de derrière se réduisent à leur icône, l'onglet devant garde son nom */
+  .onglets.serres .onglet:not(.on) .onglet-nom, .onglets.serres .onglet:not(.on) .onglet-x{ display:none; }
+  .onglets.serres .onglet:not(.on) .onglet-btn{ padding:0 7px; }
+  .onglets.deborde .onglets-liste{ scrollbar-width:thin; padding-bottom:2px; }
+  .onglets.deborde .onglets-liste::-webkit-scrollbar{ display:block; height:4px; }
+  .onglets.deborde .onglets-liste::-webkit-scrollbar-thumb{ background:rgba(var(--ink-rgb),.18); border-radius:var(--pilule); }
+  @media (max-width:699px){ .tile--planning{ display:none; } }   /* le téléphone a sa grande carte du planning */
   .onglets-acts{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
   .onglets-acts .icon-btn{ color:var(--duck); }
-  #tout-actualiser.tourne svg{ animation:onglet-tourne .8s linear infinite; }
+  :is(#tout-actualiser,#planning-recharger).tourne svg{ animation:onglet-tourne .8s linear infinite; }
   .hub.app-on .hub-head{ display:none; }   /* l'appli affichée a sa propre barre */
   .hub.app-on .hub-frame{ border-top:0; background:var(--surface); }
   .card.actif{ border-color:var(--duck-focus); box-shadow:0 0 0 2px rgba(var(--duck-focus-rgb),.22), var(--shadow); }
@@ -534,6 +541,9 @@
           <nav class="onglets" id="onglets" aria-label="Applis ouvertes" hidden>
             <div class="onglets-liste" id="onglets-liste"></div>
             <div class="onglets-acts" id="onglets-acts">
+              <button type="button" class="icon-btn" id="planning-recharger" aria-label="Recharger le planning" title="Recharger le planning">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+              </button>
               <button type="button" class="icon-btn" id="tout-actualiser" aria-label="Tout actualiser" title="Tout actualiser : la dernière version du Dashboard et de toutes les applis">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
               </button>
@@ -844,7 +854,18 @@
     let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing ? pourMoi(x.s) : visible(x.s)));
     if (!editing) apps = ordonner(apps);
     apps.sort((a, b) => rangFamille(a.s) - rangFamille(b.s));   // par famille ; dans chacune, l'ordre de la personne (tri stable)
-    // BASE CLIENTS & PROJETS (07/12/2026, Charlie : « un accès permanent à gauche du Dashboard ») : toujours en tête de la barre,
+    // LE PLANNING DANS LA BARRE (09/12/2026, Charlie : « avec trop d'onglets on ne peut plus accéder au planning ») :
+    // il quitte la rangée d'onglets et prend la première place de la barre des apps, toujours à un clic. Grand écran seulement
+    // (le téléphone a sa grande carte du planning).
+    if (h >= 0 && !editing) {
+      const s = state.shortcuts[h];
+      const tile = el('div', 'tile tile--base tile--planning'), card = el('a', 'card');
+      card.href = urlHub(s.url); card.draggable = false; card.target = '_blank'; card.rel = 'noopener'; card.dataset.url = s.url; card.dataset.hub = '';
+      card.setAttribute('aria-label', s.name || 'Planning'); card.dataset.nom = s.name || 'Planning';
+      card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(s.url); } };
+      fillCard(card, s); tile.append(card); frag.append(tile);
+    }
+    // BASE CLIENTS & PROJETS (07/12/2026, Charlie : « un accès permanent à gauche du Dashboard ») : en tête de la barre, sous le planning,
     // pour tout le monde ; ni masquable, ni déplaçable, ni supprimable (pas de data-i : la sélection et le glisser l'ignorent).
     {
       const tile = el('div', 'tile tile--base'), card = el('a', 'card');
@@ -1199,10 +1220,11 @@
     const li = el('div', 'onglet' + (on ? ' on' : ''));
     const b = el('button', 'onglet-btn'); b.type = 'button';
     if (on) b.setAttribute('aria-current', 'page');
-    const n = el('span'); n.textContent = s.name || hoteDe(url || s.url);
+    const n = el('span', 'onglet-nom'); n.textContent = s.name || hoteDe(url || s.url);
     // la même appli ouverte deux fois : « Logo Maker 2 »
     const pareils = o ? onglets.filter(x => x.url === url) : [];
     if (pareils.length > 1) n.textContent += ' ' + (pareils.indexOf(o) + 1);
+    b.title = n.textContent; b.setAttribute('aria-label', n.textContent);   // réduit à son icône, l'onglet garde son nom
     b.append(iconEl(s), n);
     if (url === NOTIFS.url) { b.dataset.notifs = ''; b.append(el('span', 'onglet-bulle')); }
     b.onclick = () => { if (actif !== id) montrer(id); };
@@ -1243,9 +1265,11 @@
     document.body.classList.toggle('side-etroite', on && onglets.length > 0 && !editing);
     $('.hub-wait').textContent = vue ? 'Chargement de ' + nomDe(vue) + '…' : 'Chargement du planning…';
     if (on) {
-      const h = state.shortcuts[hubIndex()];
-      ongletsListe.replaceChildren(ongletEl(h || { name: 'Planning', icon: 'calendar' }, null),
-        ...onglets.map(o => ongletEl(raccourci(o.url), o)));
+      // Le planning n'est plus un onglet : il vit en tête de la barre des apps. Ici, les seules applis ouvertes.
+      ongletsListe.replaceChildren(...onglets.map(o => ongletEl(raccourci(o.url), o)));
+      $('#planning-recharger').hidden = !!vue;
+      $('#planning-recharger').classList.toggle('tourne', !vue && !frame.classList.contains('on'));
+      serrerOnglets();
       ongletsListe.querySelector('.onglet.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       $('#onglet-dehors').href = vue || hubTile.dataset.url || '';
       $('#onglet-double').hidden = !vue;
@@ -1258,7 +1282,7 @@
     bulleNotifs();
     majRecherche();
     grid.querySelectorAll('.card[data-url]').forEach(c => {
-      const a = !!vue && c.dataset.url === vue;
+      const a = vue ? c.dataset.url === vue : on && c.dataset.hub != null;
       c.classList.toggle('actif', a);
       a ? c.setAttribute('aria-current', 'page') : c.removeAttribute('aria-current');
     });
@@ -1281,6 +1305,21 @@
     b.classList.add('tourne'); b.disabled = true;
     location.reload();
   };
+  $('#planning-recharger').onclick = () => rechargerOnglet(null);
+  // TROP D'ONGLETS (09/12/2026) : quand ils ne tiennent plus sur la rangée, ceux de derrière se réduisent à leur icône
+  // (leur nom en bulle au survol, comme le rail) ; seul l'onglet devant garde son nom. S'ils débordent encore, la
+  // rangée défile à la molette, et une fine barre montre qu'il y en a d'autres.
+  function serrerOnglets(){
+    ongletsNav.classList.remove('serres', 'deborde');
+    if (ongletsListe.scrollWidth <= ongletsListe.clientWidth + 1) return;
+    ongletsNav.classList.add('serres');
+    ongletsNav.classList.toggle('deborde', ongletsListe.scrollWidth > ongletsListe.clientWidth + 1);
+  }
+  new ResizeObserver(() => { if (!ongletsNav.hidden) serrerOnglets(); }).observe(ongletsNav);
+  ongletsListe.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || ongletsListe.scrollWidth <= ongletsListe.clientWidth) return;
+    e.preventDefault(); ongletsListe.scrollLeft += e.deltaY;
+  }, { passive: false });
   $('#onglet-grand').onclick = () => setMax(!maxed);
   $('#onglet-double').onclick = () => dupliquerOnglet(actif);
   wide.addEventListener('change', majOnglets);
