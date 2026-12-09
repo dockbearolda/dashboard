@@ -132,3 +132,5 @@ ses pièces (BAT, devis du même nom). Recherche transversale, filtre par secteu
 - **Le récap d'un projet des autres applis (Trotec Maker…)** (07/12/2026) : BAT · Découpe · Devis · Lien, puis tous ses
   fichiers (nom entier, taille), lus dans la base commune (`GET /base/elements/<source>/<ref>/fichiers`, `GET /base/fichiers/<id>`,
   lecture seule). Chaque appli y envoie les fichiers qu'elle fait pour un client ; le lien client est le champ `lien` de l'élément.
+
+**Planning v2 dans la barre (09/12/2026)** : le planning qui envoie son état (`planning-etat`) reçoit `planning-barre {on}` et efface sa synchro, sa recherche et son « Nouveau » ; la barre du Dashboard montre alors « Synchronisé il y a N min » (icône seule sous 1180 px) et « + Nouveau » (touche N), qui lui renvoient `planning-synchro` / `planning-nouveau`. Un planning plus ancien ne change rien. Les familles de la colonne (Textile, Laser, Atelier, Sites) se plient d'un appui ; pliée, une famille dit combien d'apps elle garde ; Textile et Laser ouvertes au départ, retenu par poste (`olda_familles_repliees`) ; l'appli ouverte reste visible et le rail d'icônes montre tout.
