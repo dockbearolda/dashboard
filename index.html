@@ -138,6 +138,20 @@
   .famille{ grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:12px 6px 0; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); -webkit-user-select:none; user-select:none; }
   .famille::after{ content:""; flex:1; height:1px; background:var(--line); }
   .famille:first-child{ padding-top:0; }
+  /* FAMILLES REPLIABLES (09/12/2026, planning v2) : un appui sur Textile, Laser, Atelier ou Sites plie ses apps ; pliée, elle dit combien.
+     Retenu par poste. L'appli ouverte reste visible même dans une famille pliée. Dans le rail (icônes seules), tout reste déplié. */
+  button.famille{ width:100%; min-height:44px; padding:0 6px; border:0; border-radius:var(--radius-mini); background:none; font:inherit;
+    font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); cursor:pointer; text-align:left; }
+  button.famille:first-child{ padding-top:0; }
+  button.famille:hover{ background:var(--hover); }
+  button.famille:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:2px; }
+  .famille::after{ order:2; }
+  .famille > svg{ order:3; flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transform:rotate(180deg); transition:transform .2s; }
+  .famille[aria-expanded="false"] > svg{ transform:none; }
+  .famille-nb{ display:none; font-size:inherit; font-weight:600; letter-spacing:0; color:var(--muted); }
+  .famille[aria-expanded="false"] .famille-nb{ display:inline; }
+  body:not(.side-etroite):not(.side-rangee):not(.hub-max) .tile.repliee:not(:has(.actif)){ display:none; }
+  @media (prefers-reduced-motion:reduce){ .famille > svg{ transition:none; } }
   /* SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : le nombre de choses à faire, sur leur onglet. Plus rien sur les applis. */
   .onglet-bulle{ flex:none; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule); display:grid; place-items:center;
     background:var(--danger); color:var(--sur-plein); font-size:var(--fs-mini, 12px); font-weight:700; animation:appear .45s var(--spring) backwards; }
@@ -146,6 +160,8 @@
     :is(.side-etroite,.side-rangee,.hub-max) .famille{ padding:10px 14px 0; }
     :is(.side-etroite,.side-rangee,.hub-max) .famille > span{ display:none; }
     :is(.side-etroite,.side-rangee,.hub-max) .famille::after{ background:var(--line); }
+    :is(.side-etroite,.side-rangee,.hub-max) button.famille{ min-height:0; padding:10px 14px 0; pointer-events:none; }
+    :is(.side-etroite,.side-rangee,.hub-max) .famille > :is(svg,.famille-nb){ display:none; }
   }
   @media (prefers-reduced-motion:reduce){ .onglet-bulle{ animation:none; } }
 
@@ -240,6 +256,21 @@
   .onglets-acts{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
   .onglets-acts .icon-btn{ color:var(--duck); }
   :is(#tout-actualiser,#planning-recharger).tourne svg{ animation:onglet-tourne .8s linear infinite; }
+  /* LA BARRE DU PLANNING V2 (09/12/2026) : quand le planning est à l'écran, sa synchro et son « Nouveau » sont ici, les siens s'effacent.
+     Seulement si le planning sait le faire (il nous envoie son état, « planning-etat »). */
+  .planning-synchro{ display:flex; align-items:center; gap:8px; height:44px; padding:0 14px 0 12px; border:0; border-radius:var(--pilule); background:none;
+    font:inherit; color:var(--duck); cursor:pointer; flex:none; }
+  .planning-synchro:hover{ background:var(--hover); }
+  .planning-synchro:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:2px; }
+  .planning-synchro svg{ flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .planning-synchro span{ font-size:var(--fs-note, 14px); color:var(--muted); white-space:nowrap; }
+  .planning-synchro.hors-ligne span{ color:var(--danger); }
+  .planning-synchro.tourne svg{ animation:onglet-tourne .6s ease; }
+  .planning-nouveau{ width:auto; flex:none; margin-left:6px; }
+  .planning-nouveau kbd{ margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:var(--radius-mini); font:600 var(--fs-mini, 12px)/1.4 var(--font); color:var(--muted); }
+  :is(.planning-synchro,.planning-nouveau)[hidden]{ display:none; }
+  @media (max-width:1179px){ .planning-synchro{ width:44px; padding:0; justify-content:center; } .planning-synchro span{ display:none; } }
+  @media (prefers-reduced-motion:reduce){ .planning-synchro.tourne svg{ animation:none; } }
   .hub.app-on .hub-head{ display:none; }   /* l'appli affichée a sa propre barre */
   .hub.app-on .hub-frame{ border-top:0; background:var(--surface); }
   .card.actif{ border-color:var(--duck-focus); box-shadow:0 0 0 2px rgba(var(--duck-focus-rgb),.22), var(--shadow); }
@@ -541,6 +572,10 @@
           <nav class="onglets" id="onglets" aria-label="Applis ouvertes" hidden>
             <div class="onglets-liste" id="onglets-liste"></div>
             <div class="onglets-acts" id="onglets-acts">
+              <button type="button" class="planning-synchro" id="planning-synchro" aria-label="Synchroniser le planning" title="Synchroniser le planning" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+                <span id="planning-synchro-txt"></span>
+              </button>
               <button type="button" class="icon-btn" id="planning-recharger" aria-label="Recharger le planning" title="Recharger le planning">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
               </button>
@@ -559,6 +594,7 @@
               <button type="button" class="icon-btn" id="onglet-grand" aria-label="Agrandir" title="Agrandir">
                 <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
               </button>
+              <button type="button" class="olda-nouveau planning-nouveau" id="planning-nouveau" hidden><!-- charte-ok: le « Nouveau » du planning, dans la barre du Dashboard à la demande de Charlie (design planning v2) --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau<kbd>N</kbd></button>
             </div>
           </nav>
           <header class="hub-head">
@@ -818,6 +854,16 @@
   };
   const familleDe = s => s.famille === 'aucune' ? '' : FAMILLES.some(f => f.id === s.famille) ? s.famille : FAMILLE_PAR_ADRESSE[s.url] || '';
   const rangFamille = s => { const k = FAMILLES.findIndex(f => f.id === familleDe(s)); return k < 0 ? FAMILLES.length : k; };
+  // Familles repliées, par poste (09/12/2026, planning v2) : Textile et Laser ouvertes au départ.
+  const LS_REPLIEES = 'olda_familles_repliees';
+  const repliees = () => { const v = (store.get(LS_REPLIEES) || {})[store.raw('olda_poste')]; return Array.isArray(v) ? v : ['atelier', 'sites']; };
+  function plierFamille(btn, id){
+    const l = repliees().filter(x => x !== id), plier = !repliees().includes(id);
+    if (plier) l.push(id);
+    const m = store.get(LS_REPLIEES) || {}; m[store.raw('olda_poste')] = l; store.set(LS_REPLIEES, m);
+    btn.setAttribute('aria-expanded', String(!plier));
+    grid.querySelectorAll('.tile[data-famid="' + id + '"]').forEach(t => t.classList.toggle('repliee', plier));
+  }
   const LS_ORDRE = 'olda_ordre';
   const ordres = () => store.get(LS_ORDRE) || {};
   function ordonner(apps){
@@ -895,10 +941,20 @@
       const fam = rangFamille(s);
       if (fam !== derniere) {
         derniere = fam;
-        const t = el('div', 'famille'), n = el('span'); n.textContent = FAMILLES[fam]?.nom || 'Autres'; t.append(n); t.setAttribute('role', 'presentation');
+        const t = el(editing ? 'div' : 'button', 'famille'), n = el('span'); n.textContent = FAMILLES[fam]?.nom || 'Autres'; t.append(n);
+        if (editing) t.setAttribute('role', 'presentation');
+        else {
+          const id = FAMILLES[fam]?.id || 'autres', nb = el('small', 'famille-nb');
+          nb.textContent = String(apps.filter(a => rangFamille(a.s) === fam).length);
+          t.type = 'button'; t.setAttribute('aria-expanded', String(!repliees().includes(id)));
+          t.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+          t.insertBefore(nb, t.lastChild);
+          t.onclick = () => plierFamille(t, id);
+        }
         frag.append(t);
       }
       const tile = el('div', 'tile'); tile.dataset.i = i; tile.dataset.fam = fam;
+      if (!editing) { const id = FAMILLES[fam]?.id || 'autres'; tile.dataset.famid = id; if (repliees().includes(id)) tile.classList.add('repliee'); }
       tile.style.animationDelay = (.1 + k * .04).toFixed(2) + 's';
       const card = el(editing ? 'button' : 'a', 'card');
       if (editing) { card.type = 'button'; card.setAttribute('aria-label', 'Modifier ' + s.name); card.onclick = () => openSheet(i); }
@@ -960,7 +1016,13 @@
     const t = e.data.olda;
     // « hub-ready » vient de barre.js, qui s'exécute après le code de l'appli : elle est dessinée, on la montre tout de suite
     // sans attendre « load » (ses images, ses polices, ses appels) — c'était souvent une seconde de plus.
-    if (t === 'hub-ready') { hubReady = true; frame.classList.add('on'); tellHub(); majOnglets(); }
+    if (t === 'hub-ready') { hubReady = true; barreDite = null; frame.classList.add('on'); tellHub(); majOnglets(); }
+    else if (t === 'planning-etat') {
+      const premier = !barrePlanning; barrePlanning = true;
+      $('#planning-synchro-txt').textContent = String(e.data.texte || '').slice(0, 60);
+      $('#planning-synchro').classList.toggle('hors-ligne', !e.data.enLigne);
+      if (premier) majOnglets();
+    }
     else if (t === 'hub-grow') setMax(!maxed);
     else if (t === 'hub-ranger' && large.matches && !maxed && !editing) rangerApps(!document.body.classList.contains('side-rangee'));
   });
@@ -989,8 +1051,22 @@
     const url = urlHub(hubTile.dataset.url);
     if (!url || hubTile.hidden || !(wide.matches || maxed) || frame.dataset.src === url) return;
     frame.classList.remove('on'); frame.dataset.src = url; frame.src = url;
-    hubReady = false; tellHub();
+    hubReady = false; barrePlanning = false; barreDite = null; tellHub();
   }
+  // LA BARRE DU PLANNING V2 (09/12/2026) : le planning qui envoie son état (« planning-etat ») sait poser sa synchro et son « Nouveau »
+  // dans notre barre ; on le lui dit (« planning-barre »), il efface les siens, et nos boutons lui renvoient les clics.
+  var barrePlanning = false, barreDite = null;   // var : loadFrame et majOnglets peuvent passer avant cette ligne
+  function direPlanning(message){ const o = hubOrigin(); if (o) frame.contentWindow?.postMessage(message, o); }
+  $('#planning-synchro').onclick = e => {
+    const b = e.currentTarget; b.classList.remove('tourne'); void b.offsetWidth; b.classList.add('tourne');
+    direPlanning({ olda: 'planning-synchro' });
+  };
+  $('#planning-nouveau').onclick = () => direPlanning({ olda: 'planning-nouveau' });
+  addEventListener('keydown', e => {
+    if (e.key !== 'n' && e.key !== 'N' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#planning-nouveau').hidden) return;
+    if (e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); $('#planning-nouveau').click();
+  });
   wide.addEventListener('change', loadFrame);
   function applyMax(on){
     const go = () => {
@@ -1257,6 +1333,8 @@
     const on = ongletsActifs();
     const ov = on ? ongletDe(actif) : null, vue = ov?.url ?? null;
     ongletsNav.hidden = !on;
+    const barreOn = on && barrePlanning;
+    if (hubReady && barreOn !== barreDite) { barreDite = barreOn; direPlanning({ olda: 'planning-barre', on: barreOn }); }
     hubBox.classList.toggle('barre-on', on);
     hubBox.classList.toggle('app-on', !!vue);
     frame.classList.toggle('vue', !vue);
@@ -1267,7 +1345,9 @@
     if (on) {
       // Le planning n'est plus un onglet : il vit en tête de la barre des apps. Ici, les seules applis ouvertes.
       ongletsListe.replaceChildren(...onglets.map(o => ongletEl(raccourci(o.url), o)));
-      $('#planning-recharger').hidden = !!vue;
+      const barre = !vue && barrePlanning && frame.classList.contains('on');
+      $('#planning-synchro').hidden = $('#planning-nouveau').hidden = !barre;
+      $('#planning-recharger').hidden = !!vue || barre;
       $('#planning-recharger').classList.toggle('tourne', !vue && !frame.classList.contains('on'));
       serrerOnglets();
       ongletsListe.querySelector('.onglet.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
