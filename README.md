@@ -62,6 +62,18 @@ Le nom se pose dans le champ tant qu'il est vide ; on le garde ou on le corrige.
 - Le numéro d'un client déjà connu revient pré-rempli ; à la validation il part dans sa fiche de la base commune (`olda-base`, `POST /contacts`) et remplace l'ancien.
 - `window.oldaTelephone` (messages.js) : `normaliser`, `whatsapp(numéro, texte)`, `message`, `enregistrer` — pour les applis qui ont leur propre fenêtre (BAT Studio, Planning) et leurs boutons WhatsApp. Même règle que `olda-base/src/telephone.js`.
 
+## Enregistrer un fichier : la même fenêtre partout (09/12/2026)
+
+Charlie : « lors de l'enregistrement ou du téléchargement, sur TOUTES les apps la même chose, parfaitement normalisé ; on choisit le
+dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-dashboard.dockbear.workers.dev/enregistrer.js" defer></script>`.
+
+- `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
+- La fenêtre montre **les fichiers** (nom entier, poids, ce qui sera remplacé), **le dossier** (le dernier choisi pour cette appli, retenu sur le poste ;
+  « Choisir un autre dossier »), puis **Enregistrer** écrit chaque fichier et le coche. Chrome / Edge sur ordinateur ; ailleurs, « Télécharger ».
+- **Plus jamais de `a.download` ni de dossier caché dans une appli** : tout fichier qui part sur le poste passe par cette fenêtre. Le dépôt
+  automatique d'un projet client dans sa Dropbox (BAT Studio, `-02_PRODUCTION`) reste à part : c'est le classement du projet, pas un enregistrement.
+- Branchées : Gabarit OLDA et Trotec Maker (gabarits-laser). À suivre, une par une : BAT Studio, Logo Maker, Consommables, Tarif laser.
+
 ## Les noms des apps (07/12/2026)
 
 Un seul nom par app, écrit pareil partout : la carte du Dashboard (`shortcuts.json`), le menu OLDA, l'onglet (`Nom · OLDA`), l'en-tête, la recherche, le suivi et le README.
