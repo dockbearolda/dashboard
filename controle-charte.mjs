@@ -18,7 +18,9 @@
 //   400/600/700 · ancien jeton · ancien nom d'appli · alert/confirm/prompt.
 // LES RÈGLES MONTAGNE (une appli passée à Montagne, --montagne) :
 //   couleur en dur · ombre en dur · jeton partagé redéclaré · texte coupé « … » ·
-//   mode sombre · accordéon <details> · bouton « Nouveau … » qui n'est pas .olda-nouveau ·
+//   mode sombre · accordéon <details> (09/12/2026 : des volets dépliables sont permis DANS UNE FENÊTRE, faits de
+//   boutons aria-expanded, jamais de <details> ; l'inspecteur, lui, ne se plie pas) ·
+//   bouton « Nouveau … » qui n'est pas .olda-nouveau ·
 //   .olda-nouveau hors de .olda-cote__tete · .olda-ajouter au pied d'une colonne (il va en haut à gauche) ·
 //   référence cherchée par l'API (/api/toptex/product, /api/catalogue/reference) sans oldaArticle (article.js : recherche, couleur en menu
 //   déroulant juste en dessous, repli hors API — le même flux dans toutes les applis).
@@ -187,7 +189,7 @@ const REGLES = [
   {
     montagne: true,
     nom: 'accordéon',
-    conseil: 'jamais d\'accordéon : des étapes, ou le rare dans le menu « ⋯ »',
+    conseil: 'jamais d\'accordéon dans l\'inspecteur : des étapes, ou le rare dans le menu « ⋯ » ; dans une fenêtre, des volets (boutons aria-expanded, voir charte.html), jamais <details>',
     test: (ligne) => /<details\b/.test(ligne),
   },
   {
