@@ -931,7 +931,7 @@
     if (h >= 0 && !editing) {
       const s = state.shortcuts[h];
       const tile = el('div', 'tile tile--base tile--planning'), card = el('a', 'card');
-      card.href = urlHub(s.url); card.draggable = false; card.target = '_blank'; card.rel = 'noopener'; card.dataset.url = s.url; card.dataset.hub = '';
+      card.href = s.url; card.draggable = false; card.target = '_blank'; card.rel = 'noopener'; card.dataset.url = s.url; card.dataset.hub = '';
       card.setAttribute('aria-label', s.name || 'Planning'); card.dataset.nom = s.name || 'Planning';
       card.onclick = e => { if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); ouvrir(s.url); } };
       fillCard(card, s); tile.append(card); frag.append(tile);
@@ -1054,26 +1054,15 @@
   function syncHub(s){
     const ic = iconEl(s); ic.id = 'hub-icon'; $('#hub-icon').replaceWith(ic);
     $('#hub-name').textContent = s.name || 'Planning';
-    $('#hub-tab').href = urlHub(s.url);
+    $('#hub-tab').href = s.url;
     $('#hub-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('#hub-grow').hidden = editing; $('#hub-edit').hidden = !editing;
     hubTile.dataset.url = s.url;
     loadFrame(); tellHub();
   }
-  // LE PLANNING DE JULIEN (01/12/2026, Charlie : « il a un planning complètement normal » — sa page à lui est /julien) :
-  // sur le poste de Julien, le cœur du Dashboard ouvre /julien au lieu du tableau. Les autres postes ne changent pas.
-  const PLANNING_HOTES = /^(planning\.myolda\.com|planning-olda\.dockbear\.workers\.dev)$/;
-  function urlHub(url){
-    try {
-      const u = new URL(url, location.href);
-      if (store.raw('olda_poste') !== 'julien' || !PLANNING_HOTES.test(u.hostname)) return url;
-      u.pathname = '/julien';
-      return u.href;
-    } catch (_) { return url; }
-  }
   // Sur téléphone, le planning ne se charge qu'à la première ouverture.
   function loadFrame(){
-    const url = urlHub(hubTile.dataset.url);
+    const url = hubTile.dataset.url;
     if (!url || hubTile.hidden || !(wide.matches || maxed) || frame.dataset.src === url) return;
     frame.classList.remove('on'); frame.dataset.src = url; frame.src = url;
     hubReady = false; barrePlanning = false; barreDite = null; tellHub();
@@ -1171,7 +1160,7 @@
       // « Prendre les cotes » (bulle.js) : le planning déjà là ouvre sa bulle des cotes, sans se recharger.
       const cotes = new URL(url).searchParams.get('cotes');
       if (cotes && hubReady) { frame.contentWindow?.postMessage({ olda: 'cotes', projet: cotes }, hubOrigin()); montrer(null); return true; }
-      if (url !== app) { frame.classList.remove('on'); hubReady = false; tellHub(); frame.src = urlHub(url); }
+      if (url !== app) { frame.classList.remove('on'); hubReady = false; tellHub(); frame.src = url; }
       montrer(null); return true;
     }
     let o = ongletDe(actif);
@@ -1232,7 +1221,7 @@
     const f = o ? o.frame : frame;
     if (!f) return;
     f.classList.remove('on');
-    if (o) f.src = avecPoste(o.url); else { hubReady = false; tellHub(); f.src = frame.dataset.src || urlHub(hubTile.dataset.url); }
+    if (o) f.src = avecPoste(o.url); else { hubReady = false; tellHub(); f.src = frame.dataset.src || hubTile.dataset.url; }
     majOnglets();
   }
   // QUI EST AU POSTE, DIT À BAT STUDIO (27/11/2026) : il signe les envois et prend l'habit de la personne
