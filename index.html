@@ -838,11 +838,11 @@
   // SORTIE PRESSAGE MINUTE (07/12/2026) : un client passe en boutique pour un pressage minute, sans BAT ni devis — on sort
   // le t-shirt du stock en quelques secondes. Sous la base, la page à part de Stock textile (/minute), dans SON onglet :
   // elle s'ouvre directement sur la recherche de référence.
-  // CHEZ JULIEN PAR DÉFAUT (08/12/2026, Charlie : « ne doit apparaître par défaut que chez Julien, et nous on peut ou non
-  // l'activer dans les réglages ») : les autres l'allument dans « Mes apps » ; retenu sur ce poste, par profil.
+  // PAREIL POUR TOUS (10/12/2026, Charlie : Julien a exactement la même app que nous) : éteinte par défaut sur chaque poste,
+  // Julien compris ; chacun l'allume dans « Mes apps » ; retenu sur ce poste, par profil.
   const MINUTE = { name: 'Sortie pressage minute', url: 'https://bat.myolda.com/minute', icon: 'press', color: 'orange' };
   const LS_MINUTE = 'olda_minute';
-  const minuteVue = () => { const p = store.raw('olda_poste'), v = (store.get(LS_MINUTE) || {})[p]; return typeof v === 'boolean' ? v : p === 'julien'; };
+  const minuteVue = () => (store.get(LS_MINUTE) || {})[store.raw('olda_poste')] === true;
   function garderMinute(oui){ const m = store.get(LS_MINUTE) || {}; m[store.raw('olda_poste')] = oui; store.set(LS_MINUTE, m); render(); }
   const FAMILLES = [{ id: 'textile', nom: 'Textile' }, { id: 'laser', nom: 'Laser' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites' }];
   const FAMILLE_PAR_ADRESSE = {
@@ -1698,7 +1698,7 @@
     if (!p) return;
     $('#mes-apps-qui').textContent = `Les apps que ${p.id === moi ? 'tu vois' : p.name + ' voit'}, sur tous les appareils. Un clic pour en ajouter ou en retirer.`;
     const cachees = p.id === moi ? masquees() : [];
-    // La sortie pressage minute : un réglage de ce poste (Julien l'a d'office), donc seulement dans ses propres apps.
+    // La sortie pressage minute : un réglage de ce poste, donc seulement dans ses propres apps.
     const minute = [];
     if (p.id === moi) {
       const on = minuteVue(), l = el('label', 'app-ligne' + (on ? '' : ' off'));
