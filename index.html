@@ -877,6 +877,31 @@
   function garderOrdre(urls){
     const o = ordres(); o[store.raw('olda_poste')] = urls; store.set(LS_ORDRE, o);
   }
+  // LA DERNIÈRE UTILISÉE EN HAUT (09/12/2026, Charlie : « classe du haut en bas les apps par la dernière utilisée en haut ») :
+  // chaque ouverture (carte, ⌘K, bulle, lien d'une appli) date l'appli, sur ce poste, par profil. La famille utilisée le plus
+  // récemment passe en tête de la barre et, dans chaque famille, la dernière utilisée en haut. Une appli jamais ouverte garde
+  // l'ordre de la personne, sous les autres. Glisser une bulle reste permis : son nouvel ordre est daté (voir deplacer).
+  const LS_UTILISEES = 'olda_utilisees';
+  const utilisees = () => (store.get(LS_UTILISEES) || {})[store.raw('olda_poste')] || {};
+  function garderUtilisees(t){ const m = store.get(LS_UTILISEES) || {}; m[store.raw('olda_poste')] = t; store.set(LS_UTILISEES, m); }
+  function parUsage(apps){
+    const t = utilisees(), quand = x => t[x.s.url] || 0, recent = new Map();
+    apps.forEach(x => { const f = rangFamille(x.s); recent.set(f, Math.max(recent.get(f) || 0, quand(x))); });
+    return apps.sort((a, b) => {   // tri stable : à égalité (jamais ouvertes), l'ordre de la personne
+      const fa = rangFamille(a.s), fb = rangFamille(b.s);
+      return fa === fb ? quand(b) - quand(a) : (recent.get(fb) - recent.get(fa)) || fa - fb;
+    });
+  }
+  // La barre se range quand la souris l'a quittée : la bulle cliquée ne file pas sous le curseur.
+  let rangerApres = false;
+  function dater(url){
+    const app = appDe(url);
+    if (!app || !state?.shortcuts.some(s => s.url === app)) return;
+    const t = utilisees(); t[app] = Date.now(); garderUtilisees(t);
+    if (editing) return;
+    if (grid.matches(':hover')) rangerApres = true; else render();
+  }
+  grid.addEventListener('pointerleave', () => { if (rangerApres) { rangerApres = false; if (!editing) render(); } });
   // UNE APPLI POUR UNE SEULE PERSONNE (21/11/2026) : « pour » liste les profils qui la
   // voient (Fast White, Collections : Charlie seul) ; sans « pour », tout le monde. En édition, on retrouve ses apps
   // masquées, jamais celles réservées à quelqu'un d'autre.
@@ -898,8 +923,8 @@
     if (h >= 0) syncHub(state.shortcuts[h]); else if (maxed) setMax(false);
     const frag = document.createDocumentFragment();
     let apps = state.shortcuts.map((s, i) => ({ s, i })).filter(x => x.i !== h && (editing ? pourMoi(x.s) : visible(x.s)));
-    if (!editing) apps = ordonner(apps);
-    apps.sort((a, b) => rangFamille(a.s) - rangFamille(b.s));   // par famille ; dans chacune, l'ordre de la personne (tri stable)
+    if (editing) apps.sort((a, b) => rangFamille(a.s) - rangFamille(b.s));   // par famille, dans l'ordre du fichier (tri stable)
+    else apps = parUsage(ordonner(apps));   // la dernière utilisée en haut ; jamais ouvertes : l'ordre de la personne
     // LE PLANNING DANS LA BARRE (09/12/2026, Charlie : « avec trop d'onglets on ne peut plus accéder au planning ») :
     // il quitte la rangée d'onglets et prend la première place de la barre des apps, toujours à un clic. Grand écran seulement
     // (le téléphone a sa grande carte du planning).
@@ -1242,6 +1267,7 @@
     let u; try { u = new URL(url, location.href); } catch (_) { return; }
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return;   // ni javascript:, ni data:
     if (!ouvrirOnglet(u.href)) ouvrirDehors(u.href);
+    dater(u.href);
   }
   window.oldaOuvrir = ouvrir;
   const fenetres = new Map();   // nom → { w, url } : les onglets du navigateur ouverts d'ici
@@ -1592,6 +1618,10 @@
     if (de < 0 || vers < 0 || vers >= l.length || vers === de || l[vers].dataset.fam !== tile.dataset.fam) return null;   // pas d'une famille à l'autre
     l.splice(de, 1); l.splice(vers, 0, tile);
     garderOrdre(l.map(t => state.shortcuts[+t.dataset.i].url));
+    // Le tri par usage ne défait pas le geste : la famille garde sa date la plus récente, ses bulles la suivent dans l'ordre glissé.
+    const t = utilisees(), fam = l.filter(x => x.dataset.fam === tile.dataset.fam).map(x => state.shortcuts[+x.dataset.i].url);
+    const haut = Math.max(0, ...fam.map(u => t[u] || 0));
+    if (haut) { fam.forEach((u, k) => { t[u] = haut - k; }); garderUtilisees(t); }
     if (document.startViewTransition && !reduced.matches) return document.startViewTransition(render).updateCallbackDone;
     render(); return Promise.resolve();
   }

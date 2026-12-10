@@ -134,3 +134,10 @@ ses pièces (BAT, devis du même nom). Recherche transversale, filtre par secteu
   lecture seule). Chaque appli y envoie les fichiers qu'elle fait pour un client ; le lien client est le champ `lien` de l'élément.
 
 **Planning v2 dans la barre (09/12/2026)** : le planning qui envoie son état (`planning-etat`) reçoit `planning-barre {on}` et efface sa synchro, sa recherche et son « Nouveau » ; la barre du Dashboard montre alors « Synchronisé il y a N min » (icône seule sous 1180 px) et « + Nouveau » (touche N), qui lui renvoient `planning-synchro` / `planning-nouveau`. Un planning plus ancien ne change rien. Les familles de la colonne (Textile, Laser, Atelier, Sites) se plient d'un appui ; pliée, une famille dit combien d'apps elle garde ; Textile et Laser ouvertes au départ, retenu par poste (`olda_familles_repliees`) ; l'appli ouverte reste visible et le rail d'icônes montre tout.
+
+## La dernière appli utilisée en haut (09/12/2026)
+
+Charlie : « classe du haut en bas les apps par la dernière utilisée en haut ». Chaque ouverture (carte, ⌘K, bulle, lien d'une
+appli) date l'appli, sur ce poste et par profil (`olda_utilisees`). Dans la barre, la famille utilisée le plus récemment passe en
+tête et, dans chaque famille, la dernière ouverte est en haut. Une appli jamais ouverte garde l'ordre de la personne. La barre se
+range quand la souris la quitte (la bulle cliquée ne file pas sous le curseur). Glisser une bulle (ou Alt + flèches) reste permis.
