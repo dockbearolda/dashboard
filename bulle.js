@@ -134,6 +134,7 @@
   .chat-en{ position:absolute; left:50%; top:calc(100% + 6px); transform:translateX(-50%); display:flex; pointer-events:none; }
   .chat-en .avatar{ position:relative; width:24px; height:24px; font-size:var(--fs-mini, 12px); margin-left:-6px; color:#fff; background:rgb(var(--a)); box-shadow:0 0 0 2px #fff, 0 2px 6px rgba(32,41,48,.25); }
   .chat-en .avatar:first-child{ margin-left:0; }
+  .chat.au-bas .chat-en{ left:auto; right:calc(100% + 8px); top:50%; transform:translateY(-50%); }
   .chat-en .avatar::after, .chat-pour .en-ligne .avatar::after{ content:""; position:absolute; right:-3px; bottom:-3px; width:10px; height:10px; border-radius:50%; background:var(--vert); box-shadow:0 0 0 2px #fff; }
   .chat-panel{
     position:absolute; left:0; top:0; width:min(540px, calc(100vw - 24px)); height:min(540px, calc(100dvh - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px);
@@ -580,6 +581,14 @@
     return r && r.width > 0 ? Math.round(r.left) : innerWidth;
   }
   function poserRappel(){ const r = root.getElementById ? root.getElementById('rappel') : null; if (r) r.style.right = (innerWidth - bordDroit() + 2) + 'px'; }
+  // LA PLACE DONNÉE PAR L'APPLI (10/12/2026, Gabarit OLDA : la bulle tombait sur une place de la plaque) : une appli peut garder un coin
+  // libre pour la pastille, un élément [data-bulle-place]. Tant qu'on ne l'a pas tirée à la main dans cette appli, elle s'y pose, centrée,
+  // et l'y suit quand la fenêtre change ; tirée à la main (chatPos.main), elle reste où on la lâche. Sans cet élément, rien ne change.
+  function placeAppli(){
+    const e = document.querySelector('[data-bulle-place]');
+    const r = e && e.offsetParent !== null ? e.getBoundingClientRect() : null;
+    return r && r.width > 0 ? { x: Math.round(r.left + (r.width - ORB) / 2), y: Math.round(r.top + (r.height - ORB) / 2) } : null;
+  }
   function enBasADroite(voisin, w, h){
     if (!voisin) return { x: bordDroit() - w - 24, y: innerHeight - h - (h <= ORB ? 54 : 24) };
     const x = voisin.x - ECART - w;
@@ -605,11 +614,13 @@
   const taille = () => chatPos.ouvert ? { w: chatPanel.offsetWidth || 372, h: chatPanel.offsetHeight || 520 } : { w: ORB, h: ORB };
   function borner(){
     const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
+    if (!chatPos.main && !chatPos.ouvert) { const p = placeAppli(); if (p) Object.assign(chatPos, p); }
     if (chatPos.x == null) { if (chat.hidden || vw < 200 || vh < 200) return; Object.assign(chatPos, enBasADroite(null, w, h)); store.set(LS_CHAT_POS, chatPos); }   // fenêtre pas encore dimensionnée : on attend le resize
     chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, bordDroit() - w - MARGE));
     chatPos.y = Math.min(Math.max(MARGE, chatPos.y), Math.max(MARGE, vh - h - MARGE));
   }
-  function placer(){ borner(); poserRappel(); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(horsClavier(chat, chatPanel, chatPos.y))}px,0)`; }
+  // Tout en bas de l'écran (une place d'appli, ou lâchée là), les avatars en ligne passent à gauche de la pastille : dessous, ils seraient coupés.
+  function placer(){ borner(); poserRappel(); chat.classList.toggle('au-bas', chatPos.y + ORB + 34 > innerHeight); chat.style.transform = `translate3d(${Math.round(chatPos.x)}px,${Math.round(horsClavier(chat, chatPanel, chatPos.y))}px,0)`; }
   const garderPos = () => store.set(LS_CHAT_POS, chatPos);
   const rectChat = () => !chat.hidden && chatPos.x != null ? { x: chatPos.x, y: chatPos.y, ...taille() } : null;
   // Ouvrir / réduire : le panneau pousse vers le milieu de l'écran depuis la pastille, et inversement.
@@ -647,7 +658,7 @@
     if (!glisse || e.pointerId !== glisse.id) return;
     const dx = e.clientX - glisse.x0, dy = e.clientY - glisse.y0;
     if (!glisse.bouge && Math.hypot(dx, dy) < 2) return;
-    if (!glisse.bouge) { glisse.bouge = true; chat.classList.add('drag'); chat.style.transition = 'none'; }
+    if (!glisse.bouge) { glisse.bouge = true; chatPos.main = 1; chat.classList.add('drag'); chat.style.transition = 'none'; }   // tirée à la main : la place de l'appli ne la reprend plus
     chatPos.x = glisse.px + dx; chatPos.y = glisse.py + dy;
     placer();
   }
@@ -677,6 +688,7 @@
   $('#chat-x').onclick = () => basculer(false);
   chatPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculer(false); chatOrb.focus(); } });
   addEventListener('resize', () => { if (!chat.hidden) { appliquerTaille(); placer(); } if (!todo.hidden) placerT(); });
+  addEventListener('load', () => { if (!chat.hidden && !chatPos.main) placer(); });   // la place de l'appli, une fois sa page dessinée
   // Le clavier monte ou descend, un champ prend ou perd la main : chaque panneau ouvert se repose.
   let replacer = 0;
   const toutReplacer = () => { cancelAnimationFrame(replacer); replacer = requestAnimationFrame(() => { if (!chat.hidden) placer(); if (!todo.hidden) placerT(); }); };
