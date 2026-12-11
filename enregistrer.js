@@ -6,20 +6,25 @@
  *
  * Source unique : ce fichier, dans le dépôt du Dashboard (comme messages.js). Tout vit dans un Shadow DOM.
  *
- *   oldaEnregistrer({ titre, quoi, fichiers, sousDossier, appli }) → Promise<{ ou, dossier, chemin, fichiers } | null>
+ *   oldaEnregistrer({ titre, quoi, fichiers, sousDossier, appli, depot }) → Promise<{ ou, dossier, chemin, fichiers } | null>
  *     titre        en tête de la fenêtre (« Enregistrer le gabarit ») ; par défaut « Enregistrer »
  *     quoi         la ligne sous le titre (« GAB-19 MO240 Porte-clés »)
  *     fichiers     [{ nom, octets, note }] : nom = le nom du fichier (rendu sûr pour Windows), octets = Uint8Array | ArrayBuffer | Blob,
  *                  note = une précision courte (« Roland · en premier »)
  *     sousDossier  un dossier créé dans le dossier choisi (« GAB-19 MO240 Porte-clés ») ; '' : les fichiers vont directement dedans
  *     appli        la clé du dernier dossier choisi (par défaut l'adresse de l'appli) : chaque appli retrouve le sien
+ *     depot        facultatif, la Dropbox d'office (10/12/2026, Charlie : « on doit choisir où on le télécharge, mais par défaut ça doit être
+ *                  dans le Dashboard à la racine de la Dropbox, parfaitement classé ») : { ou: 'Dropbox', chemin: ['DASHBOARD', 'GABARIT OLDA',
+ *                  'GAB-19 …'], aide, envoyer: async (nom, blob) => … } (envoyer lève une erreur si le fichier n'est pas arrivé). La fenêtre
+ *                  s'ouvre toujours dessus ; « Choisir un autre dossier » ne vaut que pour cette fois
  *   → { ou: 'dossier', dossier: 'Gabarits', chemin: 'Gabarits / GAB-19 …', fichiers: [noms] } une fois écrits ;
+ *     { ou: 'depot', dossier: 'Dropbox', chemin: 'Dropbox / DASHBOARD / …', fichiers } une fois déposés ;
  *     { ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers } dans un navigateur sans accès aux dossiers ;
  *     null : Annuler (rien ne part).
  *   oldaEnregistrer.nom(t) → le nom de fichier rendu sûr (caractères interdits par Windows retirés, espaces resserrés)
  *
- * Toujours la même fenêtre : les fichiers qui partent (leur nom entier, jamais coupé, leur poids), le dossier où ils vont (le dernier
- * choisi pour cette appli, « Choisir un autre dossier » le change ; il se garde sur le poste), et ce qui sera remplacé. Enregistrer écrit
+ * Toujours la même fenêtre : les fichiers qui partent (leur nom entier, jamais coupé, leur poids), le dossier où ils vont (la Dropbox si
+ * l'appli a un « depot », sinon le dernier choisi pour cette appli, « Choisir un autre dossier » le change ; il se garde sur le poste), et ce qui sera remplacé. Enregistrer écrit
  * les fichiers un par un, coche chacun, puis ferme. Chrome / Edge sur ordinateur écrivent dans le dossier (File System Access) ;
  * ailleurs, les fichiers se téléchargent et la fenêtre le dit avant.
  */
@@ -71,9 +76,10 @@
   .dossier .type svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
   .dossier strong{ display:block; font-size:var(--fs-texte, 16px); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
   .dossier small{ display:block; font-size:var(--fs-note, 14px); color:var(--encre-2); line-height:1.4; }
-  .choisir{ justify-self:start; }
+  .choix{ display:flex; flex-wrap:wrap; gap:8px; }
   .erreur{ font-size:var(--fs-note, 14px); line-height:1.4; color:var(--rouge); }
   .pied{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--filet); }
+  .btn[hidden]{ display:none; }
   .btn{ min-height:44px; padding:0 18px; border-radius:var(--pilule, 999px); border:1px solid transparent;
     display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:var(--fs-texte, 16px); font-weight:600; white-space:nowrap;
     transition:background-color .2s, transform .2s var(--ressort), opacity .2s; }
@@ -145,13 +151,13 @@
     }
   }
 
-  function oldaEnregistrer({ titre = 'Enregistrer', quoi = '', fichiers = [], sousDossier = '', appli = location.host } = {}) {
+  function oldaEnregistrer({ titre = 'Enregistrer', quoi = '', fichiers = [], sousDossier = '', appli = location.host, depot = null } = {}) {
     const liste = (fichiers || []).filter((f) => f && f.octets != null).map((f) => ({ nom: nom(f.nom), note: f.note || '', blob: octetsDe(f.octets) }));
     if (!liste.length) return Promise.resolve(null);
     const sous = sousDossier ? nom(sousDossier) : '', cle = 'appli:' + appli, ecrire = peutEcrire();
     monter();
     return new Promise((fin) => {
-      let h = null, occupe = false, fini = false;
+      let h = null, auDepot = !!depot, occupe = false, fini = false;
       const d = el('dialog'); d.setAttribute('aria-labelledby', 'oe-titre');
       const tete = el('div', 'tete'), tt = el('div');
       const h2 = el('h2', null, titre); h2.id = 'oe-titre'; tt.append(h2);
@@ -178,9 +184,10 @@
       const cadre = el('div', 'dossier'), ico = el('span', 'type'); ico.innerHTML = DOSSIER;
       const txt = el('span'), dNom = el('strong'), dAide = el('small');
       txt.append(dNom, dAide); cadre.append(ico, txt);
-      const choisir = el('button', 'btn second choisir'); choisir.type = 'button';
+      const choix = el('div', 'choix'), choisir = el('button', 'btn second'), revenir = el('button', 'btn second', depot ? `Revenir à ${depot.ou}` : '');
+      choisir.type = revenir.type = 'button'; choix.append(choisir, revenir);
       const err = el('p', 'erreur'); err.hidden = true; err.setAttribute('role', 'alert');
-      bd.append(cadre); if (ecrire) bd.append(choisir); bd.append(err);
+      bd.append(cadre); if (ecrire || depot) bd.append(choix); bd.append(err);
       corps.append(bf, bd);
 
       const pied = el('div', 'pied');
@@ -191,21 +198,27 @@
       racine.append(d);
 
       const dire = (t) => { err.textContent = t; err.hidden = !t; };
+      const cheminDepot = () => [depot.ou, ...(depot.chemin || [])].join(' / ');
       async function montrer() {
-        if (!ecrire) {
+        revenir.hidden = !depot || auDepot; choisir.hidden = !ecrire && !auDepot;
+        ok.textContent = auDepot || ecrire ? 'Enregistrer' : 'Télécharger';
+        if (auDepot) {
+          dNom.textContent = cheminDepot();
+          dAide.textContent = depot.aide || 'Le dossier est créé s’il n’existe pas.';
+          choisir.textContent = ecrire ? 'Choisir un autre dossier' : 'Télécharger sur ce poste';
+        } else if (!ecrire) {
           dNom.textContent = 'Téléchargements';
           dAide.textContent = 'Ce navigateur ne sait pas écrire dans un dossier : les fichiers vont dans Téléchargements. Chrome sur ordinateur permet de choisir le dossier.';
-          ok.textContent = 'Télécharger';
           return;
+        } else {
+          dNom.textContent = h ? (sous ? `${h.name} / ${sous}` : h.name) : 'Aucun dossier choisi';
+          dAide.textContent = h ? (sous ? `Le dossier « ${sous} » est créé dans « ${h.name} » s’il n’existe pas.` : 'Les fichiers vont directement dans ce dossier.')
+            : 'Choisis où ranger ces fichiers. Le dossier est retenu pour la prochaine fois.';
+          choisir.textContent = h ? 'Choisir un autre dossier' : 'Choisir le dossier';
         }
-        dNom.textContent = h ? (sous ? `${h.name} / ${sous}` : h.name) : 'Aucun dossier choisi';
-        dAide.textContent = h ? (sous ? `Le dossier « ${sous} » est créé dans « ${h.name} » s’il n’existe pas.` : 'Les fichiers vont directement dans ce dossier.')
-          : 'Choisis où ranger ces fichiers. Le dossier est retenu pour la prochaine fois.';
-        choisir.textContent = h ? 'Choisir un autre dossier' : 'Choisir le dossier';
-        ok.textContent = 'Enregistrer';
         // ce qui sera remplacé : seulement si le poste a déjà le droit de lire ce dossier (sans rien demander)
         let deja = 0;
-        const dd = h && await permis(h, false) ? await sousDe(h, sous, false) : null;
+        const dd = !auDepot && h && await permis(h, false) ? await sousDe(h, sous, false) : null;
         for (const l of lignes) {
           const r = dd && await existe(dd, l.f.nom);
           if (r) deja++;
@@ -216,37 +229,44 @@
       async function choisirDossier() {
         try {
           const nouveau = await window.showDirectoryPicker({ id: ('olda-' + appli).replace(/[^a-z0-9_-]/gi, '-').slice(0, 32), mode: 'readwrite', ...(h ? { startIn: h } : {}) });
-          h = nouveau; await garder(cle, h); dire(''); await montrer();
+          h = nouveau; auDepot = false; await garder(cle, h); dire(''); await montrer();
           return true;
-        } catch (e) { if (e?.name !== 'AbortError') dire('Ce dossier ne peut pas être utilisé : choisis-en un autre.'); return false; }
+        } catch (e) {
+          // jamais en silence (10/12/2026, Charlie : « je fais enregistrer et il ne se passe rien ») : Chrome rend la même AbortError
+          // quand on ferme son choix et quand il refuse le dossier
+          dire(e?.name === 'AbortError' ? 'Aucun dossier choisi. Chrome refuse « Téléchargements », « Bureau » et « Documents » : prends un dossier à l’intérieur.'
+            : 'Ce dossier ne peut pas être utilisé : choisis-en un autre.');
+          return false;
+        }
       }
       const fermer = (r) => { if (fini) return; fini = true; d.close(); d.remove(); fin(r); };
 
       async function enregistrer() {
         if (occupe) return;
-        if (!ecrire) { telecharger(liste); fermer({ ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers: liste.map((f) => f.nom) }); return; }
-        if (!h && !await choisirDossier()) return;
-        if (!await permis(h, true)) { dire('Chrome n’a pas donné l’accès à ce dossier : clique « Enregistrer » et choisis « Autoriser », ou choisis un autre dossier.'); return; }
-        occupe = true; ok.disabled = choisir.disabled = annuler.disabled = true; ok.textContent = 'Enregistrement…'; dire('');
+        if (!auDepot && !ecrire) { telecharger(liste); fermer({ ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers: liste.map((f) => f.nom) }); return; }
+        if (!auDepot && !h && !await choisirDossier()) return;
+        if (!auDepot && !await permis(h, true)) { dire('Chrome n’a pas donné l’accès à ce dossier : clique « Enregistrer » et choisis « Autoriser », ou choisis un autre dossier.'); return; }
+        occupe = true; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = true; ok.textContent = 'Enregistrement…'; dire('');
         try {
-          const dd = await sousDe(h, sous, true);
-          if (!dd) throw new Error(`Le dossier « ${sous} » ne peut pas être créé dans « ${h.name} ».`);
+          const dd = auDepot ? null : await sousDe(h, sous, true);
+          if (!auDepot && !dd) throw new Error(`Le dossier « ${sous} » ne peut pas être créé dans « ${h.name} ».`);
           for (const l of lignes) {
-            const w = await (await dd.getFileHandle(l.f.nom, { create: true })).createWritable();
-            await w.write(l.f.blob); await w.close();
+            if (auDepot) await depot.envoyer(l.f.nom, l.f.blob);
+            else { const w = await (await dd.getFileHandle(l.f.nom, { create: true })).createWritable(); await w.write(l.f.blob); await w.close(); }
             l.e.innerHTML = COCHE; l.e.setAttribute('aria-label', 'Enregistré');
           }
-          const chemin = sous ? `${h.name} / ${sous}` : h.name;
-          setTimeout(() => fermer({ ou: 'dossier', dossier: h.name, chemin, fichiers: liste.map((f) => f.nom) }), 450);   // le temps de voir les coches
+          const chemin = auDepot ? cheminDepot() : sous ? `${h.name} / ${sous}` : h.name;
+          setTimeout(() => fermer({ ou: auDepot ? 'depot' : 'dossier', dossier: auDepot ? depot.ou : h.name, chemin, fichiers: liste.map((f) => f.nom) }), 450);   // le temps de voir les coches
         } catch (e) {
-          occupe = false; ok.disabled = choisir.disabled = annuler.disabled = false; ok.textContent = 'Réessayer';
+          occupe = false; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = false; ok.textContent = 'Réessayer';
           dire(`Pas enregistré : ${e?.message || 'le dossier ne répond pas'}. Rien n’a été perdu, réessaie ou choisis un autre dossier.`);
         }
       }
 
       x.onclick = annuler.onclick = () => { if (!occupe) fermer(null); };
       d.addEventListener('cancel', (e) => { e.preventDefault(); if (!occupe) fermer(null); });
-      choisir.onclick = () => { if (!occupe) choisirDossier(); };
+      choisir.onclick = () => { if (occupe) return; if (ecrire) choisirDossier(); else { auDepot = false; dire(''); montrer(); } };
+      revenir.onclick = () => { if (!occupe) { auDepot = true; dire(''); montrer(); } };
       ok.onclick = enregistrer;
       (async () => {
         if (ecrire) { h = await lire(cle); }
