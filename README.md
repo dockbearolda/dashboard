@@ -67,7 +67,11 @@ Le nom se pose dans le champ tant qu'il est vide ; on le garde ou on le corrige.
 Charlie : « lors de l'enregistrement ou du téléchargement, sur TOUTES les apps la même chose, parfaitement normalisé ; on choisit le
 dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-dashboard.dockbear.workers.dev/enregistrer.js" defer></script>`.
 
-- `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
+- `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli, depot })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
+- `depot` (10/12/2026, Charlie : « on doit choisir où, mais par défaut dans le Dashboard à la racine de la Dropbox, parfaitement classé ») :
+  `{ ou: 'Dropbox', chemin: ['DASHBOARD', 'GABARIT OLDA', 'GAB-19 …'], aide, envoyer: async (nom, blob) => … }`. La fenêtre s'ouvre toujours
+  sur la Dropbox ; « Choisir un autre dossier » ne vaut que pour cette fois. Sans `depot`, rien ne change. Branché : Gabarit OLDA.
+- Un dossier refusé par Chrome (Téléchargements, Bureau, Documents) ou un choix fermé : la fenêtre le dit, jamais de clic sans réponse.
 - La fenêtre montre **les fichiers** (nom entier, poids, ce qui sera remplacé), **le dossier** (le dernier choisi pour cette appli, retenu sur le poste ;
   « Choisir un autre dossier »), puis **Enregistrer** écrit chaque fichier et le coche. Chrome / Edge sur ordinateur ; ailleurs, « Télécharger ».
 - **Plus jamais de `a.download` ni de dossier caché dans une appli** : tout fichier qui part sur le poste passe par cette fenêtre. Le dépôt
