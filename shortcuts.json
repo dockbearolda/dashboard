@@ -1,5 +1,5 @@
 {
-  "rev": 1796947872236,
+  "rev": 1797022483277,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -80,13 +80,6 @@
       "icon": "euro",
       "color": "rouge",
       "since": 1793030196023
-    },
-    {
-      "name": "Trotec Maker",
-      "url": "https://laser.myolda.com/",
-      "icon": "bolt",
-      "color": "rouge",
-      "since": 1795574801805
     },
     {
       "name": "Gabarit OLDA",
