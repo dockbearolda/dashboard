@@ -17,7 +17,7 @@
   const toast = (t, o) => window.oldaMessages?.toast(t, o);
   const myolda = /\.myolda\.com$/.test(location.hostname);
   const PLANNING = myolda ? 'https://planning.myolda.com/' : 'https://planning-olda.dockbear.workers.dev/';
-  const GABARITS = myolda ? 'https://laser.myolda.com/' : 'https://gabarits-laser.dockbear.workers.dev/';
+  const GABARITS = 'https://olda-laser.myolda.com/';   // Gabarit OLDA (laser.myolda.com n'y fait que renvoyer depuis le 10/12/2026)
   const PLANCHE = 'http://127.0.0.1:47831/bat';   // Fast White, sur le poste de Charlie
   const ETAPES = ['Envoyé', 'Modif', 'Validé', 'Payé', 'Production', 'Terminé'];
   const partis = new Set();   // ce qu'on vient de faire : caché jusqu'à ce que la relève le confirme
@@ -96,7 +96,7 @@
         if (c.carte?.id) await api(`/api/suivi/${encodeURIComponent(c.carte.id)}/prevenu`);
         await lu(c); return 'Parfait : la commande part aux archives.';
       } }];
-      case 'laser-valide': return [{ label: 'Ouvrir Trotec Maker', garde: true, fn: () => { ouvrirLien(GABARITS); } }, fait('Vu')];
+      case 'laser-valide': return [{ label: 'Ouvrir Gabarit OLDA', garde: true, fn: () => { ouvrirLien(GABARITS); } }, fait('Vu')];
       case 'laser-note': return [{ label: 'Refaire le BAT', garde: true, fn: () => { ouvrirLien(GABARITS); } }, fait()];
       case 'chiffrage-trotec': return [...wa, fait('Envoyé au client'), ...(c.lien ? [{ label: 'Ouvrir le chiffrage', garde: true, fn: () => { ouvrirLien(c.lien); } }] : [])];
       // Le devis validé : l'auteur crée le BAT (la bulle du devis le règle toute seule quand il est fait) ; Mélina, elle, le sait.
