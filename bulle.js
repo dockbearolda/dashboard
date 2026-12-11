@@ -4,7 +4,8 @@
  *
  * Deux bulles : la discussion et la To Do List (l'orange, à soi seul). La bulle Tâches est partie le
  * 06/12/2026 : les notifications sont devenues des consignes (consignes.js, la page Suivi).
- * Elles flottent au-dessus de l'appli, dans leur propre Shadow DOM (ni ses styles ni ses raccourcis
+ * Si la page a une barre (.ob-barre, ou [data-bulle-barre] dans le Dashboard), elles y sont deux icônes, avant les
+ * réglages, et leur panneau tombe dessous ; sinon elles flottent au-dessus de l'appli. Toujours dans leur propre Shadow DOM (ni ses styles ni ses raccourcis
  * clavier ne fuient dans l'appli, et inversement). Les messages passent par BAT Studio (/api/chat,
  * WebSocket /api/chat/ws). Qui écrit : le prénom choisi sur l'appareil (pas de PIN, choix assumé) ;
  * retenu par appli (localStorage « olda_poste »), repris de « ?poste= » ou du poste de BAT Studio.
@@ -417,6 +418,8 @@
     box-shadow:0 10px 28px rgba(32,41,48,.28); pointer-events:none; opacity:0; transition:opacity .1s; }
   .info.on{ opacity:1; }
   .info b{ display:block; font-weight:700; }
+  /* DANS LA BARRE (11/12/2026) : les icônes de la barre remplacent les pastilles flottantes et le point de rappel. */
+  :host([data-barre]) :is(.chat-orb, .todo-orb, .rappel){ display:none !important; }
   .info span{ display:block; color:rgba(255,255,255,.8); }
   @media (prefers-reduced-motion:reduce){ .info{ transition:none; } }
 
@@ -503,6 +506,8 @@
 
 <div class="info" id="info" aria-hidden="true"></div>`;
   const $ = s => root.querySelector(s);
+  // Les icônes de la barre, si la page en a une (voir « DANS LA BARRE », en bas du fichier).
+  let barreOn = false, barreHote = null, barreChat = null, barreTodo = null;
   const el = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
   const SVG = inner => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
   const avatar = (p, cls) => { const a = el('span', 'avatar' + (cls ? ' ' + cls : '')); a.style.setProperty('--a', p.tint); a.textContent = p.name.charAt(0); a.setAttribute('aria-hidden', 'true'); return a; };
@@ -614,9 +619,10 @@
   const taille = () => chatPos.ouvert ? { w: chatPanel.offsetWidth || 372, h: chatPanel.offsetHeight || 520 } : { w: ORB, h: ORB };
   function borner(){
     const { w, h } = taille(), vw = innerWidth, vh = innerHeight;
-    if (!chatPos.main && !chatPos.ouvert) { const p = placeAppli(); if (p) Object.assign(chatPos, p); }
+    if (barreOn) { if (chatPos.ouvert && !chatPos.main) { const a = sousIcone(barreChat, w); if (a) Object.assign(chatPos, a); } }
+    else if (!chatPos.main && !chatPos.ouvert) { const p = placeAppli(); if (p) Object.assign(chatPos, p); }
     if (chatPos.x == null) { if (chat.hidden || vw < 200 || vh < 200) return; Object.assign(chatPos, enBasADroite(null, w, h)); store.set(LS_CHAT_POS, chatPos); }   // fenêtre pas encore dimensionnée : on attend le resize
-    chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, bordDroit() - w - MARGE));
+    chatPos.x = Math.min(Math.max(MARGE, chatPos.x), Math.max(MARGE, (barreOn ? innerWidth : bordDroit()) - w - MARGE));   // tombé de la barre : sous son icône, au-dessus de la colonne de droite
     chatPos.y = Math.min(Math.max(MARGE, chatPos.y), Math.max(MARGE, vh - h - MARGE));
   }
   // Tout en bas de l'écran (une place d'appli, ou lâchée là), les avatars en ligne passent à gauche de la pastille : dessous, ils seraient coupés.
@@ -628,7 +634,8 @@
     if (ouvrir === chatPos.ouvert) return;
     const vw = innerWidth, vh = innerHeight;
     if (ouvrir) {
-      const droite = chatPos.x + ORB / 2 > vw / 2, bas = chatPos.y + ORB / 2 > vh / 2;
+      if (barreOn) delete chatPos.main;   // depuis la barre : le panneau tombe sous son icône
+      const droite = barreOn || chatPos.x + ORB / 2 > vw / 2, bas = !barreOn && chatPos.y + ORB / 2 > vh / 2;
       chatPos.ouvert = true; chat.classList.remove('is-min');
       const { w, h } = taille();
       chatPanel.style.setProperty('--ox', droite ? '100%' : '0'); chatPanel.style.setProperty('--oy', bas ? '100%' : '0');
@@ -643,7 +650,7 @@
       chatPos.x = droite ? chatPos.x + w - ORB : chatPos.x; chatPos.y = bas ? chatPos.y + h - ORB : chatPos.y;
       placer();
     }
-    garderPos();
+    garderPos(); majBarre();
   }
 
   // --- Glisser : au-delà de 5 px c'est un déplacement, sinon un simple toucher ---
@@ -686,7 +693,7 @@
   chat.addEventListener('transitionend', () => { chat.style.transition = ''; });
   chatOrb.onclick = () => { if (!vientDeGlisser && !appuiLongPris()) basculer(true); };
   $('#chat-x').onclick = () => basculer(false);
-  chatPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculer(false); chatOrb.focus(); } });
+  chatPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculer(false); (barreOn ? barreChat : chatOrb).focus(); } });
   addEventListener('resize', () => { if (!chat.hidden) { appliquerTaille(); placer(); } if (!todo.hidden) placerT(); });
   addEventListener('load', () => { if (!chat.hidden && !chatPos.main) placer(); });   // la place de l'appli, une fois sa page dessinée
   // Le clavier monte ou descend, un champ prend ou perd la main : chaque panneau ouvert se repose.
@@ -835,6 +842,7 @@
     const c = $('#chat-n'); c.hidden = !n || chatPos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
     chatOrb.classList.toggle('has-new', !!n);
     chatOrb.setAttribute('aria-label', n ? `Discussion de l'équipe : ${n} message${n > 1 ? 's' : ''} non lu${n > 1 ? 's' : ''}` : 'Ouvrir la discussion de l’équipe');
+    majBarre();
   }
   function lireTout(){
     const dernier = msgs.filter(m => !m.wait && filDe(m) === chatPour).at(-1);
@@ -1223,7 +1231,7 @@
     const moi = enPause(p.id);
     dnd.setAttribute('aria-pressed', String(moi));
     dnd.title = moi ? `Ne pas déranger jusqu’à ${heure(pauses[p.id])}` : 'Ne pas déranger';
-    $('#chat-lune').hidden = !moi;
+    $('#chat-lune').hidden = !moi; majBarre();
     pauseVue = JSON.stringify(Object.keys(pauses).filter(enPause));
     majEtat(); renderPour(); aLire();
   }
@@ -1248,8 +1256,9 @@
   const tailleT = () => todoPos.ouvert ? { w: todoPanel.offsetWidth || 340, h: todoPanel.offsetHeight || 480 } : { w: ORB_T, h: ORB_T };
   function bornerT(){
     const { w, h } = tailleT(), vw = innerWidth, vh = innerHeight;
+    if (barreOn && todoPos.ouvert && !todoPos.main) { const a = sousIcone(barreTodo, w); if (a) Object.assign(todoPos, a); }
     if (todoPos.x == null) { if (todo.hidden || vw < 200 || vh < 200) return; Object.assign(todoPos, enBasADroite(rectChat(), w, h)); store.set(LS_TODO_POS, todoPos); }   // à gauche de la discussion
-    todoPos.x = Math.min(Math.max(MARGE, todoPos.x), Math.max(MARGE, bordDroit() - w - MARGE));
+    todoPos.x = Math.min(Math.max(MARGE, todoPos.x), Math.max(MARGE, (barreOn ? innerWidth : bordDroit()) - w - MARGE));   // tombé de la barre : sous son icône, au-dessus de la colonne de droite
     todoPos.y = Math.min(Math.max(MARGE, todoPos.y), Math.max(MARGE, vh - h - MARGE));
   }
   function placerT(){ bornerT(); todo.style.transform = `translate3d(${Math.round(todoPos.x)}px,${Math.round(horsClavier(todo, todoPanel, todoPos.y))}px,0)`; }
@@ -1259,7 +1268,8 @@
     if (ouvrir === todoPos.ouvert) return;
     const vw = innerWidth, vh = innerHeight;
     if (ouvrir) {
-      const droite = todoPos.x + ORB_T / 2 > vw / 2, bas = todoPos.y + ORB_T / 2 > vh / 2;
+      if (barreOn) delete todoPos.main;
+      const droite = barreOn || todoPos.x + ORB_T / 2 > vw / 2, bas = !barreOn && todoPos.y + ORB_T / 2 > vh / 2;
       todoPos.ouvert = true; todo.classList.remove('is-min');
       const { w, h } = tailleT();
       todoPanel.style.setProperty('--ox', droite ? '100%' : '0'); todoPanel.style.setProperty('--oy', bas ? '100%' : '0');
@@ -1286,7 +1296,7 @@
     if (!glisseT || e.pointerId !== glisseT.id) return;
     const dx = e.clientX - glisseT.x0, dy = e.clientY - glisseT.y0;
     if (!glisseT.bouge && Math.hypot(dx, dy) < 3) return;
-    if (!glisseT.bouge) { glisseT.bouge = true; todo.classList.add('drag'); todo.style.transition = 'none'; }
+    if (!glisseT.bouge) { glisseT.bouge = true; todoPos.main = 1; todo.classList.add('drag'); todo.style.transition = 'none'; }
     todoPos.x = glisseT.px + dx; todoPos.y = glisseT.py + dy;
     placerT();
   }
@@ -1318,7 +1328,7 @@
   chat.addEventListener('pointerdown', () => devant(chat), true);
   todoOrb.onclick = () => { if (!vientDeGlisserT && !appuiLongPris()) basculerT(true); };
   $('#todo-x').onclick = () => basculerT(false);
-  todoPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculerT(false); todoOrb.focus(); } });
+  todoPanel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); basculerT(false); (barreOn ? barreTodo : todoOrb).focus(); } });
 
   // --- Afficher la To Do List ---
   function majCompteT(){
@@ -1326,6 +1336,7 @@
     c.hidden = !n || todoPos.ouvert; c.textContent = n > 9 ? '9+' : String(n);
     $('#todo-c').textContent = n ? `${n} à faire` : '';
     todoOrb.setAttribute('aria-label', n ? `Ma To Do List : ${n} à faire` : 'Ouvrir ma To Do List');
+    majBarre();
   }
   function ligneT({ texte, projet, detail, quand, qui, fait, cocher, ouvrir, suppr, actions, note }){
     const li = el('li', 'todo-i' + (fait ? ' fait' : ''));
@@ -1448,9 +1459,11 @@
   const ctx = $('#ctx'), rappel = $('#rappel');
   function appliquerCaches(){
     const p = me();
-    chat.hidden = (!p && DASHBOARD) || caches.chat;
-    todo.hidden = !p || caches.todo;
-    rappel.hidden = !(chat.hidden && todo.hidden && (caches.chat || caches.todo));
+    // Dans la barre, rien à cacher : deux icônes ne gênent pas (le menu Cacher ne s'ouvre pas).
+    chat.hidden = (!p && DASHBOARD) || (caches.chat && !barreOn);
+    todo.hidden = !p || (caches.todo && !barreOn);
+    rappel.hidden = barreOn || !(chat.hidden && todo.hidden && (caches.chat || caches.todo));
+    majBarre();
     if (!chat.hidden) placer();
     if (!todo.hidden) placerT();
   }
@@ -1463,6 +1476,7 @@
   const ICO_CACHER = '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 5 10 7a17 17 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17 17 0 0 0 2 12c1 2 5 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
   const ICO_VOIR = '<path d="M2 12c1-2 5-7 10-7s9 5 10 7c-1 2-5 7-10 7S3 14 2 12z"/><circle cx="12" cy="12" r="3"/>';
   function ouvrirCtx(x, y){
+    if (barreOn) return;
     const ligne = (txt, ico, fn) => { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.innerHTML = SVG(ico); b.append(txt); b.onclick = fn; return b; };
     ctx.replaceChildren(
       ligne(caches.todo ? 'Afficher la To Do List' : 'Cacher la To Do List', caches.todo ? ICO_VOIR : ICO_CACHER, () => cacher('todo', !caches.todo)),
@@ -1473,6 +1487,7 @@
     ctx.querySelector('button')?.focus({ preventScroll: true });
   }
   function surClicDroit(e){
+    if (barreOn) return;
     const t = e.composedPath()[0];
     // Dans un champ, ou du texte sélectionné : le menu du navigateur (coller, copier).
     if (t?.closest?.('textarea, input') || String(root.getSelection?.() || getSelection() || '').trim()) return;
@@ -1515,7 +1530,7 @@
   function renderQui(){
     chat.classList.toggle('is-min', !chatPos.ouvert);
     chatEtat.className = 'chat-etat'; chatEtat.textContent = 'Discussion de l’équipe';
-    $('#chat-n').hidden = true; chatOrb.classList.remove('has-new', 'is-live'); chatOrb.querySelector('.chat-en')?.remove();
+    $('#chat-n').hidden = true; chatOrb.classList.remove('has-new', 'is-live'); chatOrb.querySelector('.chat-en')?.remove(); majBarre();
     const t = el('p', 'chat-qui-t'); t.textContent = 'Qui es-tu ?';
     const s = el('p', 'chat-qui-s'); s.textContent = 'Ton prénom signe tes messages. Il reste retenu sur cet appareil.';
     const g = el('div', 'chat-qui');
@@ -1572,7 +1587,7 @@
   }
   function infoMontrer(){
     const c = infoCible, r = c?.isConnected && c.getBoundingClientRect();
-    const l = r && r.width && (c === chatOrb ? infoChat() : c === todoOrb ? infoTodo() : [c.dataset.info]);
+    const l = r && r.width && (c === chatOrb || c === barreChat ? infoChat() : c === todoOrb || c === barreTodo ? infoTodo() : [c.dataset.info]);
     if (!l?.[0]) return infoCacher();
     const [t, ...reste] = l, b = el('b'); b.textContent = t;
     info.replaceChildren(b, ...reste.map(x => { const s = el('span'); s.textContent = x; return s; }));
@@ -1624,7 +1639,99 @@
     });
   }).observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
 
+  // ---------- DANS LA BARRE (11/12/2026, Charlie : « intégrer les bulles de message et la to do list dans la top bar ») ----------
+  // Si la page a une barre, la discussion et la To Do List y deviennent deux icônes : la barre OLDA des applis (.ob-barre),
+  // juste avant la roue des réglages, ou la place qu'une page leur garde, [data-bulle-barre] (le Dashboard, dans sa barre
+  // d'onglets). Leur panneau tombe sous l'icône (on peut toujours le tirer ou l'agrandir). La pastille rouge, le halo du neuf,
+  // la lune « Ne pas déranger » et l'info au survol passent sur l'icône. Barre absente ou cachée (Dashboard sans onglet
+  // ouvert, téléphone) : les pastilles flottantes reviennent, comme avant.
+  const ICO_CHAT = '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/>';
+  const ICO_TODO = '<rect x="5.5" y="4.5" width="13" height="16.5" rx="2.2"/><path d="M9.5 3h5v3h-5z"/><path d="M9 13.2l2.2 2.2 4-4.4"/>';
+  const ICO_LUNE = '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>';
+  // Ouvert depuis la barre : calé sur le bord droit de son icône, juste sous la barre.
+  function sousIcone(b, w){
+    const r = b && b.getBoundingClientRect(); if (!r || !r.width) return null;
+    const barre = barreHote.closest('.ob-barre, .onglets, header, nav') || barreHote;
+    return { x: Math.round(r.right - w), y: Math.round(barre.getBoundingClientRect().bottom + 8) };
+  }
+  function majBarre(){
+    if (!barreHote) return;
+    const suivre = (b, orb, n, ouvert, cachee) => {
+      b.hidden = cachee;
+      const pastille = b.querySelector('.n'); pastille.hidden = n.hidden; pastille.textContent = n.textContent;
+      b.setAttribute('aria-label', orb.getAttribute('aria-label'));
+      b.setAttribute('aria-expanded', String(!!ouvert));
+      b.classList.toggle('neuf', orb.classList.contains('has-new'));
+    };
+    suivre(barreChat, chatOrb, $('#chat-n'), chatPos.ouvert, chat.hidden);
+    suivre(barreTodo, todoOrb, $('#todo-n'), todoPos.ouvert, todo.hidden);
+    barreChat.querySelector('.lune').hidden = $('#chat-lune').hidden;
+  }
+  // Où se pose l'hôte des icônes : la place gardée, sinon juste avant les réglages de la barre (chaque appli a
+  // nommé les siens à sa façon), sinon au bout de la barre. Une barre redessinée par l'appli l'avait emporté : on le repose.
+  const REGLAGES = '.ob-reglages, [data-ob-reglages], #btn-reglages, .nav-reglages, .ob-grand';
+  function accrocher(){
+    if (barreHote.isConnected) return;
+    const place = document.querySelector('[data-bulle-barre]'), barre = !place && document.querySelector('.ob-barre');
+    barreHote.style.marginLeft = '';
+    if (place) place.append(barreHote);
+    else if (barre) {
+      const avant = barre.querySelector(REGLAGES);
+      if (avant) avant.before(barreHote);
+      else { const bout = barre.querySelector('.ob-bout, .ob-actions'); (bout || barre).append(barreHote); if (!bout) barreHote.style.marginLeft = 'auto'; }
+    }
+  }
+  function majMode(){
+    accrocher();
+    const on = barreHote.isConnected && barreHote.getClientRects().length > 0;
+    if (on === barreOn) return;
+    barreOn = on; hote.toggleAttribute('data-barre', on);
+    if (on) { delete chatPos.main; delete todoPos.main; }   // une place tirée à la main d'avant : le panneau retrouve son icône
+    appliquerCaches();
+  }
+  function poserBarre(){
+    if (!document.querySelector('[data-bulle-barre], .ob-barre')) return;
+    barreHote = document.createElement('olda-bulle-barre');
+    const sr = barreHote.attachShadow({ mode: 'open' });
+    sr.innerHTML = `<style>
+      :host{ display:inline-flex; align-items:center; gap:2px; flex:none; }
+      button{ position:relative; width:44px; height:44px; margin:0; padding:0; border:0; border-radius:50%; background:transparent; color:var(--duck, #4A6274);
+        display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:background-color .2s; }
+      button:hover, button[aria-expanded="true"]{ background:var(--duck-voile, rgba(74,98,116,.08)); }
+      button:focus-visible{ outline:none; box-shadow:var(--ring, 0 0 0 3px rgba(107,129,145,.45)); }
+      [hidden]{ display:none !important; }
+      svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+      .n{ position:absolute; top:3px; right:1px; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:var(--pilule, 999px); display:grid; place-items:center;
+        background:#d93025; color:#fff; font-family:'Inter','Segoe UI',system-ui,sans-serif; font-size:var(--fs-mini, 12px); font-weight:700; line-height:1; box-shadow:0 0 0 2px var(--surface, #fff); }
+      .lune{ position:absolute; left:5px; bottom:5px; width:15px; height:15px; border-radius:50%; display:grid; place-items:center; background:#3d3a8c; box-shadow:0 0 0 2px var(--surface, #fff); }
+      .lune svg{ width:9px; height:9px; fill:#fff; stroke:none; }
+      /* Du neuf : le halo qui respire, comme sur la pastille */
+      .neuf::before{ content:""; position:absolute; inset:5px; border-radius:50%; border:2px solid rgba(217,48,37,.45); animation:halo 2.4s ease-out infinite; pointer-events:none; }
+      @keyframes halo{ 0%{ transform:scale(1); opacity:1; } 70%,100%{ transform:scale(1.35); opacity:0; } }
+      @media (prefers-reduced-motion:reduce){ .neuf::before{ animation:none; } }
+    </style>
+    <button type="button" class="chat" aria-expanded="false" aria-label="Ouvrir la discussion de l'équipe">${SVG(ICO_CHAT)}<span class="lune" hidden>${SVG(ICO_LUNE)}</span><span class="n" hidden></span></button>
+    <button type="button" class="todo" aria-expanded="false" aria-label="Ouvrir ma To Do List">${SVG(ICO_TODO)}<span class="n" hidden></span></button>`;
+    barreChat = sr.querySelector('.chat'); barreTodo = sr.querySelector('.todo');
+    // Comme les menus d'une barre : l'un s'ouvre, l'autre se referme (ils tomberaient l'un sur l'autre).
+    barreChat.onclick = () => { if (chatPos.ouvert) basculer(false); else { basculerT(false); basculer(true); devant(chat); } };
+    barreTodo.onclick = () => { if (todoPos.ouvert) basculerT(false); else { basculer(false); basculerT(true); devant(todo); } };
+    // Ce qu'on tape près des icônes ne part pas dans les raccourcis de l'appli ; l'info au survol, tout de suite.
+    for (const t of ['keydown', 'keyup', 'keypress']) sr.addEventListener(t, e => e.stopPropagation());
+    for (const b of [barreChat, barreTodo]) {
+      b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch' && survol.matches) infoViser(b); });
+      b.addEventListener('pointerleave', infoCacher);
+      b.addEventListener('pointerdown', infoCacher);
+    }
+    accrocher();
+    new ResizeObserver(majMode).observe(barreHote);
+    // L'appli redessine sa barre (son contenu remplacé) : l'hôte est parti, on le repose aussitôt.
+    new MutationObserver(() => { if (!barreHote.isConnected) majMode(); }).observe(document.body, { childList: true, subtree: true });
+    majMode();
+  }
+
   (document.body || document.documentElement).append(hote);
+  poserBarre();
   chatRelancer();
   window.oldaBulle = { relancer: chatRelancer, ouvrir: () => basculer(true), todo: () => { basculerT(true); devant(todo); } };
 })();
