@@ -1,5 +1,5 @@
 {
-  "rev": 1796682473581,
+  "rev": 1796947872236,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -29,6 +29,13 @@
       "url": "https://logo.myolda.com/",
       "icon": "brush",
       "color": "ardoise"
+    },
+    {
+      "name": "Nuancier",
+      "url": "https://nuancier.myolda.com/",
+      "icon": "palette",
+      "color": "rose",
+      "since": 1796947872236
     },
     {
       "name": "Stock textile",
