@@ -78,7 +78,7 @@ dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-das
 
 Un seul nom par app, écrit pareil partout : la carte du Dashboard (`shortcuts.json`), le menu OLDA, l'onglet (`Nom · OLDA`), l'en-tête, la recherche, le suivi et le README.
 
-**Base Clients & Projets · BAT Studio · Stock textile · Devis textile · Collections · Logo Maker · Cotes DTF · Pressage · Fast White · Chiffrage · Tarif Laser · Trotec Maker · Gabarit OLDA · Consommables · Planning · Dashboard**
+**Base Clients & Projets · BAT Studio · Stock textile · Devis textile · Collections · Nuancier · Logo Maker · Cotes DTF · Pressage · Fast White · Chiffrage · Tarif Laser · Trotec Maker · Gabarit OLDA · Consommables · Planning · Dashboard**
 
 Les anciens noms (« Gabarits Laser », « Gabarit Trotec », « Planche DTF », « Catalogue OLDA », « Devis rapide », « Logo maker », « Tarif laser »…) sont refusés par `controle-charte.mjs` (règle « ancien nom d'appli », dans toutes les apps). Les adresses, les Workers et les dépôts gardent leur nom technique (`laser.myolda.com`, `catalogue-olda`, `devis-rapide`…) : ils ne se voient pas et des liens clients en dépendent.
 
