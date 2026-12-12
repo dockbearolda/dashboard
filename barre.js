@@ -24,6 +24,21 @@
     mj.src = new URL('mise-a-jour.js', (document.currentScript && document.currentScript.src) || 'https://olda-dashboard.dockbear.workers.dev/barre.js').href;
     mj.defer = true; document.head.appendChild(mj);
   }
+  // LES ERREURS (12/12/2026) : celles de l'appli partent au Dashboard (erreurs.js, à côté de ce fichier). En attendant
+  // qu'il arrive, on retient ici celles du démarrage ; erreurs.js les reprend et nous laisse la main.
+  if (!window.oldaErreurs && !window.__oldaErreursLacher) {
+    var tampon = [];
+    var retenir = function (e) { if (tampon.length < 20) tampon.push(e); };
+    addEventListener('error', retenir); addEventListener('unhandledrejection', retenir);
+    window.__oldaErreursLacher = function () {
+      removeEventListener('error', retenir); removeEventListener('unhandledrejection', retenir);
+      window.__oldaErreursLacher = null;
+      return tampon;
+    };
+    var er = document.createElement('script');
+    er.src = new URL('erreurs.js', (document.currentScript && document.currentScript.src) || 'https://olda-dashboard.dockbear.workers.dev/barre.js').href;
+    er.defer = true; document.head.appendChild(er);
+  }
   var GRAND = '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>';
   var PETIT = '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>';
   var OK = /^(https:\/\/dockbearolda\.github\.io|https:\/\/olda\.myolda\.com|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;

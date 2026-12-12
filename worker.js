@@ -6,6 +6,66 @@
 //   chaque appli charge bulle.js, barre.js, messages.js, fiches.js et olda.css.
 // /olda-bat/api/… → BAT Studio par la liaison de service : la bulle (bulle.js) parle à BAT Studio
 // depuis la même adresse que la page, le cookie Cloudflare Access suit (olda.myolda.com seulement).
+// LES ERREURS DES APPLIS (12/12/2026, T3) : chaque appli envoie ses erreurs JavaScript (erreurs.js, chargé par barre.js).
+// (Pas /erreurs : c'est l'adresse de la page erreurs.html, les assets retirent le « .html ».)
+// - POST /api/erreurs : de toute adresse d'une appli OLDA (l'Origin est vérifié), 6 Ko au plus, 30 par minute et par adresse ;
+//   chacune vit 14 jours dans l'espace KV olda-erreurs (liaison ERREURS), puis s'efface toute seule.
+// - GET /api/erreurs (la liste) et GET /api/erreurs?cle=… (une erreur, avec sa pile) : seulement sur olda.myolda.com
+//   (Cloudflare Access) et en local. L'adresse workers.dev, publique, ne les montre à personne.
+const ORIGINES_ERREURS = /^https:\/\/(([a-z0-9-]+\.)*myolda\.com|olda-dashboard\.dockbear\.workers\.dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const HOTES_PRIVES = ['olda.myolda.com', 'localhost', '127.0.0.1'];
+const VIE_ERREUR = 14 * 24 * 3600;
+const debitErreurs = new Map();   // origine → { minute, n } (par instance du Worker : un frein, pas une garantie)
+const json = (corps, status = 200) => new Response(typeof corps === 'string' ? corps : JSON.stringify(corps), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+});
+const octets = o => new TextEncoder().encode(JSON.stringify(o)).length;
+
+async function erreurs(request, env, url) {
+  if (request.method === 'POST') {
+    const origine = request.headers.get('Origin') || '';
+    if (!ORIGINES_ERREURS.test(origine)) return new Response(null, { status: 403 });
+    const minute = Math.floor(Date.now() / 60000), d = debitErreurs.get(origine);
+    if (d && d.minute === minute && d.n >= 30) return new Response(null, { status: 429 });
+    debitErreurs.set(origine, d && d.minute === minute ? { minute, n: d.n + 1 } : { minute, n: 1 });
+    if (Number(request.headers.get('Content-Length') || 0) > 6000) return new Response(null, { status: 413 });
+    const brut = await request.text();
+    if (brut.length > 6000) return new Response(null, { status: 413 });
+    let e; try { e = JSON.parse(brut); } catch (_) { return new Response(null, { status: 400 }); }
+    if (!e || typeof e !== 'object') return new Response(null, { status: 400 });
+    const t = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const quand = Date.now();
+    // Le résumé, lu par la liste sans ouvrir chaque erreur (les métadonnées KV : 1 024 octets au plus).
+    const resume = { q: quand, ty: t(e.type, 10), p: t(e.page, 120), m: t(e.message, 300), s: t(e.source, 160), l: Number(e.ligne) || 0, po: t(e.poste, 20) };
+    if (!resume.m) return new Response(null, { status: 400 });
+    while (octets(resume) > 1000) {   // des accents partout : on raccourcit le message, puis le fichier, puis la page
+      if (resume.m.length > 40) resume.m = resume.m.slice(0, -20);
+      else if (resume.s.length) resume.s = resume.s.slice(0, -20);
+      else resume.p = resume.p.slice(0, -20);
+    }
+    const cle = 'e:' + String(9e15 - quand).padStart(16, '0') + ':' + crypto.randomUUID().slice(0, 8);   // la plus récente en tête
+    const tout = { ...resume, m: t(e.message, 300), ti: t(e.titre, 80), pile: t(e.pile, 2000), nav: t(e.navigateur, 200), o: origine };
+    await env.ERREURS.put(cle, JSON.stringify(tout), { expirationTtl: VIE_ERREUR, metadata: resume });
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': origine } });
+  }
+  if (!HOTES_PRIVES.includes(url.hostname)) return new Response('Introuvable', { status: 404 });
+  if (request.method !== 'GET') return new Response(null, { status: 405 });
+  const une = url.searchParams.get('cle');
+  if (une !== null) {
+    if (!/^e:\d{16}:[0-9a-f-]{8}$/.test(une)) return new Response('Introuvable', { status: 404 });
+    const v = await env.ERREURS.get(une);
+    return v ? json(v) : new Response('Introuvable', { status: 404 });
+  }
+  const liste = [];
+  let curseur;
+  do {
+    const r = await env.ERREURS.list({ prefix: 'e:', limit: 1000, cursor: curseur });
+    for (const k of r.keys) if (k.metadata) liste.push({ cle: k.name, ...k.metadata });
+    curseur = r.list_complete ? null : r.cursor;
+  } while (curseur && liste.length < 3000);
+  return json(liste);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -69,6 +129,8 @@ export default {
     if (url.pathname.startsWith('/catalogue/')) {
       return env.CATALOGUE.fetch(new Request('https://catalogue.interne' + url.pathname.slice('/catalogue'.length) + url.search, request));
     }
+    // LES ERREURS DES APPLIS (12/12/2026) : erreurs.js les envoie ici, erreurs.html les lit (voir erreurs() plus bas).
+    if (url.pathname === '/api/erreurs') return erreurs(request, env, url);
     // LA VERSION PUBLIÉE (07/12/2026) : mise-a-jour.js la compare à celle de la page ouverte et recharge le Dashboard
     // des collègues à la prochaine absence. Change à chaque « wrangler deploy » (liaison version_metadata).
     if (url.pathname === '/version') {
