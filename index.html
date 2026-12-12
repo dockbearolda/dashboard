@@ -138,6 +138,8 @@
   .famille{ grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:12px 6px 0; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); -webkit-user-select:none; user-select:none; }
   .famille::after{ content:""; flex:1; height:1px; background:var(--line); }
   .famille:first-child{ padding-top:0; }
+  .card-seul{ display:inline-flex; vertical-align:-2px; margin-left:6px; color:var(--faint); }
+  .card-seul svg{ width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   /* FAMILLES REPLIABLES (09/12/2026, planning v2) : un appui sur Textile, Laser, Atelier ou Sites plie ses apps ; pliée, elle dit combien.
      Retenu par poste. L'appli ouverte reste visible même dans une famille pliée. Dans le rail (icônes seules), tout reste déplié. */
   button.famille{ width:100%; min-height:44px; padding:0 6px; border:0; border-radius:var(--radius-mini); background:none; font:inherit;
@@ -818,6 +820,12 @@
   function fillCard(card, s){
     const name = el('div', 'card-name'); name.textContent = s.name || 'Sans nom';
     card.replaceChildren(iconEl(s), name);
+    // TOI SEUL (12/12/2026) : une appli réservée au poste ouvert (Collections, Fast White pour Charlie) le dit, discrètement.
+    if (Array.isArray(s.pour) && s.pour.length === 1 && s.pour[0] === store.raw('olda_poste')) {
+      const m = el('span', 'card-seul'); m.title = 'Visible seulement par toi'; m.setAttribute('aria-label', 'Visible seulement par toi');
+      m.innerHTML = SVG('<rect width="14" height="10" x="5" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>');
+      name.append(m);
+    }
   }
   // Le cœur : le raccourci marqué « hub », sinon celui qui s'appelle Planning.
   function hubIndex(){
@@ -846,12 +854,14 @@
   const LS_MINUTE = 'olda_minute';
   const minuteVue = () => (store.get(LS_MINUTE) || {})[store.raw('olda_poste')] === true;
   function garderMinute(oui){ const m = store.get(LS_MINUTE) || {}; m[store.raw('olda_poste')] = oui; store.set(LS_MINUTE, m); render(); }
-  const FAMILLES = [{ id: 'textile', nom: 'Textile' }, { id: 'laser', nom: 'Laser' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites' }];
+  // LES NOMS DES FAMILLES (12/12/2026, Charlie : « Production textile · Laser et UV · Atelier ») : les mêmes mots que l'atelier.
+  const FAMILLES = [{ id: 'textile', nom: 'Production textile' }, { id: 'laser', nom: 'Laser et UV' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites clients' }];
   const FAMILLE_PAR_ADRESSE = {
     'https://bat.myolda.com/': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
     'https://bat.myolda.com/stock': 'textile', 'https://cotes.myolda.com/': 'textile', 'http://127.0.0.1:47831/': 'textile', 'https://pressage.myolda.com/': 'textile',
     'https://laser.myolda.com/': 'laser', 'https://olda-laser.myolda.com/': 'laser', 'https://tarif-laser.myolda.com/': 'laser', 'https://chiffrage.myolda.com/': 'laser',
-    'https://nuancier.myolda.com/': 'textile', 'https://logo.myolda.com/': 'atelier', 'https://consommables.myolda.com/': 'atelier',
+    'https://nuancier.myolda.com/': 'textile', 'https://logo.myolda.com/': 'textile', 'https://consommables.myolda.com/': 'atelier',
+    'https://planning.myolda.com/': 'atelier',
     'https://myolda.com/': 'sites', 'https://b2b.77.42.85.236.sslip.io': 'sites', 'https://pro.77.42.85.236.sslip.io/': 'sites',
   };
   const familleDe = s => s.famille === 'aucune' ? '' : FAMILLES.some(f => f.id === s.famille) ? s.famille : FAMILLE_PAR_ADRESSE[s.url] || '';
