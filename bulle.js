@@ -106,7 +106,7 @@
   @media (prefers-reduced-motion:reduce){ .chat-orb{ transition:none; } .chat-panel,.chat-m,.chat-n,.chat-orb.has-new::before,dialog[open]{ animation:none; } }
   /* ---------- La bulle : on se parle en direct, flottante au-dessus de tout ---------- */
   .chat{
-    --chat-glass:rgba(255,255,255,.86); --chat-edge:rgba(255,255,255,.85); --vert:#2fcf5f; /* le vert « en ligne » d'Instagram */
+    --chat-glass:rgba(250,251,252,.97); --chat-edge:rgba(255,255,255,.85); --vert:#2fcf5f; /* le vert « en ligne » d'Instagram */
     position:fixed; z-index:35; left:0; top:0;   /* will-change seulement pendant qu'on la tire (plus bas) */
     touch-action:none; user-select:none; -webkit-user-select:none;
   }
@@ -121,8 +121,9 @@
   .chat-orb:hover{ transform:scale(1.05); }
   .chat-orb:active{ cursor:grabbing; }
   .chat-orb svg{ width:24px; height:24px; fill:none; stroke:#fff; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-  /* Du neuf : un halo qui respire doucement, sans clignoter */
-  .chat-orb.has-new::before{ content:""; position:absolute; inset:-4px; border-radius:50%; border:3px solid rgba(217,48,37,.4); animation:chatHalo 2.4s ease-out infinite; pointer-events:none; }
+  /* Du neuf : un halo qui respire trois fois, sans clignoter, puis la pastille rouge suffit
+     (un halo sans fin, laissé des heures sur un message non lu, gardait la carte graphique au travail) */
+  .chat-orb.has-new::before{ content:""; position:absolute; inset:-4px; border-radius:50%; border:3px solid rgba(217,48,37,.4); animation:chatHalo 2.4s ease-out 3; pointer-events:none; }
   /* Le halo grandit et s'efface : transform + opacity seulement, le GPU n'a rien à repeindre (une ombre animée repeignait à chaque image) */
   @keyframes chatHalo{ 0%{ transform:scale(1); opacity:1; } 70%,100%{ transform:scale(1.4); opacity:0; } }
   .chat-orb .chat-n{
@@ -140,8 +141,7 @@
     position:absolute; left:0; top:0; width:min(540px, calc(100vw - 24px)); height:min(540px, calc(100dvh - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px);
     /* Comme WhatsApp : les gens en colonne à gauche, la conversation à droite */
     display:grid; grid-template-columns:minmax(132px, 34%) minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr) auto; overflow:hidden; border-radius:var(--radius-feuille, 24px);
-    background:var(--chat-glass);
-    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);   /* flou léger : il recalcule tout ce qui bouge dessous (le planning) */
+    background:var(--chat-glass);   /* plein, sans flou : re-flouter ce qui bouge dessous (le planning) à chaque image chauffait le Mac */
     box-shadow:inset 0 0 0 1px var(--chat-edge), inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(var(--duck-rgb),.14), 0 2px 8px rgba(32,41,48,.08), 0 30px 70px rgba(var(--ombre-rgb),.3);
     transform-origin:var(--ox,0) var(--oy,0); animation:chatOpen .42s var(--spring);
     user-select:text; -webkit-user-select:text;
@@ -272,7 +272,6 @@
   .chat.drag .chat-panel, .chat.drag .chat-orb{ box-shadow:inset 0 0 0 1px var(--chat-edge), 0 34px 80px rgba(var(--ombre-rgb),.34); }
   .chat.drag .chat-orb{ transform:scale(1.08); }
   .chat.drag{ will-change:transform; }
-  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .chat{ --chat-glass:rgba(250,251,252,.96); } }
   /* Téléphone (30/11/2026) : la colonne des gens mangeait la moitié du panneau et le champ n'avait plus la place d'écrire. */
   @media (max-width:559.98px){
     .chat-panel{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; }
@@ -286,8 +285,7 @@
   }
 
   /* ---------- Message privé à lire : il s'impose, on ne peut que confirmer ---------- */
-  #lire{ width:min(460px, calc(100% - 32px)); margin:auto; border-radius:var(--radius-feuille, 24px); background:rgba(255,255,255,.82);
-    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  #lire{ width:min(460px, calc(100% - 32px)); margin:auto; border-radius:var(--radius-feuille, 24px); background:var(--surface, #fff);
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.8), 0 40px 90px rgba(32,41,48,.35); }
   #lire::backdrop{ background:rgba(32,41,48,.5); }   /* voile sans flou : flouter tout l'écran coûte cher */
   .lire{ display:flex; flex-direction:column; align-items:center; gap:14px; padding:28px 24px 22px; text-align:center; }
@@ -316,7 +314,7 @@
   .todo-orb:hover{ transform:scale(1.05); }
   .todo-orb:active{ cursor:grabbing; }
   .todo-orb svg{ width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .todo-orb.has-new::before{ content:""; position:absolute; inset:-4px; border-radius:50%; border:3px solid rgba(217,48,37,.4); animation:chatHalo 2.4s ease-out infinite; pointer-events:none; }
+  .todo-orb.has-new::before{ content:""; position:absolute; inset:-4px; border-radius:50%; border:3px solid rgba(217,48,37,.4); animation:chatHalo 2.4s ease-out 3; pointer-events:none; }
   .todo-n{ position:absolute; top:-3px; right:-3px; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule, 999px); display:grid; place-items:center;
     background:var(--danger); color:#fff; font-size:var(--fs-mini, 12px); font-weight:700; box-shadow:0 0 0 2px #fff; animation:chatPop .45s var(--spring); }
   .todo-panel{ position:absolute; left:0; top:0; width:min(340px, calc(100vw - 24px)); height:min(480px, calc(100dvh - 24px));
@@ -936,6 +934,9 @@
   function sonder(){
     chatMode = 'sonde'; majEtat(); relire();
     chatSonde = setInterval(() => { if (!document.hidden || Date.now() % 15000 < 2500) relire(); }, 2500);
+    // Le direct retenté chaque minute (12/12/2026) : un seul échec au démarrage (Mac qui sort de veille, réseau
+    // pas encore là) laissait la bulle relever toutes les 2,5 s toute la journée. connecter() arrête la relève.
+    chatRetry = setTimeout(connecter, 60000);
   }
 
   // --- Écrire ---
@@ -1704,8 +1705,8 @@
         background:var(--danger, #c5221f); color:var(--sur-plein, #fff); font-family:'Inter','Segoe UI',system-ui,sans-serif; font-size:var(--fs-mini, 12px); font-weight:700; line-height:1; box-shadow:0 0 0 2px var(--surface, #fff); }
       .lune{ position:absolute; left:5px; bottom:5px; width:15px; height:15px; border-radius:50%; display:grid; place-items:center; background:#3d3a8c; box-shadow:0 0 0 2px var(--surface, #fff); }
       .lune svg{ width:9px; height:9px; fill:#fff; stroke:none; }
-      /* Du neuf : le halo qui respire, comme sur la pastille */
-      .neuf::before{ content:""; position:absolute; inset:5px; border-radius:50%; border:2px solid rgba(217,48,37,.45); animation:halo 2.4s ease-out infinite; pointer-events:none; }
+      /* Du neuf : le halo qui respire trois fois, comme sur la pastille, puis le chiffre rouge suffit */
+      .neuf::before{ content:""; position:absolute; inset:5px; border-radius:50%; border:2px solid rgba(217,48,37,.45); animation:halo 2.4s ease-out 3; pointer-events:none; }
       @keyframes halo{ 0%{ transform:scale(1); opacity:1; } 70%,100%{ transform:scale(1.35); opacity:0; } }
       @media (prefers-reduced-motion:reduce){ .neuf::before{ animation:none; } }
     </style>

@@ -123,3 +123,12 @@ test('aucune animation en boucle dans les feuilles partagées, sauf le squelette
   assert.deepEqual(enBoucle, ['.olda-squelette']);
   assert.doesNotMatch(jetons, /animation[^;]*\binfinite\b/, 'olda.css ne pose aucune animation en boucle');
 });
+
+// La bulle (bulle.js) tourne dans le Dashboard et dans chaque appli : un halo « du neuf » qui respirait sans fin sur un
+// message non lu gardait la carte graphique au travail des heures. Seul le point rouge d'un enregistrement en cours boucle.
+test('bulle.js : rien ne boucle sans fin, sauf le point d’enregistrement', () => {
+  const bulle = readFileSync(new URL('../bulle.js', import.meta.url), 'utf8');
+  const enBoucle = [...bulle.matchAll(/animation:[^;}]*\binfinite\b/g)].map((m) => m[0]);
+  assert.deepEqual(enBoucle, ['animation:chatRec 1.1s ease-in-out infinite']);
+  assert.doesNotMatch(bulle, /backdrop-filter/, 'plus de verre flouté (charte V3) : re-flouter à chaque image chauffe le Mac');
+});

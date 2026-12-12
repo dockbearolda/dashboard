@@ -436,7 +436,7 @@
 .ofi-champ:focus-within{box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)),var(--shadow)}
 .ofi-champ svg{width:18px;height:18px;flex:none;stroke:var(--faint,#63717d);stroke-width:2;fill:none;stroke-linecap:round}
 .ofi-champ input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:var(--fs-texte, 16px);color:var(--ink,#202930)}
-.ofi-panneau{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;max-height:min(70vh,720px);overflow:auto;overscroll-behavior:contain;padding:10px;border-radius:var(--radius,22px);background:var(--glass-strong,rgba(255,255,255,.92));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--card-border,rgba(255,255,255,.7));box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28))}
+.ofi-panneau{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;max-height:min(70vh,720px);overflow:auto;overscroll-behavior:contain;padding:10px;border-radius:var(--radius,22px);background:var(--glass-strong,#fff);border:1px solid var(--card-border,rgba(255,255,255,.7));box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28))}
 @media (max-width:520px){.ofi-pil{display:none}}
 `;
     document.head.appendChild(style);
