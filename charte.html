@@ -38,8 +38,21 @@
 </head>
 <body class="montagne">
 <main>
-  <h1>Charte des applis OLDA</h1>
-  <p class="note">La référence de toutes les applis du Dashboard. Avant d'écrire un bouton, on le prend ici. Sources : <code>olda.css</code> (jetons), <code>olda-composants.css</code> (composants), <code>messages.js</code> (toasts et fenêtres).</p>
+  <h1>Charte des applis OLDA · Montagne V2</h1>
+  <p class="note">La référence de toutes les applis du Dashboard. Avant d'écrire un bouton, on le prend ici. Sources : <code>olda.css</code> (jetons), <code>olda-composants.css</code> (composants), <code>messages.js</code> (fenêtres), <code>barre.js</code> (la barre OLDA).</p>
+
+  <section>
+    <h2>Ce qui change avec la V2 (12/12/2026)</h2>
+    <ul class="note">
+      <li>Les textes secondaires et atténués se lisent : <code>--muted</code> et <code>--faint</code> tiennent 4,5:1 sur la page et sur blanc (avant, 3,2:1). Le rouge tient 4,5:1 sur son fond pâle.</li>
+      <li>Les voiles, survols, ombres et anneaux se calculent depuis les teintes de base : l'habit de Mélina n'oublie plus rien.</li>
+      <li>Les fenêtres (<code>messages.js</code>, Enregistrer) et la discussion prennent les jetons de la page, au lieu de leurs propres couleurs.</li>
+      <li><!-- charte-ok : l'historique -->Une seule mise en page (<code>.olda-coque</code>). Les doublons <code>.m-ecran</code>, <code>.m-col</code>, <code>.m-centre</code> et <code>.m-toast</code> sont retirés.</li>
+      <li>Tout ce qui se clique a son anneau de focus. Le survol n'existe qu'à la souris.</li>
+      <li>Nouveaux : l'écran vide, le squelette de chargement et la pastille « Hors ligne » de la barre.</li>
+      <li>Le contrôle exige <code>&lt;body class="olda-coque montagne"&gt;</code> sur un écran d'appli, refuse les classes retirées et les anciennes teintes en dur. <code>npm test</code> du Dashboard vérifie les contrastes avant chaque déploiement.</li>
+    </ul>
+  </section>
 
   <section>
     <h2>À charger dans chaque appli</h2>
@@ -74,6 +87,9 @@
     <h2>Le bouton « Nouveau »</h2>
     <p class="note">Le même dans toutes les applis, pour créer : Nouveau BAT, Nouveau devis, Nouvelle collection, Nouvelle commande, Nouveau client… <b>En haut à gauche</b>, SEUL dans l'en-tête de la colonne de gauche (86 px de haut, 20 px du bord, centré). Trait pointillé, « + » puis le mot. <code>.olda-nouveau</code> — jamais un autre bouton, jamais plein.</p>
     <div class="olda-cote__tete" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-nouveau"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau devis</button></div>
+  </section>
+
+  <section>
     <h2>Le bouton « Ajouter »</h2>
     <p class="note">Il ajoute un élément à la liste (article, logo…). <b>En haut à gauche</b> : en tête du corps de la colonne de gauche, sous « Nouveau » (et sous l'étape « 1 » s'il y en a une), au-dessus de la liste qu'il remplit. <code>.olda-ajouter</code> en tête de <code>.olda-cote__corps</code> — jamais au pied, le contrôle le vérifie. Une appli sans « Nouveau » le pose dans l'en-tête, à sa place.</p>
     <div class="olda-cote__corps" style="max-width:var(--cote);border:1px solid var(--line-soft)"><button type="button" class="olda-ajouter"><span class="olda-i olda-i--plus" aria-hidden="true"></span>Ajouter un article</button></div>
@@ -111,7 +127,7 @@
 
   <section>
     <h2>Dupliquer, modifier, supprimer : sur la ligne</h2>
-    <p class="note">Des boutons ronds de 44 px (<code>.olda-rond</code>) avec <code>aria-label</code> et <code>title</code>, toujours dans cet ordre. La copie paraît tout de suite sous l'original, puis un toast propose <b>Annuler</b>. Supprimer passe toujours par une confirmation. Au clavier : ⌘D duplique.</p>
+    <p class="note">Des boutons ronds de 44 px (<code>.olda-rond</code>) avec <code>aria-label</code> et <code>title</code>, toujours dans cet ordre. La copie paraît tout de suite sous l'original, nommée « (copie) », et se retire avec Supprimer. Supprimer passe toujours par une confirmation. Au clavier : ⌘D duplique.</p>
     <div id="liste">
       <div class="ligne"><b>Brazier · polo marine</b><span class="olda-pastille olda-pastille--ok">Validé</span>
         <button class="olda-rond" data-act="modifier" aria-label="Modifier" title="Modifier"><span class="olda-i olda-i--modifier"></span></button>
@@ -177,7 +193,8 @@
     <div class="couleurs">
       <div style="background:var(--duck);color:var(--sur-plein)">--duck · action</div>
       <div style="background:var(--ink);color:var(--sur-plein)">--ink · texte</div>
-      <div style="background:var(--muted);color:var(--sur-plein)">--muted</div>
+      <div style="background:var(--muted);color:var(--sur-plein)">--muted · texte secondaire</div>
+      <div style="background:var(--faint);color:var(--sur-plein)">--faint · méta (texte le plus clair permis)</div>
       <div style="background:var(--page)">--page · fond</div>
       <div style="background:var(--ok-bg);color:var(--ok)">--ok</div>
       <div style="background:var(--warn-bg);color:var(--warn)">--warn</div>
@@ -186,11 +203,34 @@
   </section>
 
   <section>
-    <h2>Messages et fenêtres</h2>
-    <p class="note"><!-- charte-ok : la règle elle-même -->Jamais <code>alert()</code>, <code>confirm()</code> ni <code>prompt()</code> : <code>oldaMessages.toast</code>, <code>.confirmer</code>, <code>.choisir</code>, <code>.demander</code>.</p>
+    <h2>Les états d'un écran</h2>
+    <p class="note">Vide : une invitation, pas une excuse. Chargement : un squelette à la taille exacte de ce qui arrive, donc rien ne bouge quand ça arrive. Hors ligne : la barre OLDA pose seule une pastille ambre, rien à écrire dans l'appli.</p>
+    <div class="champs">
+      <div class="olda-carte">
+        <div class="olda-vide">
+          <span class="olda-i olda-i--boite" aria-hidden="true"></span>
+          <p class="olda-vide__titre">Aucune commande en cours</p>
+          <p class="olda-vide__texte">Ajoute un article en haut à gauche pour commencer.</p>
+        </div>
+      </div>
+      <div class="olda-carte" style="display:grid;gap:8px;align-content:start">
+        <div class="olda-squelette" style="height:64px"></div>
+        <div class="olda-squelette" style="height:64px"></div>
+        <span class="olda-squelette olda-squelette--texte"></span>
+      </div>
+    </div>
+    <pre class="bloc"><code>&lt;div class="olda-vide"&gt;
+  &lt;span class="olda-i olda-i--boite" aria-hidden="true"&gt;&lt;/span&gt;
+  &lt;p class="olda-vide__titre"&gt;Aucune commande en cours&lt;/p&gt;
+  &lt;p class="olda-vide__texte"&gt;Ajoute un article en haut à gauche pour commencer.&lt;/p&gt;
+&lt;/div&gt;
+&lt;div class="olda-squelette" style="height: 64px"&gt;&lt;/div&gt;</code></pre>
+  </section>
+
+  <section>
+    <h2>Fenêtres</h2>
+    <p class="note"><!-- charte-ok : la règle elle-même -->Jamais <code>alert()</code>, <code>confirm()</code> ni <code>prompt()</code> : <code>oldaMessages.confirmer</code>, <code>.choisir</code>, <code>.demander</code>. Les toasts ne s'affichent plus depuis le 08/12 : le résultat d'une action reste visible à l'écran (au-dessus de l'action finale).</p>
     <div class="rang">
-      <button class="olda-btn olda-btn--secondaire" id="demo-toast">Toast</button>
-      <button class="olda-btn olda-btn--secondaire" id="demo-erreur">Toast d'erreur</button>
       <button class="olda-btn olda-btn--secondaire" id="demo-confirmer">Confirmer une suppression</button>
     </div>
   </section>
@@ -201,8 +241,6 @@
   document.getElementById('icones').innerHTML = NOMS.map(n => `<div><span class="olda-i olda-i--${n}" style="--taille:24px;color:var(--ink)"></span>${n}</div>`).join('');
 
   const M = window.oldaMessages;
-  document.getElementById('demo-toast').onclick = () => M.toast('Client enregistré');
-  document.getElementById('demo-erreur').onclick = () => M.toast('Pas de connexion — réessayez', { erreur: true });
   document.getElementById('demo-enregistrer').onclick = async () => {
     const v = await M.demander({ titre: 'Enregistrer le BAT', ok: 'Enregistrer le BAT', champs: [
       { nom: 'type', label: 'Type de client', type: 'choix', options: ['ONE SHOT', 'PRO'] },

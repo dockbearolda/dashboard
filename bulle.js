@@ -70,8 +70,7 @@
     --duck:#9a5571; --duck-hover:#884b64; --duck-focus:#c79aad; --ink:#2a2428; --muted:#685b63; --line:#e8dde2;
   }
   .chat, .todo, .ctx, .rappel, dialog, .info{
-    --duck:#4A6274; --duck-hover:#42596A; --duck-focus:#6B8191;
-    --ink:#202930; --muted:#5b6b78; --line:#d6dde3; --danger:#d93025;
+    /* Montagne V2 (12/12/2026) : --duck, --ink, --muted, --line, --danger viennent d'olda.css (ils traversent le shadow DOM) */
     --spring:cubic-bezier(.34,1.56,.64,1); --safe-b:env(safe-area-inset-bottom,0px);
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
     font-size:var(--fs-texte, 16px); line-height:normal; color:var(--ink); font-variant-numeric:tabular-nums; text-align:left;
@@ -1702,7 +1701,7 @@
       [hidden]{ display:none !important; }
       svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
       .n{ position:absolute; top:3px; right:1px; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:var(--pilule, 999px); display:grid; place-items:center;
-        background:#d93025; color:#fff; font-family:'Inter','Segoe UI',system-ui,sans-serif; font-size:var(--fs-mini, 12px); font-weight:700; line-height:1; box-shadow:0 0 0 2px var(--surface, #fff); }
+        background:var(--danger, #c5221f); color:var(--sur-plein, #fff); font-family:'Inter','Segoe UI',system-ui,sans-serif; font-size:var(--fs-mini, 12px); font-weight:700; line-height:1; box-shadow:0 0 0 2px var(--surface, #fff); }
       .lune{ position:absolute; left:5px; bottom:5px; width:15px; height:15px; border-radius:50%; display:grid; place-items:center; background:#3d3a8c; box-shadow:0 0 0 2px var(--surface, #fff); }
       .lune svg{ width:9px; height:9px; fill:#fff; stroke:none; }
       /* Du neuf : le halo qui respire, comme sur la pastille */

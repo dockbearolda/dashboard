@@ -398,13 +398,13 @@
     '.ob-retour:active{background:var(--press,rgba(74,98,116,.12))}',
     '.ob-retour:focus-visible,.ob-olda:focus-visible,.ob-marque .ob-app:focus-visible,.ob-maillon:focus-visible,.ob-app-l:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}',
     '.ob-marque{align-items:center!important}',
-    '.ob-barre>.ob-olda{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:44px;min-width:44px;padding:0 6px 0 8px;margin:0 2px 0 0;border-radius:10px;color:var(--muted,#5b6b78);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
+    '.ob-barre>.ob-olda{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:44px;min-width:44px;padding:0 6px 0 8px;margin:0 2px 0 0;border-radius:10px;color:var(--muted,#4e5d69);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
     '.ob-olda-i{display:inline-grid;place-items:center}',
     '.ob-olda-i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.ob-olda .ob-olda-v{flex:none;width:14px;height:14px;fill:none;stroke:var(--faint,#7d8b96);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}',
+    '.ob-olda .ob-olda-v{flex:none;width:14px;height:14px;fill:none;stroke:var(--faint,#63717d);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}',
     '.ob-olda[aria-expanded="true"]{background:var(--duck-voile,rgba(74,98,116,.08))}',
     '.ob-olda[aria-expanded="true"] .ob-olda-v{transform:rotate(180deg)}',
-    '.ob-marque .ob-app{display:inline-block;min-height:44px;max-width:220px;margin:0 0 0 -4px;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#5b6b78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
+    '.ob-marque .ob-app{display:inline-block;min-height:44px;max-width:220px;margin:0 0 0 -4px;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#4e5d69);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
     '.ob-marque .ob-app span{color:inherit}',
     '.ob-marque .ob-app[aria-current="page"]{color:var(--ink,#202930);font-weight:600}',
     '.ob-chemin{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:44px;overflow:hidden;font-size:var(--fs-note,14px)}',
@@ -412,8 +412,8 @@
     '.ob-chemin ol{display:flex;align-items:center;min-width:0;margin:0;padding:0;list-style:none}',
     '.ob-chemin li{display:flex;align-items:center;min-width:0;flex:0 1 auto}',
     '.ob-chemin li:not(:last-child){flex-shrink:3}',
-    '.ob-chemin li+li::before{content:"";flex:none;width:16px;height:16px;background:var(--faint,#7d8b96);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m9 18 6-6-6-6\'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m9 18 6-6-6-6\'/%3E%3C/svg%3E") center/contain no-repeat}',
-    '.ob-maillon{display:block;box-sizing:border-box;min-width:3em;max-width:220px;height:44px;margin:0;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#5b6b78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
+    '.ob-chemin li+li::before{content:"";flex:none;width:16px;height:16px;background:var(--faint,#63717d);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m9 18 6-6-6-6\'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m9 18 6-6-6-6\'/%3E%3C/svg%3E") center/contain no-repeat}',
+    '.ob-maillon{display:block;box-sizing:border-box;min-width:3em;max-width:220px;height:44px;margin:0;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;line-height:44px;color:var(--muted,#4e5d69);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}',
     'button.ob-maillon{cursor:pointer}',
     '.ob-ici{max-width:340px;color:var(--ink,#202930);font-weight:600}',
     '@media (hover:hover){.ob-retour:hover,.ob-olda:hover,.ob-marque .ob-app:hover,button.ob-maillon:hover{background:var(--hover,rgba(74,98,116,.07));color:var(--ink,#202930)}}',
@@ -430,12 +430,12 @@
     '.ob-app-l:focus-visible{background:var(--hover,rgba(74,98,116,.07))}',
     '.ob-app-l[aria-current="page"]{background:var(--duck-voile,rgba(74,98,116,.08))}',
     '.ob-app-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.ob-app-note{flex:none;font-size:var(--fs-mini,12px);font-weight:600;color:var(--muted,#5b6b78)}',
+    '.ob-app-note{flex:none;font-size:var(--fs-mini,12px);font-weight:600;color:var(--muted,#4e5d69)}',
     '.ob-ico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,var(--c-hi),var(--c-lo));color:#fff;font-size:var(--fs-note,14px);font-weight:700}',
     '.ob-ico svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.ob-ico img{width:100%;height:100%;object-fit:cover}',
     '.ob-apps-filet{height:1px;margin:4px 8px;background:var(--line-soft,#e4e9ed)}',
-    '.ob-apps-att{margin:0;padding:14px 12px;color:var(--muted,#5b6b78)}'
+    '.ob-apps-att{margin:0;padding:14px 12px;color:var(--muted,#4e5d69)}'
   ].join('\n');
   (doc.head || racine).appendChild(style);
 
@@ -474,6 +474,27 @@
     .observe(racine, { childList: true, subtree: true });
 
   if (cadre) window.parent.postMessage({ olda: 'hub-ready' }, '*');
+
+  // HORS LIGNE (Montagne V2, 12/12/2026) : quand le réseau tombe, une pastille ambre « Hors ligne » dans la barre,
+  // la même dans toutes les applis, sans rien leur ajouter. Elle part toute seule au retour du réseau.
+  var styleHL = doc.createElement('style');
+  styleHL.textContent = '.ob-hors-ligne{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;margin-left:auto;border-radius:var(--pilule,999px);'
+    + 'background:var(--warn-bg,#fdf3e5);color:var(--warn,#b45309);font:600 var(--fs-mini,12px)/1 var(--font,Inter,system-ui,sans-serif);white-space:nowrap}'
+    + '.ob-hors-ligne::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}'
+    + '.ob-hors-ligne+.ob-bout,.ob-hors-ligne+.ob-actions{margin-left:8px}';
+  (doc.head || racine).appendChild(styleHL);
+  var majReseau = function () {
+    var b = doc.querySelector('.ob-barre'); if (!b) return;
+    var p = b.querySelector('.ob-hors-ligne');
+    if (navigator.onLine !== false) { if (p) p.remove(); return; }
+    if (p) return;
+    p = doc.createElement('span'); p.className = 'ob-hors-ligne'; p.setAttribute('role', 'status');
+    p.textContent = 'Hors ligne'; p.title = 'Pas de réseau : un enregistrement peut échouer tant qu’il ne revient pas.';
+    var bout = b.querySelector('.ob-bout, .ob-actions');
+    if (bout) b.insertBefore(p, bout); else b.appendChild(p);
+  };
+  addEventListener('online', majReseau); addEventListener('offline', majReseau);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', majReseau); else majReseau();
 
   // LES CONSIGNES (06/12/2026) : le compteur « à faire » de la barre et la voix de la journée (consignes.js),
   // posés dans chaque appli avec la barre, sans rien ajouter aux applis.
