@@ -55,7 +55,7 @@
   :host{ all:initial; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
   .racine{
-    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --filet:var(--line,#d6dde3); --surface:var(--surface,#fff); --survol:var(--hover,#f1f4f6);
+    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --filet:var(--line,#d6dde3); --fond:var(--surface,#fff); --survol:var(--hover,#f1f4f6);
     --ardoise:var(--duck,#4a6274); --ardoise-survol:var(--duck-hover,#42596a); --focus:rgba(var(--duck-focus-rgb,107,129,145),.45); --rouge:var(--danger,#c5221f);   /* Montagne V2 : les jetons d'olda.css (ils traversent le shadow DOM), les valeurs en secours */
     --ressort:cubic-bezier(.34,1.56,.64,1);
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
@@ -65,7 +65,7 @@
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
 
   /* ---------- La fenêtre : la feuille du Dashboard ---------- */
-  dialog{ border:0; padding:0; margin:auto; background:var(--surface); color:var(--encre);
+  dialog{ border:0; padding:0; margin:auto; background:var(--fond); color:var(--encre);
     width:min(440px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
     border-radius:var(--radius-feuille, 24px); box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28)); overflow:hidden; }
   dialog[open]{ display:flex; flex-direction:column; animation:entre .35s var(--ressort); }
@@ -85,7 +85,7 @@
   .champ{ display:grid; gap:6px; }
   .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:var(--faint,#63717d); }   /* l'intitulé de BAT Studio */
   .champ :is(input,select,textarea){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
-    border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
+    border:1px solid var(--filet); background:var(--fond); transition:border-color .2s, box-shadow .2s; }
   .champ textarea{ height:auto; padding:10px 12px; line-height:1.5; resize:vertical; }
   .champ :is(input,select,textarea):focus{ outline:none; border-color:var(--duck-focus,#6b8191); box-shadow:var(--ring-doux,0 0 0 3px rgba(107,129,145,.22)); }
   .champ .erreur{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--rouge); }
