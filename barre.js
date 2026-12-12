@@ -302,7 +302,8 @@
     window.parent.postMessage({ olda: 'fil', maillons: noms }, o);
   }
   function allerMaillon(i) {
-    if (i < 0) { allerAccueil(); return; }
+    // Le nom de l'onglet : l'accueil, si l'appli en a un à elle ou si l'on est plus bas (jamais un rechargement pour rien).
+    if (i < 0) { if (filMontre().length || accueilFn || (nav && nav.appAElle)) allerAccueil(); return; }
     var l = filMontre(), m = l[i];
     if (!m) return;
     if (m.aller || m.href) suivre(m);

@@ -1331,7 +1331,8 @@
     b.append(iconEl(s), n);
     if (url === NOTIFS.url) { b.dataset.notifs = ''; b.append(el('span', 'onglet-bulle')); }
     // L'onglet devant et plus bas que l'accueil de l'appli : son nom y ramène (le premier maillon du fil).
-    b.onclick = () => { if (actif !== id) montrer(id); else if (li.classList.contains('profond')) allerFil(o, -1); };
+    // L'onglet devant : son nom ramène à l'accueil de l'appli, comme son nom dans la barre (« BAT Studio » : un nouveau BAT).
+    b.onclick = () => { if (actif !== id) montrer(id); else if (o) allerFil(o, -1); };
     li.dataset.id = id ?? '';
     li.append(b);
     if (on && o) poserFil(li, o);
