@@ -5,6 +5,7 @@ TABLETTE: non
 La référence : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
 
 - Charger olda.css, olda-composants.css, barre.js et messages.js depuis le Dashboard. Mettre `class="olda-coque montagne"` sur le body.
+- La barre OLDA (`<header class="ob-barre">`) ne porte que le nom de l'appli, son fil (`oldaFil.poser`) et la roue des réglages. Dans le Dashboard, barre.js la masque et l'onglet montre le fil : un outil propre à l'appli va dans ses colonnes, jamais dans la barre (sinon elle reste affichée).
 - Écran à 3 zones, colonnes égales (`--cote` 352/320), en-têtes de 86 px.
   - « Nouveau … » en haut à gauche : toujours `<button class="olda-nouveau">` (trait pointillé, « + », même taille et même forme partout), dans l'en-tête de la colonne de gauche. Jamais un autre bouton, jamais ailleurs, jamais plein. Le contrôle refuse tout bouton « Nouveau/Nouvelle … » qui n'a pas cette classe, ou qui n'est pas le seul enfant de `.olda-cote__tete`.
   - « Ajouter … » (un article, un logo) en haut à gauche : toujours `<button class="olda-ajouter">`, en tête de `.olda-cote__corps` de la colonne de gauche (sous son étape s'il y en a une), au-dessus de la liste. Jamais au pied, contrôlé.

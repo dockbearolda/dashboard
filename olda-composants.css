@@ -441,7 +441,11 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
    LA NAVIGATION (02/12/2026) est posée par barre.js sur toute .ob-marque :
    « ‹ » Retour devant, la maison ⌄ ouvre toutes les apps (hors du fil), le nom de l'appli
    ouvre le fil et ramène à son accueil, et le fil vient de oldaFil.poser([...]) (voir barre.js).
-   Ses styles vivent dans barre.js : les applis sans ce fichier les ont aussi. */
+   Ses styles vivent dans barre.js : les applis sans ce fichier les ont aussi.
+   DANS LE DASHBOARD (12/12/2026), CETTE BARRE DISPARAÎT (barre.js, html.ob-sans-barre) : la barre d'onglets du
+   Dashboard est la seule ; l'onglet porte le nom de l'appli et son fil, sa roue ouvre les réglages de l'appli.
+   Elle ne reste que dans un onglet du navigateur, ou tant qu'elle porte un outil propre à l'appli (à reloger
+   dans ses colonnes : la barre n'est pas un endroit pour les outils d'une appli). */
 .ob-barre {
   position: relative; z-index: 40; box-sizing: border-box; margin: 0;
   height: calc(var(--barre-h) + env(safe-area-inset-top));
