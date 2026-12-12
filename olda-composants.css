@@ -1,5 +1,5 @@
 /* ===========================================================================
-   OLDA — LES COMPOSANTS COMMUNS (01/12/2026)
+   OLDA — LES COMPOSANTS COMMUNS (01/12/2026, Montagne V2 le 12/12/2026)
    ---------------------------------------------------------------------------
    Le même bouton, la même pastille, le même champ, les mêmes icônes dans
    toutes les applis OLDA. Se charge JUSTE APRÈS olda.css (il en prend les
@@ -19,7 +19,17 @@
      Annuler      fermer sans garder               .olda-btn--secondaire
      Supprimer    toujours après oldaMessages.confirmer({ danger: true })
      Dupliquer    bouton rond .olda-i--dupliquer, la copie paraît sous
-                  l'original, puis un toast « … dupliqué » avec « Annuler »
+                  l'original (les toasts ne s'affichent plus depuis le 08/12)
+
+   MONTAGNE V2 (12/12/2026) :
+     · un seul jeu de mise en page : .olda-coque / .olda-trois / .olda-cote (les doublons
+       .m-ecran, .m-col, .m-centre, jamais utilisés, sont retirés) ; .m-toast retiré aussi ;   charte-ok : l'historique
+     · tout ce qui se clique a son anneau de focus (--ring) : segmenté, tuile, menu, récap ;
+     · le survol n'existe qu'à la souris (@media (hover: hover)), partout ;
+     · les durées viennent des jetons --dur-1/2/3 ;
+     · nouveaux : .olda-vide (écran vide), .olda-squelette (chargement sans saut),
+       .olda-hors-ligne (posé par barre.js quand le réseau tombe) ;
+     · prefers-reduced-motion coupe le mouvement dans .olda-coque aussi.
    =========================================================================== */
 
 /* ------------------------------------------------------------ LE BOUTON */
@@ -32,7 +42,7 @@
   white-space: nowrap; text-decoration: none; cursor: pointer;
   background: var(--surface, #fff); color: var(--ink, #202930);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: background-color .2s, border-color .2s, color .2s, opacity .2s, transform .2s var(--spring);
+  transition: background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2), opacity var(--dur-2), transform var(--dur-2) var(--spring);
 }
 .olda-btn:active:not(:disabled) { transform: scale(.97); }
 .olda-btn:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -77,7 +87,7 @@
   width: var(--cible, 44px); height: var(--cible, 44px); padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--muted);
   cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: background-color .2s, color .2s, transform .2s var(--spring);
+  transition: background-color var(--dur-2), color var(--dur-2), transform var(--dur-2) var(--spring);
 }
 .olda-rond:active:not(:disabled) { background: var(--press); transform: scale(.94); }
 .olda-rond:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -121,7 +131,7 @@
   border: 1px solid var(--line); border-radius: var(--radius-champ, 12px);
   background: var(--surface); color: var(--ink);
   font: 400 var(--fs-texte, 16px)/1.3 var(--font);   /* 16 px : pas de zoom sur iPhone */
-  transition: border-color .2s, box-shadow .2s;
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
 }
 textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-champ::placeholder { color: var(--faint); }
@@ -214,10 +224,10 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-aurore {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
-    radial-gradient(circle at 13vmax 5vmax, rgba(66, 133, 244, .24), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 7vmax) 9vmax, rgba(234, 67, 53, .13), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 19vmax) calc(100% - 1vmax), rgba(251, 188, 5, .17), transparent 28vmax),
-    radial-gradient(circle at 9vmax calc(100% - 3vmax), rgba(52, 168, 83, .14), transparent 28vmax);
+    radial-gradient(circle at 13vmax 5vmax, var(--halo-1), transparent 28vmax),
+    radial-gradient(circle at calc(100% - 7vmax) 9vmax, var(--halo-2), transparent 28vmax),
+    radial-gradient(circle at calc(100% - 19vmax) calc(100% - 1vmax), var(--halo-3), transparent 28vmax),
+    radial-gradient(circle at 9vmax calc(100% - 3vmax), var(--halo-4), transparent 28vmax);
 }
 
 /* ------------------------------------------------- LA RECHERCHE (60 px, verre) */
@@ -225,7 +235,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0;
   height: var(--recherche-h); padding: 0 20px;
   background: var(--glass); border: 1px solid var(--card-border); border-radius: var(--radius-recherche);
-  box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s;
+  box-shadow: var(--shadow); transition: border-color var(--dur-2), box-shadow var(--dur-2);
 }
 .olda-recherche:focus-within { border-color: var(--duck-focus); box-shadow: var(--ring), var(--shadow); }
 .olda-recherche .olda-i { --taille: 22px; color: var(--muted); }
@@ -247,7 +257,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   min-height: var(--cible); padding: 0 12px; border: 0; border-radius: var(--radius-champ);
   background: none; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
   font: 400 var(--fs-texte)/1.2 var(--font); -webkit-tap-highlight-color: transparent;
-  transition: background-color .15s, color .15s;
+  transition: background-color var(--dur-1), color var(--dur-1);
 }
 .olda-nav__lien .olda-i { color: var(--muted); }
 .olda-nav__lien:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -266,7 +276,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   min-height: 64px; padding: 8px 8px 8px 20px;
   background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius);
   box-shadow: var(--shadow); color: var(--ink); text-align: left; text-decoration: none;
-  font: inherit; cursor: pointer; transition: box-shadow .2s, border-color .2s, background-color .2s;
+  font: inherit; cursor: pointer; transition: box-shadow var(--dur-2), border-color var(--dur-2), background-color var(--dur-2);
 }
 .olda-ligne:focus-visible { outline: none; box-shadow: var(--ring), var(--shadow); }
 .olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: var(--ring-doux), var(--shadow); }
@@ -292,7 +302,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
   min-height: 64px; padding: 10px 12px 10px 10px; border: 1px solid transparent; border-radius: var(--radius);
   background: var(--element); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s;
+  -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-1), border-color var(--dur-1);
 }
 .olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
@@ -315,7 +325,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
   height: var(--cible); border: 1px dashed var(--line-strong); border-radius: var(--radius);
   background: transparent; color: var(--muted); font: 600 var(--fs-texte)/1 var(--font); cursor: pointer;
-  transition: background-color .15s, border-color .15s, color .15s;
+  transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1);
 }
 .olda-ajouter .olda-i { --taille: 16px; }
 .olda-ajouter:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -394,7 +404,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .ob-fil { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .ob-marque { flex: none; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .ob-marque .ob-olda { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: inherit; text-decoration: none; }
-.ob-marque .ob-olda:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 8px; }
+.ob-marque .ob-olda:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-mini); }
 .ob-marque a.ob-olda:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .ob-marque b { font-weight: 600; color: var(--ink); }
 .ob-marque span { color: var(--muted); }
@@ -419,7 +429,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 /* --------------------------------------------- PLUS ÉTROIT QU'UN ORDINATEUR
    MONTAGNE : jusqu'à 1280 px (Galaxy Tab en paysage), les deux colonnes ÉGALES à 320,
    puis une seule colonne (le téléphone sera repris à part). */
-@media (max-width: 1280px) { :root { --cote: 320px; } .olda-centre { padding: 20px 24px 48px; } }
+@media (max-width: 1280px) { .olda-centre { padding: 20px 24px 48px; } }   /* --cote passe à 320 dans olda.css */
 @media (max-width: 960px) {
   .olda-coque { height: auto; overflow: visible; }
   .olda-trois, .olda-trois--sans-droite { grid-template-columns: minmax(0, 1fr); }
@@ -489,17 +499,6 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 :where(.montagne, .olda-coque) :where(h5, h6, small, code, kbd, samp, pre) { font-size: var(--fs-note); }
 .m-groupe { font-size: var(--fs-mini); font-weight: 600; text-transform: uppercase; letter-spacing: .06em !important; color: var(--faint); }
 
-/* Écran à 3 zones Montagne : colonnes ÉGALES, en-têtes de hauteur fixe */
-.m-ecran { display: grid; grid-template-columns: var(--cote) minmax(0, 1fr) var(--cote); height: calc(100dvh - var(--barre-h)); background: var(--page); }
-.m-col { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
-.m-col--g { border-right: 1px solid var(--line-soft); }
-.m-col--d { border-left: 1px solid var(--line-soft); }
-.m-col__tete { flex: none; height: var(--tete-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--marge-bulle); border-bottom: 1px solid var(--line-soft); }
-.m-col__titre { font-size: var(--fs-titre); font-weight: 600; margin: 0; }
-.m-col__corps { flex: 1; min-height: 0; padding: var(--marge-bulle); display: flex; flex-direction: column; gap: 16px; }
-.m-col__pied { flex: none; padding: 12px var(--marge-bulle) calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
-.m-centre { min-width: 0; min-height: 0; position: relative; display: grid; place-items: center; padding: var(--marge-bulle); }
-
 /* Étapes numérotées */
 .m-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .m-etape { display: flex; align-items: center; gap: 12px; min-height: var(--cible); font-size: var(--fs-texte); color: var(--muted); }
@@ -510,19 +509,24 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 
 /* Contrôle segmenté */
 .m-segmente { display: inline-flex; padding: 3px; gap: 2px; background: var(--duck-voile); border-radius: var(--radius-champ); }
-.m-segmente button { min-height: 38px; padding: 0 14px; border: 0; border-radius: var(--radius-mini); background: transparent; font: 600 var(--fs-note)/1 var(--font); color: var(--muted); cursor: pointer; }
+.m-segmente button { min-height: calc(var(--cible) - 6px); padding: 0 14px; border: 0; border-radius: var(--radius-mini); background: transparent; font: 600 var(--fs-note)/1 var(--font); color: var(--muted); cursor: pointer; transition: background-color var(--dur-1), color var(--dur-1); }   /* 38 + 2 × 3 de bord = 44 au doigt */
 .m-segmente button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pouce); }
+.m-segmente button:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .m-segmente button:not([aria-pressed="true"]):hover { color: var(--ink); } }
 
 /* Tuile de choix */
 .m-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .m-tuile { min-height: var(--cible); padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); font: 600 var(--fs-note)/1.3 var(--font); color: var(--ink); text-align: left; cursor: pointer; }
 .m-tuile[aria-pressed="true"] { border-color: var(--duck); box-shadow: inset 0 0 0 1px var(--duck); background: var(--duck-voile); }
+.m-tuile:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .m-tuile:not([aria-pressed="true"]):hover { border-color: var(--line-strong); background: var(--surface-doux); } }
 @media (pointer: coarse) and (min-width: 768px) { .m-tuile, .m-segmente button { min-height: var(--tuile-tablette); } }
 
 /* Menu */
 .m-menu { min-width: 220px; padding: 6px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-menu); box-shadow: var(--shadow-pop); }
 .m-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--cible); padding: 0 12px; border: 0; border-radius: var(--radius-champ); background: transparent; font: 400 var(--fs-texte)/1.2 var(--font); color: var(--ink); text-align: left; cursor: pointer; }
-.m-menu button:hover { background: var(--hover); }
+@media (hover: hover) { .m-menu button:hover { background: var(--hover); } }
+.m-menu button:focus-visible { outline: none; box-shadow: var(--ring); }
 .m-menu button.m-menu__danger { color: var(--danger); }
 .m-menu hr { border: 0; border-top: 1px solid var(--line-soft); margin: 6px 0; }
 
@@ -534,12 +538,6 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .m-fenetre__pied { display: flex; justify-content: flex-end; gap: 8px; padding: 12px var(--marge-bulle) 16px; border-top: 1px solid var(--line-soft); }
 .m-voile { background: var(--voile); }
 
-/* Message (toast) : en bas, 6 s, une action possible */
-.m-toast { display: inline-flex; align-items: center; gap: 12px; min-height: var(--cible); padding: 6px 6px 6px 16px; background: var(--ink); color: var(--surface); border-radius: var(--pilule); box-shadow: var(--shadow-hover); font-size: var(--fs-note); }
-.m-toast button { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--pilule); background: var(--sur-plein-voile); color: var(--surface); font: 600 var(--fs-note)/1 var(--font); cursor: pointer; }
-.m-toast--ok { background: var(--ok); }
-.m-toast--danger { background: var(--danger); }
-
 /* LE RÉCAP DE L'ENVOI (06/12/2026, Charlie : « dans Envoyer / Récap, rendre accessibles et visualisables rapidement
    le BAT, le devis, le PDF… homogènes sur les 2 applis ») : au pied de la colonne de droite, sous le total, au-dessus
    du résultat et de l'action finale. Quatre tuiles, TOUJOURS dans cet ordre : BAT · Devis · Lien (le lien client) · EBP — des mots courts : une tuile tient sur deux lignes.
@@ -549,9 +547,9 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
      <button type="button" class="m-recap__piece m-recap__piece--ok"><span class="olda-i olda-i--bat"></span>
        <span class="m-recap__nom">BAT</span><span class="m-recap__etat">v2 · validé</span></button> … </div> */
 .m-recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.m-recap__piece { min-width: 0; min-height: var(--cible); display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; column-gap: 4px; row-gap: 1px; padding: 5px 4px; border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); color: var(--ink); font: 600 var(--fs-mini)/1.2 var(--font); text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s; }
-.m-recap__piece:hover { background: var(--surface-doux); border-color: var(--line-strong); }
-.m-recap__piece:focus-visible { outline: 2px solid var(--duck-focus); outline-offset: 2px; }
+.m-recap__piece { min-width: 0; min-height: var(--cible); display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; column-gap: 4px; row-gap: 1px; padding: 5px 4px; border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface); color: var(--ink); font: 600 var(--fs-mini)/1.2 var(--font); text-align: center; text-decoration: none; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+@media (hover: hover) { .m-recap__piece:not(:disabled):hover { background: var(--surface-doux); border-color: var(--line-strong); } }
+.m-recap__piece:focus-visible { outline: none; box-shadow: var(--ring); }
 .m-recap__piece .olda-i { --taille: 14px; color: var(--muted); }
 .m-recap__nom { overflow-wrap: anywhere; }
 .m-recap__etat { grid-column: 1 / -1; font-weight: 400; color: var(--faint); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -566,4 +564,45 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .m-resultat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ok-line); background: var(--ok-bg); color: var(--ok); border-radius: var(--radius-ligne); font-size: var(--fs-note); font-weight: 600; }
 .m-resultat a { color: inherit; }
 
-@media (prefers-reduced-motion: reduce) { .montagne *, .montagne *::before, .montagne *::after { transition: none !important; animation: none !important; } }
+/* ===========================================================================
+   LES ÉTATS D'UN ÉCRAN (Montagne V2, 12/12/2026) — les mêmes dans toutes les applis
+   ---------------------------------------------------------------------------
+   VIDE : une invitation, pas une excuse. Le pictogramme du sujet, une phrase qui
+   dit quoi faire, et si besoin LE bouton qui le fait (jamais plein : le seul
+   bouton plein de l'écran reste l'action finale).
+     <div class="olda-vide">
+       <span class="olda-i olda-i--boite" aria-hidden="true"></span>
+       <p class="olda-vide__titre">Aucune commande en cours</p>
+       <p class="olda-vide__texte">Ajoute un article en haut à gauche pour commencer.</p>
+     </div>
+   CHARGEMENT : un squelette À LA TAILLE de ce qui arrive (même hauteur, même
+   arrondi) : quand le contenu arrive, rien ne bouge (CLS 0). Jamais de toupie seule.
+     <div class="olda-squelette" style="height: 64px"></div>          une carte
+     <span class="olda-squelette olda-squelette--texte"></span>       une ligne de texte
+   HORS LIGNE : posé tout seul par barre.js (une pastille dans la barre OLDA). Rien à écrire.
+   =========================================================================== */
+.olda-vide {
+  box-sizing: border-box; display: grid; justify-items: center; align-content: center; gap: var(--pas-2);
+  min-height: 240px; padding: var(--pas-5) var(--pas-4); text-align: center; color: var(--muted);
+}
+.olda-vide > .olda-i { --taille: 40px; color: var(--line-strong); margin-bottom: var(--pas-2); }
+.olda-vide__titre { margin: 0; font: var(--graisse-note) var(--fs-texte)/var(--ligne-titre) var(--font); color: var(--ink); }
+.olda-vide__texte { margin: 0; max-width: 36ch; font: var(--graisse-texte) var(--fs-note)/var(--ligne-texte) var(--font); color: var(--muted); text-wrap: pretty; }
+.olda-vide > .olda-btn, .olda-vide > .olda-ajouter { margin-top: var(--pas-2); width: auto; padding: 0 var(--marge-bulle); }
+/* Dans une colonne : plus serré */
+.olda-cote .olda-vide { min-height: 160px; padding: var(--pas-4) var(--pas-3); }
+
+.olda-squelette {
+  display: block; box-sizing: border-box; min-height: 16px; border-radius: var(--radius);
+  background: var(--squelette) linear-gradient(90deg, transparent, var(--squelette-reflet), transparent) no-repeat;
+  background-size: 40% 100%; background-position: -40% 0;
+  animation: olda-reflet 1.2s var(--ease) infinite;
+}
+.olda-squelette--texte { display: inline-block; width: 12ch; height: 1em; min-height: 0; border-radius: var(--radius-mini); vertical-align: middle; }
+.olda-squelette--rond { width: var(--cible); height: var(--cible); border-radius: 50%; }
+@keyframes olda-reflet { to { background-position: 140% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .montagne *, .montagne *::before, .montagne *::after,
+  .olda-coque *, .olda-coque *::before, .olda-coque *::after { transition: none !important; animation: none !important; }
+}

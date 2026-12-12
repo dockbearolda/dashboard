@@ -55,8 +55,8 @@
   :host{ all:initial; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
   .racine{
-    --encre:#202930; --encre-2:#5b6b78; --filet:#d6dde3; --surface:#fff; --survol:#f1f4f6;
-    --ardoise:#4A6274; --ardoise-survol:#42596A; --focus:rgba(107,129,145,.45); --rouge:#d93025;
+    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --filet:var(--line,#d6dde3); --surface:var(--surface,#fff); --survol:var(--hover,#f1f4f6);
+    --ardoise:var(--duck,#4a6274); --ardoise-survol:var(--duck-hover,#42596a); --focus:rgba(var(--duck-focus-rgb,107,129,145),.45); --rouge:var(--danger,#c5221f);   /* Montagne V2 : les jetons d'olda.css (ils traversent le shadow DOM), les valeurs en secours */
     --ressort:cubic-bezier(.34,1.56,.64,1);
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
     font-variant-numeric:tabular-nums; color:var(--encre);
@@ -67,9 +67,9 @@
   /* ---------- La fenêtre : la feuille du Dashboard ---------- */
   dialog{ border:0; padding:0; margin:auto; background:var(--surface); color:var(--encre);
     width:min(440px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
-    border-radius:var(--radius-feuille, 24px); box-shadow:0 24px 60px rgba(32,41,48,.28); overflow:hidden; }
+    border-radius:var(--radius-feuille, 24px); box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28)); overflow:hidden; }
   dialog[open]{ display:flex; flex-direction:column; animation:entre .35s var(--ressort); }
-  dialog::backdrop{ background:rgba(32,41,48,.36); }
+  dialog::backdrop{ background:var(--voile,rgba(32,41,48,.36)); }
   @keyframes entre{ from{ opacity:0; transform:translateY(24px) scale(.98); } }
   @media (max-width:560px){
     dialog{ width:100%; max-width:100%; margin:auto 0 0; border-radius:var(--radius-feuille, 24px) var(--radius-feuille, 24px) 0 0; max-height:92dvh; }
@@ -83,11 +83,11 @@
   .corps{ overflow-y:auto; overscroll-behavior:contain; padding:4px 20px 20px; display:grid; gap:16px; }
   .corps p{ font-size:var(--fs-texte, 16px); line-height:1.5; color:var(--encre-2); white-space:pre-line; }
   .champ{ display:grid; gap:6px; }
-  .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:#7d8b96; }   /* l'intitulé de BAT Studio */
+  .champ span{ font-size:var(--fs-note, 14px); font-weight:600; color:var(--faint,#63717d); }   /* l'intitulé de BAT Studio */
   .champ :is(input,select,textarea){ width:100%; height:44px; padding:0 12px; font-size:var(--fs-texte, 16px); border-radius:var(--radius-champ, 12px);
     border:1px solid var(--filet); background:var(--surface); transition:border-color .2s, box-shadow .2s; }
   .champ textarea{ height:auto; padding:10px 12px; line-height:1.5; resize:vertical; }
-  .champ :is(input,select,textarea):focus{ outline:none; border-color:#6B8191; box-shadow:0 0 0 3px rgba(107,129,145,.22); }
+  .champ :is(input,select,textarea):focus{ outline:none; border-color:var(--duck-focus,#6b8191); box-shadow:var(--ring-doux,0 0 0 3px rgba(107,129,145,.22)); }
   .champ .erreur{ font-size:var(--fs-note, 14px); font-weight:400; color:var(--rouge); }
   .champ span .ia{ font-style:normal; font-weight:400; color:var(--encre-2); }
   .tel-suite{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
@@ -104,10 +104,10 @@
     transition:background-color .2s, transform .2s var(--ressort); }
   .btn:active{ transform:scale(.96); }
   .btn:focus-visible,.fermer:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
-  .btn.principal{ background:var(--ardoise); color:#fff; }
+  .btn.principal{ background:var(--ardoise); color:var(--sur-plein,#fff); }
   .btn.principal:hover{ background:var(--ardoise-survol); }
   .btn.principal.danger{ background:var(--rouge); }
-  .btn.principal.danger:hover{ filter:brightness(1.08); }
+  .btn.principal.danger:hover{ background:var(--danger-hover,#a50e0e); }
   .btn.second{ background:transparent; color:var(--ardoise); border-color:var(--filet); }
   .btn.second:hover{ background:var(--survol); }
   @media (prefers-reduced-motion:reduce){ dialog[open]{ transition:none; animation:none; } }

@@ -87,11 +87,11 @@
     background:transparent; font-size:var(--fs-texte, 16px); font-weight:var(--graisse-texte,400); line-height:1.25; text-align:left; overflow-wrap:anywhere; }
   .menu button:hover{ background:var(--hover,rgba(74,98,116,.07)); }
   .menu button:focus-visible{ outline:none; background:var(--hover,rgba(74,98,116,.07)); box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)); }
-  .menu button.danger{ color:var(--danger,#d93025); }
+  .menu button.danger{ color:var(--danger,#c5221f); }
   .menu button.danger:hover{ background:var(--danger-bg,#fce8e6); }
   .menu hr{ border:0; border-top:1px solid var(--line-soft,#e4e9ed); margin:6px 0; }
-  .menu .titre{ padding:8px 12px 6px; font-size:var(--fs-note, 14px); font-weight:var(--graisse-note,600); color:var(--muted,#5b6b78); }
-  .menu .attente{ padding:10px 12px; font-size:var(--fs-texte, 16px); color:var(--muted,#5b6b78); }
+  .menu .titre{ padding:8px 12px 6px; font-size:var(--fs-note, 14px); font-weight:var(--graisse-note,600); color:var(--muted,#4e5d69); }
+  .menu .attente{ padding:10px 12px; font-size:var(--fs-texte, 16px); color:var(--muted,#4e5d69); }
 
   .barre{ position:fixed; z-index:2147481000; left:50%; bottom:calc(16px + env(safe-area-inset-bottom,0px)); transform:translate(-50%, 0);
     display:flex; align-items:center; gap:4px; max-width:calc(100vw - 32px); padding:4px 4px 4px 18px;
@@ -102,9 +102,9 @@
   .barre button{ display:inline-flex; align-items:center; gap:6px; min-height:var(--cible,44px); padding:0 14px; border:0; border-radius:var(--pilule,999px);
     background:transparent; color:var(--duck,#4a6274); font-size:var(--fs-note, 14px); font-weight:var(--graisse-note,600); white-space:nowrap; }
   .barre button:hover{ background:var(--hover,rgba(74,98,116,.07)); }
-  .barre button.danger{ color:var(--danger,#d93025); }
+  .barre button.danger{ color:var(--danger,#c5221f); }
   .barre button.danger:hover{ background:var(--danger-bg,#fce8e6); }
-  .barre button.x{ width:var(--cible,44px); padding:0; justify-content:center; color:var(--muted,#5b6b78); }
+  .barre button.x{ width:var(--cible,44px); padding:0; justify-content:center; color:var(--muted,#4e5d69); }
   .barre button:focus-visible{ outline:none; box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45)); }
   .barre svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
   @media (prefers-reduced-motion:reduce){ .menu{ animation:none; } .barre{ transition:none; } }

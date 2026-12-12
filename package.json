@@ -1,0 +1,10 @@
+{
+  "name": "olda-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'tests/*.test.mjs' && npm run charte",
+    "charte": "node controle-charte.mjs --montagne .",
+    "cf:deploy": "npm test && npx wrangler deploy"
+  }
+}

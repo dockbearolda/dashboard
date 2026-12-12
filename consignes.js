@@ -47,9 +47,9 @@
     '[data-consignes] .ob-suivi{display:flex;width:100%;min-height:44px;margin:8px 0 0}',
     '[data-consignes] .ob-suivi[hidden]{display:none}',
         // La bulle : le nombre de choses à faire, la seule de l'écran (06/12/2026, Charlie : « seule Notifications a des bulles »).
-    '.ob-suivi b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--danger,#d93025);color:#fff;font-size:var(--fs-mini,12px);font-weight:700}',
+    '.ob-suivi b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--danger,#c5221f);color:#fff;font-size:var(--fs-mini,12px);font-weight:700}',
     '.ob-suivi i{width:8px;height:8px;border-radius:50%;background:var(--ok,#1e8e3e)}',
-    '.ob-suivi.ob-calme{color:var(--muted,#5b6b78);font-weight:400}',
+    '.ob-suivi.ob-calme{color:var(--muted,#4e5d69);font-weight:400}',
     '@media (hover:hover){.ob-suivi:hover{background:var(--hover,rgba(74,98,116,.07));border-color:var(--line-strong,#b9c4cc)}}',
     '.ob-suivi:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}',
     '@keyframes ob-suivi-neuf{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}',

@@ -10,3 +10,6 @@ wrangler.jsonc
 README.md
 docs
 test
+package.json
+tests
+node_modules
