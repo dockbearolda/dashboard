@@ -85,6 +85,8 @@ const JETONS_PARTAGES = new RegExp('^\\s*--(?:' + [
   // Montagne V2 (12/12/2026) : seulement les jetons nés en V2. Les autres (durées, écarts, colonnes…), une appli
   // autonome peut les reposer chez elle (une page client sans olda.css) : on ne l'en empêche pas.
   'halo-1', 'halo-2', 'halo-3', 'halo-4', 'squelette', 'squelette-reflet',
+  // Montagne V3 (12/12/2026) : la lueur du fond et celle de l'action principale.
+  'lueur-fond', 'grain', 'lueur-action', 'lueur-action-survol', 'lueur-choisi',
 ].join('|') + ')\\s*:');
 
 const REGLES = [
@@ -163,8 +165,11 @@ const REGLES = [
     conseil: 'un jeton : var(--duck|ink|muted|line|surface|ok|warn|danger…), ou un jeton de l\'appli déclaré une fois',
     test(ligne, sel, f) {
       if (!style(f) || barre(sel) || declareJeton(ligne) || /@font-face|<meta|theme-color|<svg|<path|<rect|<circle|data:image/.test(ligne + sel)) return false;
-      // rgba(var(--teinte), .12) : un jeton et sa transparence, pas une couleur en dur.
-      const l = sansSecours(ligne).replace(/url\([^)]*\)/g, '').replace(/\b(?:rgba?|hsla?)\(\s*var\(--[\w-]+\)\s*(?:,|\/)[^()]*\)/g, 'var()');
+      // rgba(var(--teinte), .12) : un jeton et sa transparence, pas une couleur en dur. Montagne V3 : la syntaxe
+      // relative aussi, rgb(from var(--duck) r g b / .18) ou oklch(from var(--duck) calc(l + .2) c h) : calculée d'un jeton.
+      const l = sansSecours(ligne).replace(/url\([^)]*\)/g, '')
+        .replace(/\b(?:rgba?|hsla?|oklch|oklab)\(\s*from\s+var\(--[\w-]+\)(?:[^()]|\([^()]*\))*\)/g, 'var()')
+        .replace(/\b(?:rgba?|hsla?)\(\s*var\(--[\w-]+\)\s*(?:,|\/)[^()]*\)/g, 'var()');
       if (!/(?:color|background|border|outline|fill|stroke|box-shadow|text-shadow|caret|accent)[\w-]*\s*:/i.test(l)) return false;
       return /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i.test(l);
     },

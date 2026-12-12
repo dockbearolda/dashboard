@@ -22,6 +22,9 @@
                   l'original (les toasts ne s'affichent plus depuis le 08/12)
 
    MONTAGNE V3 (12/12/2026) :
+     · LE MOUVEMENT, le même dans toutes les applis (bloc « LE MOUVEMENT » plus bas) : ouverture,
+       lueur du fond qui dérive, reflet et lueur de l'action principale, relief au survol, menus et
+       listes déroulantes qui s'ouvrent, résultat qui apparaît avec un halo, « + » qui tourne ;
      · les listes sont à plat : un élément de la colonne de gauche n'a plus de fond au repos
        (le survol le montre, le choisi garde son trait d'encre), une ligne du centre est une
        carte pleine sans ombre au repos ; arrondi de ligne (12) au lieu de celui d'une carte ;
@@ -52,7 +55,7 @@
   white-space: nowrap; text-decoration: none; cursor: pointer;
   background: var(--surface, #fff); color: var(--ink, #202930);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2), opacity var(--dur-2), transform var(--dur-2) var(--spring);
+  transition: background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2), opacity var(--dur-2), box-shadow var(--dur-2), translate var(--dur-2) var(--ease), transform var(--dur-2) var(--spring);
 }
 .olda-btn:active:not(:disabled) { transform: scale(.97); }
 .olda-btn:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -60,7 +63,13 @@
 .olda-btn .olda-i { --taille: 18px; }
 
 /* L'action principale de l'écran : une seule par écran */
-.olda-btn--primaire { background: var(--duck); color: var(--sur-plein); }
+.olda-btn--primaire { position: relative; overflow: hidden; isolation: isolate; background: var(--duck); color: var(--sur-plein); box-shadow: var(--lueur-action); }
+/* Le reflet : une lumière passe sur l'action principale quand la souris arrive. */
+.olda-btn--primaire::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(from var(--sur-plein) r g b / .28) 50%, transparent 70%);
+  transform: translateX(-110%);
+}
 .olda-btn--primaire:active:not(:disabled) { background: var(--duck-press); }
 /* L'autre choix : Annuler, Fermer, Choisir un fichier */
 .olda-btn--secondaire { background: var(--surface); border-color: var(--line); color: var(--ink); }
@@ -73,8 +82,9 @@
 .olda-btn--texte.olda-btn--danger { background: transparent; color: var(--danger); }
 
 @media (hover: hover) {
-  .olda-btn--primaire:hover { background: var(--duck-hover); }
-  .olda-btn--secondaire:hover { border-color: var(--line-strong); background: var(--surface-doux); }
+  .olda-btn--primaire:hover { background: var(--duck-hover); box-shadow: var(--lueur-action-survol); translate: 0 -1px; }
+  .olda-btn--primaire:hover::after { transform: translateX(110%); transition: transform var(--dur-reflet) var(--ease); }
+  .olda-btn--secondaire:hover { border-color: var(--line-strong); background: var(--surface-doux); translate: 0 -1px; box-shadow: var(--shadow); }
   .olda-btn--doux:hover { background: var(--press); }
   .olda-btn--danger:hover { background: var(--danger-hover); }
   .olda-btn--texte:hover { background: var(--hover); }
@@ -242,7 +252,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 /* En tête du centre : la recherche et l'action principale, sur une ligne. */
 .olda-centre__tete { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
 .olda-centre__tete > .olda-recherche { flex: 1; }
-.olda-centre__tete > .olda-btn--primaire { min-height: 60px; padding: 0 24px; border-radius: var(--radius-recherche); box-shadow: var(--shadow); }
+.olda-centre__tete > .olda-btn--primaire { min-height: 60px; padding: 0 24px; border-radius: var(--radius-recherche); }
 .olda-titre-page { margin: 0; font: 700 var(--fs-grand)/1.2 var(--font); letter-spacing: -.01em; color: var(--ink); }
 .olda-intertitre {
   margin: 24px 0 8px; font: 600 var(--fs-mini)/1.2 var(--font); color: var(--faint);
@@ -250,15 +260,26 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 }
 .olda-intertitre:first-child { margin-top: 0; }
 
-/* Le fond à halos du Dashboard, derrière tout : <div class="olda-aurore" aria-hidden="true"></div> */
-.olda-aurore {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(circle at 13vmax 5vmax, var(--halo-1), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 7vmax) 9vmax, var(--halo-2), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 19vmax) calc(100% - 1vmax), var(--halo-3), transparent 28vmax),
-    radial-gradient(circle at 9vmax calc(100% - 3vmax), var(--halo-4), transparent 28vmax);
+/* LA LUEUR DU FOND (V3, vivante) : derrière tout, elle apparaît en fondu puis dérive lentement.
+   Une page montagne l'a d'office (body::before) ; <div class="olda-aurore" aria-hidden="true"></div>
+   la pose à un endroit précis. Une page qui n'en veut pas (un nuancier : les couleurs doivent rester
+   justes) : <body class="montagne" data-lueur="non">. Elle se voit là où le fond de page se voit. */
+.olda-aurore { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.olda-aurore::before,
+:where(body.montagne:not([data-lueur="non"]):not(:has(> .olda-aurore, > .aurora)))::before {
+  content: ""; position: absolute; inset: -6vmax; pointer-events: none;
+  background: var(--lueur-fond);
+  animation: olda-lueur-entree 1.4s var(--ease) both, olda-lueur-derive var(--dur-lueur) ease-in-out 1.4s infinite alternate;
+  will-change: transform;
 }
+:where(body.montagne:not([data-lueur="non"]):not(:has(> .olda-aurore, > .aurora)))::before { position: fixed; z-index: -1; }
+@keyframes olda-lueur-entree { from { opacity: 0; } }
+@keyframes olda-lueur-derive {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(2.5vmax, 1.5vmax, 0) scale(1.04); }
+  100% { transform: translate3d(-2vmax, 2.5vmax, 0) scale(1.02); }
+}
+@media print { .olda-aurore, :where(body.montagne)::before { display: none; } }
 
 /* ------------------------------------------------- LA RECHERCHE (60 px, verre) */
 .olda-recherche {
@@ -306,14 +327,14 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   min-height: 64px; padding: 8px 8px 8px 20px;
   background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius-ligne);
   box-shadow: none; color: var(--ink); text-align: left; text-decoration: none;
-  font: inherit; cursor: pointer; transition: box-shadow var(--dur-2), border-color var(--dur-2), background-color var(--dur-2);
+  font: inherit; cursor: pointer; transition: box-shadow var(--dur-2), border-color var(--dur-2), background-color var(--dur-2), translate var(--dur-2) var(--ease);
 }
 .olda-ligne:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: var(--ring-doux); }
 .olda-ligne__nom { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .olda-ligne__note { flex: 1; min-width: 0; font-size: var(--fs-note); color: var(--muted); }
 .olda-ligne__fin { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
-@media (hover: hover) { .olda-ligne:hover { border-color: var(--line); box-shadow: var(--shadow); } }
+@media (hover: hover) { .olda-ligne:hover { border-color: var(--line); box-shadow: var(--shadow-hover); translate: 0 -1px; } }
 
 /* ------------------------------ L'ÉLÉMENT (colonne de gauche, comme BAT Studio)
    Charlie : « à gauche, les projets en gros, les articles comme dans BAT Studio ».
@@ -333,10 +354,11 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
   box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
   min-height: 64px; padding: 10px 12px 10px 10px; border: 1px solid transparent; border-radius: var(--radius-ligne);
   background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-1), border-color var(--dur-1);
+  -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-1), border-color var(--dur-1), box-shadow var(--dur-2), transform var(--dur-2) var(--spring);
 }
+.olda-element:active { transform: scale(.985); }
 .olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
-.olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
+.olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); box-shadow: var(--lueur-choisi); }
 @media (hover: hover) { .olda-element:hover { background: var(--element); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
 .olda-element__vignette {
   flex: none; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden;
@@ -602,6 +624,10 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .m-resultat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ok-line); background: var(--ok-bg); color: var(--ok); border-radius: var(--radius-ligne); font-size: var(--fs-note); font-weight: 600; }
 .m-resultat a { color: inherit; }
 .m-resultat[hidden] { display: none; }   /* V2 : son display:flex l'emportait sur hidden (le modèle le pose caché) */
+/* V3 : il apparaît (monte, se dévoile) et un halo vert s'élargit puis s'efface : « c'est fait ». */
+.m-resultat:not([hidden]) { animation: olda-resultat-entree var(--dur-3) var(--ease) both, olda-resultat-halo 1.1s var(--ease) .1s both; }
+@keyframes olda-resultat-entree { from { opacity: 0; translate: 0 6px; } }
+@keyframes olda-resultat-halo { from { box-shadow: 0 0 0 0 rgb(from var(--ok) r g b / .35); } to { box-shadow: 0 0 0 12px rgb(from var(--ok) r g b / 0); } }
 
 /* ===========================================================================
    LES ÉTATS D'UN ÉCRAN (Montagne V2, 12/12/2026) — les mêmes dans toutes les applis
@@ -641,7 +667,52 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-squelette--rond { width: var(--cible); height: var(--cible); border-radius: 50%; }
 @keyframes olda-reflet { to { background-position: 140% 0; } }
 
+/* ===========================================================================
+   LE MOUVEMENT (Montagne V3, 12/12/2026) — le même dans toutes les applis
+   ---------------------------------------------------------------------------
+   Charlie : « des animations qui rendent haut de gamme, appliquées un peu partout ».
+   Règles : transform et opacity seulement (la carte graphique, pas de saccade), rien
+   ne retarde un geste, rien ne rejoue quand une appli redessine une liste (pas
+   d'animation à l'insertion d'une ligne), prefers-reduced-motion coupe tout.
+     · OUVERTURE : la barre descend, les colonnes montent l'une après l'autre ;
+     · LUEUR : le fond apparaît en fondu puis dérive (plus haut, LA LUEUR DU FOND) ;
+     · ACTION PRINCIPALE : sa lueur, un reflet qui passe au survol, un léger relief ;
+     · SURVOL : une ligne et un bouton secondaire se soulèvent d'un pixel ;
+     · OUVRIR : un menu, une liste déroulante, un volet se déplient depuis leur bouton ;
+     · RÉSULTAT : il monte et un halo vert s'élargit (plus haut, .m-resultat) ;
+     · GESTES : le « + » d'Ajouter et de Nouveau tourne, la roue des réglages tourne ;
+     · DÉTAILS : sélection de texte, curseur et cases à cocher aux couleurs de l'appli.
+   =========================================================================== */
+@keyframes olda-entree { from { opacity: 0; translate: 0 10px; } }
+@keyframes olda-entree-barre { from { opacity: 0; translate: 0 -8px; } }
+@keyframes olda-deplie { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* L'OUVERTURE : une fois, au chargement de la page (la coque ne se redessine pas). */
+  :where(.montagne) .ob-barre { animation: olda-entree-barre var(--dur-entree) var(--ease) both; }
+  :where(.montagne) .olda-trois > *, :where(body.montagne) > main { animation: olda-entree var(--dur-entree) var(--ease) both; }
+  :where(.montagne) .olda-trois > :nth-child(2) { animation-delay: 70ms; }
+  :where(.montagne) .olda-trois > :nth-child(3) { animation-delay: 140ms; }
+  /* OUVRIR : depuis le bouton qui l'ouvre. */
+  .m-menu { transform-origin: top; animation: olda-deplie var(--dur-2) var(--ease) both; }
+  select.olda-champ::picker(select) { transform-origin: top; transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), overlay var(--dur-2) allow-discrete, display var(--dur-2) allow-discrete; }
+  select.olda-champ::picker(select):not(:popover-open) { opacity: 0; transform: translateY(-4px) scale(.98); }
+  @starting-style { select.olda-champ::picker(select):popover-open { opacity: 0; transform: translateY(-4px) scale(.98); } }
+  /* GESTES : le « + » tourne d'un quart, la roue des réglages d'un sixième. */
+  :is(.olda-ajouter, .olda-nouveau) .olda-i { transition: transform var(--dur-3) var(--spring); }
+  .ob-outil svg { transition: transform var(--dur-3) var(--spring); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.olda-ajouter, .olda-nouveau):hover .olda-i--plus { transform: rotate(90deg); }
+  .ob-outil:is([aria-label*="églage"], [title*="églage"]):hover svg { transform: rotate(60deg); }
+  .olda-rond:hover .olda-i { transform: scale(1.08); }
+  .olda-rond .olda-i { transition: transform var(--dur-2) var(--spring); }
+}
+/* DÉTAILS : la sélection, le curseur et les cases prennent la teinte de l'appli (l'habit les suit). */
+:where(.montagne, .olda-coque) { accent-color: var(--duck); caret-color: var(--duck); }
+:where(.montagne, .olda-coque) ::selection { background: rgb(from var(--duck) r g b / .18); }
+
 @media (prefers-reduced-motion: reduce) {
+  .olda-aurore::before, :where(body.montagne)::before { animation: none !important; }
   .montagne *, .montagne *::before, .montagne *::after,
   .olda-coque *, .olda-coque *::before, .olda-coque *::after { transition: none !important; animation: none !important; }
 }

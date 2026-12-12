@@ -70,3 +70,44 @@ test('les nuances se calculent depuis la teinte de base', () => {
   assert.equal(racine.glass, 'var(--surface)');
   for (const n of ['halo-1', 'halo-2', 'halo-3', 'halo-4']) assert.doesNotMatch(racine[n], /\d+,\s*\d+,\s*\d+/, `--${n} : plus de couleur en dur`);
 });
+
+// Montagne V3 (12/12/2026) : la lueur du fond est plus forte (deux teintes) et dérive, donc un texte peut
+// passer sur son cœur. --ink, --muted et --faint doivent tenir 4,5:1 sur la page teintée par chaque lueur.
+const hexRgb = (h) => { const x = h.replace('#', ''); const f = x.length === 3 ? [...x].map((c) => c + c).join('') : x; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255); };
+const versLin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const versSrgb = (v) => Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+const enOklch = ([r, g, b]) => {
+  [r, g, b] = [r, g, b].map(versLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180) / Math.PI];
+};
+const depuisOklch = ([L, C, H]) => {
+  const a = C * Math.cos((H * Math.PI) / 180), b = C * Math.sin((H * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(versSrgb);
+};
+const versHex = (c) => '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+// rgb(from var(--x) r g b / a) ou oklch(from var(--x) calc(l + dl) calc(c + dc) calc(h - dh) / a) → [couleur, alpha]
+const lueur = (j, v) => {
+  let m = v.match(/^rgb\(from var\(--([\w-]+)\) r g b \/ ([.\d]+)\)$/);
+  if (m) return [hexRgb(blanc(j[m[1]])), +m[2]];
+  m = v.match(/^oklch\(from var\(--([\w-]+)\) calc\(l ([+-]) ([.\d]+)\) calc\(c ([+-]) ([.\d]+)\) calc\(h ([+-]) ([.\d]+)\) \/ ([.\d]+)\)$/);
+  assert.ok(m, `lueur illisible pour le test : ${v}`);
+  const [L, C, H] = enOklch(hexRgb(blanc(j[m[1]])));
+  const sg = (s, x) => (s === '+' ? +x : -x);
+  return [depuisOklch([L + sg(m[2], m[3]), C + sg(m[4], m[5]), H + sg(m[6], m[7])]), +m[8]];
+};
+for (const [habit, j] of [['par défaut', racine], ['Mélina', melina]]) {
+  test(`les textes se lisent sur le cœur de chaque lueur — habit ${habit}`, () => {
+    const page = hexRgb(j.page);
+    for (const h of ['halo-1', 'halo-2', 'halo-3', 'halo-4']) {
+      const [c, a] = lueur(j, j[h]);
+      const fond = versHex(page.map((v, i) => v * (1 - a) + c[i] * a));
+      for (const t of ['ink', 'muted', 'faint']) {
+        const r = contraste(blanc(j[t]), fond);
+        assert.ok(r >= 4.5, `--${t} sur la page sous --${h} (${fond}) : ${r.toFixed(2)}:1 (il faut 4,5)`);
+      }
+    }
+  });
+}
