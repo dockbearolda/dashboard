@@ -54,6 +54,19 @@ test('cinq tailles de texte, pas une de plus', () => {
 });
 
 test('l\'habit de Mélina ne recopie plus les jetons calculés', () => {
-  const recopies = Object.keys(bloc('html[data-habit="melina"] {')).filter((n) => /^(?:hover|press|shadow|shadow-hover|ring|ring-doux|duck-voile|element)$/.test(n));
+  const recopies = Object.keys(bloc('html[data-habit="melina"] {')).filter((n) => /^(?:hover|press|shadow|shadow-hover|ring|ring-doux|duck-voile|duck-hover|duck-press|element|glass|glass-strong|halo-\d)$/.test(n));
   assert.deepEqual(recopies, []);
+});
+
+// Montagne V3 (12/12/2026) : quatre arrondis qu'on distingue à l'œil, plus de verre ni de lueurs de couleur.
+test('quatre arrondis, pas un de plus (pilule, 20, 12, 8)', () => {
+  const valeurs = new Set(Object.entries(racine).filter(([n]) => n === 'pilule' || n.startsWith('radius')).map(([, v]) => v));
+  assert.deepEqual([...valeurs].sort(), ['12px', '20px', '8px', '999px']);
+});
+
+test('les nuances se calculent depuis la teinte de base', () => {
+  for (const n of ['duck-hover', 'duck-press', 'duck-voile', 'hover', 'press', 'element', 'element-hover', 'ring', 'ring-doux', 'voile', 'halo-1'])
+    assert.match(racine[n], /from var\(--/, `--${n} doit se calculer (from var(--…)) : ${racine[n]}`);
+  assert.equal(racine.glass, 'var(--surface)');
+  for (const n of ['halo-1', 'halo-2', 'halo-3', 'halo-4']) assert.doesNotMatch(racine[n], /\d+,\s*\d+,\s*\d+/, `--${n} : plus de couleur en dur`);
 });

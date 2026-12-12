@@ -1,5 +1,5 @@
 /* ===========================================================================
-   OLDA — LES JETONS COMMUNS · CHARTE MONTAGNE V2 (26/11/2026, Montagne le 05/12/2026, V2 le 12/12/2026)
+   OLDA — LES JETONS COMMUNS · CHARTE MONTAGNE V3 (26/11/2026, Montagne le 05/12/2026, V2 et V3 le 12/12/2026)
    (charte-ok: fichier — la SOURCE des jetons : c'est ici qu'ils se déclarent.)
    ---------------------------------------------------------------------------
    La SEULE source des couleurs, ombres, rayons et police de toutes les applis
@@ -14,8 +14,22 @@
    Rien ici que des variables : aucune règle, aucun sélecteur d'élément.
    Les composants (bouton, bouton rond, pastille, champ, icônes) sont dans
    olda-composants.css, chargé juste après. Les voir en vrai : charte.html.
-   Changer une valeur ici la change dans TOUTES les applis au prochain chargement :
-   « npm test » du Dashboard (contrôle + jetons) passe avant chaque « npm run cf:deploy ».
+   Changer une valeur ici la change dans TOUTES les applis : la feuille gardée par le navigateur
+   s'affiche tout de suite et se met à jour derrière (stale-while-revalidate, worker.js), donc le
+   changement se voit au chargement d'après. « npm test » du Dashboard (contrôle + jetons) passe
+   avant chaque « npm run cf:deploy ».
+
+   MONTAGNE V3 (12/12/2026) — ce qui a changé :
+     · plus de verre ni de quatre lueurs : les cartes sont pleines (--glass = --surface) et le
+       fond n'a plus qu'une lueur d'ardoise. Les quatre couleurs du logo Google se lisaient comme
+       des états (rouge, vert, orange) et le texte atténué tombait à 4,4:1 sur le verre du halo bleu ;
+     · quatre arrondis qu'on distingue (pilule, 20, 12, 8) au lieu de sept : les anciens noms
+       restent et pointent vers ces quatre ;
+     · ombres plus légères : la carte pleine a son bord (--card-border = --line-soft) ;
+     · les nuances se calculent depuis la teinte de base (syntaxe relative, OKLCH pour le survol
+       et l'appui) : un habit ne change que ses teintes de base, sans triplet à recopier.
+       Les triplets --…-rgb restent pour les applis qui les appellent : ne plus en ajouter,
+       écrire rgb(from var(--duck) r g b / .08).
 
    MONTAGNE V2 (12/12/2026) — ce qui a changé :
      · le texte atténué (--faint) et le texte secondaire (--muted) se lisent enfin
@@ -31,16 +45,16 @@
 :root {
   /* ---------------------------------------------- L'ARDOISE : ce qui agit */
   --duck: #4a6274;
-  --duck-hover: #42596a;
-  --duck-press: #384c5b;
+  --duck-hover: oklch(from var(--duck) calc(l - .035) c h);   /* calculés : un habit n'a que --duck à poser */
+  --duck-press: oklch(from var(--duck) calc(l - .08) c h);
   --duck-focus: #6b8191;
-  --duck-focus-rgb: 107, 129, 145;   /* le même, pour une transparence : rgba(var(--duck-focus-rgb), .45) */
-  --duck-rgb: 74, 98, 116;
-  --duck-voile: rgba(var(--duck-rgb), .08);   /* fond doux d'une action secondaire, d'un choix */
+  --duck-focus-rgb: 107, 129, 145;   /* ancien triplet, gardé pour les applis : écrire rgb(from var(--duck-focus) r g b / .45) */
+  --duck-rgb: 74, 98, 116;           /* ancien triplet, gardé pour les applis */
+  --duck-voile: rgb(from var(--duck) r g b / .08);   /* fond doux d'une action secondaire, d'un choix */
 
   /* ------------------------------------------------------------ L'ENCRE */
   --ink: #202930;        /* texte principal */
-  --ink-rgb: 32, 41, 48; /* le même, pour un filet ou une ombre : rgba(var(--ink-rgb), .07) */
+  --ink-rgb: 32, 41, 48; /* ancien triplet, gardé pour les applis : écrire rgb(from var(--ink) r g b / .07) */
   --muted: #4e5d69;      /* texte secondaire, intitulés (6,3:1 sur la page) */
   --faint: #63717d;      /* atténué : repères, méta (4,6:1 sur la page, le plus clair permis pour un texte) */
 
@@ -53,14 +67,14 @@
   --page: #f4f6f8;                         /* le fond sous les halos (= theme-color) */
   --surface: #fff;
   --surface-rgb: 255, 255, 255;            /* le même, pour un verre ou un reflet : rgba(var(--surface-rgb), .85) */
-  --glass: rgba(255, 255, 255, .62);       /* le verre des cartes et de la recherche */
-  --glass-strong: rgba(255, 255, 255, .78);
-  --card-border: rgba(255, 255, 255, .7);
-  --hover: rgba(var(--duck-rgb), .07);      /* survol d'une ligne, d'un outil */
-  --press: rgba(var(--duck-rgb), .12);      /* appui */
+  --glass: var(--surface);                 /* V3 : plus de verre, les cartes sont pleines (le nom reste pour les applis) */
+  --glass-strong: var(--surface);
+  --card-border: var(--line-soft);         /* le bord d'une carte pleine posée sur la page */
+  --hover: rgb(from var(--duck) r g b / .07);   /* survol d'une ligne, d'un outil */
+  --press: rgb(from var(--duck) r g b / .12);   /* appui */
   --surface-doux: #f8fafb;                  /* survol d'un bouton blanc, bande paire */
-  --element: rgba(var(--duck-rgb), .05);    /* le fond d'une carte d'élément au repos */
-  --element-hover: rgba(var(--duck-rgb), .09);  /* … au survol */
+  --element: rgb(from var(--duck) r g b / .05);        /* le fond doux d'un élément (survol d'une ligne à plat) */
+  --element-hover: rgb(from var(--duck) r g b / .09);  /* … plus marqué */
   --sur-plein: #fff;                        /* l'encre posée SUR un fond plein (ardoise, rouge, encre) */
   --sur-plein-voile: rgba(255, 255, 255, .14);  /* un bouton posé sur un fond plein (le message) */
 
@@ -73,36 +87,38 @@
   --danger: #c5221f; --danger-bg: #fce8e6; --danger-line: #f4b6b0; --danger-hover: #a50e0e;   /* 4,9:1 sur son fond pâle */
 
   /* --------------------------------------------------------- LES OMBRES */
-  --shadow: 0 1px 2px rgba(var(--ink-rgb), .04), 0 10px 26px rgba(var(--duck-rgb), .10);
-  --shadow-hover: 0 4px 10px rgba(var(--ink-rgb), .06), 0 22px 46px rgba(var(--duck-rgb), .18);
-  --shadow-pop: 0 24px 60px rgba(var(--ink-rgb), .28);
-  --ring: 0 0 0 3px rgba(var(--duck-focus-rgb), .45);       /* l'anneau de focus */
-  --ring-doux: 0 0 0 3px rgba(var(--duck-focus-rgb), .22);  /* l'anneau d'une ligne choisie */
+  --shadow: 0 1px 2px rgb(from var(--ink) r g b / .05), 0 4px 14px rgb(from var(--duck) r g b / .07);
+  --shadow-hover: 0 2px 6px rgb(from var(--ink) r g b / .06), 0 12px 30px rgb(from var(--duck) r g b / .12);
+  --shadow-pop: 0 24px 60px rgb(from var(--ink) r g b / .28);
+  --ring: 0 0 0 3px rgb(from var(--duck-focus) r g b / .45);       /* l'anneau de focus */
+  --ring-doux: 0 0 0 3px rgb(from var(--duck-focus) r g b / .22);  /* l'anneau d'une ligne choisie */
 
-  --shadow-pouce: 0 1px 3px rgba(var(--ink-rgb), .12); /* le choix d'un contrôle segmenté */
-  --voile: rgba(var(--ink-rgb), .36);                  /* derrière une fenêtre, un tiroir */
+  --shadow-pouce: 0 1px 3px rgb(from var(--ink) r g b / .12); /* le choix d'un contrôle segmenté */
+  --voile: rgb(from var(--ink) r g b / .36);                  /* derrière une fenêtre, un tiroir */
 
-  /* ------------------------------------------- LE FOND À HALOS (.olda-aurore)
-     Quatre lueurs douces aux coins, les mêmes dans toutes les applis. */
-  --halo-1: rgba(66, 133, 244, .24);   /* en haut à gauche */
-  --halo-2: rgba(234, 67, 53, .13);    /* en haut à droite */
-  --halo-3: rgba(251, 188, 5, .17);    /* en bas à droite */
-  --halo-4: rgba(52, 168, 83, .14);    /* en bas à gauche */
+  /* ------------------------------------------- LE FOND (.olda-aurore)
+     V3 : une lueur d'ardoise en haut à gauche, un écho en bas à droite, rien d'autre.
+     Elle suit l'habit (vieux rose chez Mélina). Les quatre jetons restent pour les applis. */
+  --halo-1: rgb(from var(--duck) r g b / .10);   /* en haut à gauche */
+  --halo-2: transparent;
+  --halo-3: rgb(from var(--duck) r g b / .06);   /* en bas à droite */
+  --halo-4: transparent;
 
   /* -------------------------------------- LE CHARGEMENT (.olda-squelette)
      Une forme grise à la place exacte de ce qui arrive : rien ne bouge quand ça arrive. */
-  --squelette: rgba(var(--duck-rgb), .08);
-  --squelette-reflet: rgba(var(--surface-rgb), .6);
+  --squelette: rgb(from var(--duck) r g b / .08);
+  --squelette-reflet: rgb(from var(--surface) r g b / .6);
 
   /* ---------------------------------------------------------- LES FORMES
-     MONTAGNE : sept arrondis, du plus rond au plus carré. Plus l'objet est
-     grand, plus il est rond. Rien d'autre (sauf 50 % pour un cercle, ≤ 4 px). */
+     MONTAGNE V3 : quatre arrondis qu'on distingue à l'œil (22 et 24, 12 et 14 ne se voyaient pas).
+     La pilule pour ce qui agit, 20 pour ce qui contient, 12 pour ce qui se choisit ou se tape,
+     8 pour le petit. Rien d'autre (sauf 50 % pour un cercle, ≤ 4 px). Les anciens noms restent. */
   --pilule: 999px;           /* bouton, segmenté, pastille, puce */
-  --radius-feuille: 24px;    /* fenêtre (messages.js), feuille qui monte */
-  --radius: 22px;            /* carte, bulle, ligne de liste */
-  --radius-recherche: 18px;  /* la grande recherche de 60 px */
-  --radius-menu: 18px;       /* menu, liste déroulante */
-  --radius-ligne: 14px;      /* tuile de choix, ligne compacte, vignette */
+  --radius-feuille: 20px;    /* fenêtre (messages.js), feuille qui monte */
+  --radius: 20px;            /* carte, bulle */
+  --radius-recherche: 12px;  /* la grande recherche de 60 px */
+  --radius-menu: 12px;       /* menu, liste déroulante */
+  --radius-ligne: 12px;      /* ligne de liste, tuile de choix, vignette */
   --radius-champ: 12px;      /* champ, bouton carré, ligne d'un menu */
   --radius-mini: 8px;        /* étiquette, petite vignette, bouton d'un segmenté */
   --recherche-h: 60px;
@@ -168,13 +184,14 @@
    Mêmes formes, mêmes mesures : seules les TEINTES DE BASE changent quand Mélina est au poste du Dashboard
    (html[data-habit="melina"], posé par le Dashboard seul). L'ardoise devient un vieux rose poudré
    (blanc dessus : 5,4:1). Les états (vert, orange, rouge) restent ceux de tout le monde.
-   V2 : voiles, survols, ombres et anneaux se recalculent seuls depuis les *-rgb (plus de copie ici). */
+   V3 : survol, appui, voiles, ombres, anneaux et lueur se calculent depuis ces teintes de base.
+   Les triplets suivent encore pour les applis qui les appellent (bulle de la page, index.html). */
 html[data-habit="melina"] {
-  --duck: #9a5571; --duck-hover: #884b64; --duck-press: #723f54; --duck-focus: #c79aad;
-  --duck-rgb: 154, 85, 113; --duck-focus-rgb: 199, 154, 173;
-  --ink: #2a2428; --ink-rgb: 42, 36, 40; --muted: #685b63; --faint: #7a6d75;
+  --duck: #9a5571; --duck-focus: #c79aad;
+  --duck-rgb: 154, 85, 113; --duck-focus-rgb: 199, 154, 173; --ink-rgb: 42, 36, 40;
+  --ink: #2a2428; --muted: #685b63; --faint: #7a6d75;
   --line: #e8dde2; --line-soft: #f0e8eb; --line-strong: #d4c3ca;
-  --page: #f8f4f5; --glass: rgba(255, 255, 255, .64);
+  --page: #f8f4f5;
 }
 
 /* Jusqu'à 1280 px compris (Galaxy Tab en paysage, petit portable) : les deux colonnes à 320. */

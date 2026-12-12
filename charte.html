@@ -38,8 +38,20 @@
 </head>
 <body class="montagne">
 <main>
-  <h1>Charte des applis OLDA · Montagne V2</h1>
+  <h1>Charte des applis OLDA · Montagne V3</h1>
   <p class="note">La référence de toutes les applis du Dashboard. Avant d'écrire un bouton, on le prend ici. Sources : <code>olda.css</code> (jetons), <code>olda-composants.css</code> (composants), <code>messages.js</code> (fenêtres), <code>barre.js</code> (la barre OLDA).</p>
+
+  <section>
+    <h2>Ce qui change avec la V3 (12/12/2026)</h2>
+    <ul class="note">
+      <li>Plus de verre ni de quatre lueurs de couleur : les cartes sont pleines, le fond n'a plus qu'une lueur d'ardoise (vieux rose chez Mélina). Les couleurs du logo Google se lisaient comme des états, et le texte atténué tombait à 4,4:1 sur le verre.</li>
+      <li>Quatre arrondis qu'on distingue : la pilule pour ce qui agit, 20 pour ce qui contient, 12 pour ce qui se choisit ou se tape, 8 pour le petit. Les anciens noms (<code>--radius-menu</code>, <code>--radius-ligne</code>…) restent et pointent vers ces quatre.</li>
+      <li>Les listes à plat : un élément de la colonne de gauche n'a plus de fond au repos, une ligne du centre n'a plus d'ombre au repos. Ombres plus légères partout.</li>
+      <li>Les nuances (survol, appui, voiles, ombres, anneaux, lueur) se calculent depuis la teinte de base. Pour une transparence, écrire <code>rgb(from var(--duck) r g b / .08)</code> ; les triplets <code>--…-rgb</code> restent pour l'existant.</li>
+      <li>Natif : le <code>&lt;select class="olda-champ"&gt;</code> ouvre une liste dessinée comme un menu Montagne, un volet peut s'animer jusqu'à <code>height: auto</code>, et l'écran se fond d'une page à l'autre d'une même appli.</li>
+      <li>Les feuilles de style s'affichent tout de suite depuis le cache du navigateur et se mettent à jour derrière : un changement de la charte se voit au chargement d'après.</li>
+    </ul>
+  </section>
 
   <section>
     <h2>Ce qui change avec la V2 (12/12/2026)</h2>

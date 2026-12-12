@@ -143,8 +143,12 @@ export default {
     const h = new Headers(r.headers);
     // Les applis OLDA chargent scripts, feuille de style et polices d'ici (comme GitHub Pages le permettait).
     h.set('Access-Control-Allow-Origin', '*');
-    // Toujours la dernière version (la bulle change souvent), revalidée à chaque chargement.
-    if (!/\.woff2$/.test(url.pathname)) h.set('Cache-Control', 'no-cache');
+    // Les feuilles de style bloquent le premier affichage de chaque appli (Montagne V3, 12/12/2026) :
+    // le navigateur montre celle qu'il a gardée tout de suite et va chercher la nouvelle derrière,
+    // au lieu d'attendre un aller-retour vers workers.dev. Un changement se voit au chargement d'après.
+    // Les scripts restent revalidés à chaque chargement (la bulle change souvent, ils suivent l'API).
+    if (/\.css$/.test(url.pathname)) h.set('Cache-Control', 'max-age=0, stale-while-revalidate=604800');
+    else if (!/\.woff2$/.test(url.pathname)) h.set('Cache-Control', 'no-cache');
     // Rien d'ici ne se met dans le cadre d'un autre site.
     if ((h.get('Content-Type') || '').includes('text/html')) h.set('Content-Security-Policy', "frame-ancestors 'self'");
     return new Response(r.body, { status: r.status, headers: h });
