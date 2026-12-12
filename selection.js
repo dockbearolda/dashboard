@@ -38,6 +38,13 @@
  *   })
  *   s.vider()  s.ids()  s.ouvrirMenu(noeud, { x, y, droite, source })  s.archiver(ids)  s.supprimer(ids)  s.remettre(ids)
  *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste
+ *   oldaSelection.clicDroit(conteneur, { items, actions, champs, actif })   LE CLIC DROIT SEUL (12/12/2026, charte Montagne V3) :
+ *                 pour ce qui ne se coche pas (un projet, un lien, une ligne de grille, la carte d'un logo). Les mêmes gestes
+ *                 (clic droit, appui long, touche Menu / Maj+F10), le même menu, sans case ni barre de sélection.
+ *                 items : sélecteur CSS des éléments ; actions : (noeud) => [items du menu] ; champs : true pour que le
+ *                 clic droit sur un champ de l'élément ouvre aussi son menu (pas dans le champ qu'on écrit, ni sur un texte
+ *                 surligné : là, le menu du navigateur) ; actif : () => bool. Rend { ouvrirMenu(noeud, { x, y }) }.
+ *   La règle (charte.html, V3) : chaque action du menu existe aussi sans clic droit (un bouton, un clic, l'inspecteur).
  *   oldaSelection.ouvert()                                 un menu est à l'écran (l'appli attend sa fermeture pour redessiner)
  *   Évènement 'olda:menu-ferme' sur window à la fermeture du menu.
  */
@@ -58,7 +65,7 @@
     s.id = 'olda-selection';
     s.textContent = `
 :where([data-olda-item]){position:relative}
-[data-olda-item].olda-choisi,[data-olda-item].olda-cible{outline:2px solid var(--duck,#4a6274);outline-offset:0}
+[data-olda-item].olda-choisi,.olda-cible{outline:2px solid var(--duck,#4a6274);outline-offset:0}
 .olda-sel-mode [data-olda-item]{-webkit-user-select:none;user-select:none;cursor:pointer}
 .olda-coche{position:absolute;z-index:3;top:-8px;left:-8px;width:24px;height:24px;box-sizing:border-box;display:none;place-items:center;
   border:2px solid var(--line-strong,#b8c3cc);border-radius:var(--pilule,999px);background:var(--surface,#fff);color:var(--sur-plein,#fff);
@@ -175,7 +182,7 @@
   }
   function ouvrirMenu(items, ou = {}, fin = null) {
     fermerMenu();
-    if (!items.some((it) => it && it !== '-' && !it.titre)) return;
+    if (!items.some((it) => it && it !== '-' && !it.titre)) { fin?.(); return; }
     monter();
     menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
     menu._ou = { x: ou.x ?? innerWidth / 2, y: ou.y ?? innerHeight / 2, droite: !!ou.droite };
@@ -232,6 +239,67 @@
     const reste = noms.length - montres.length;
     if (reste > 0) return `${montres.join(', ')} et ${reste} autre${reste > 1 ? 's' : ''}`;
     return montres.length > 1 ? `${montres.slice(0, -1).join(', ')} et ${montres[montres.length - 1]}` : montres[0] || '';
+  }
+
+  // ---------- LES GESTES qui ouvrent le menu d'un élément : clic droit, appui long au doigt, touche Menu ----------
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+  const texteChoisi = (n) => { try { return n.selectionStart != null && n.selectionStart !== n.selectionEnd; } catch { return false; } };
+  function gestes(conteneur, { itemDe, actif, ouvrir, champs = false, avant = () => {} }) {
+    let appuiLong = null, appuiPris = false, ecrit = null;
+    // Après un appui long, le clic qui suit le lâcher n'ouvre rien d'autre.
+    conteneur.addEventListener('click', (e) => { if (appuiPris) { appuiPris = false; stop(e); } }, true);
+    // Le champ qu'on était en train d'écrire avant le clic droit (le clic droit, lui, y met le focus).
+    conteneur.addEventListener('pointerdown', (e) => { if (e.button === 2) ecrit = document.activeElement; }, true);
+    conteneur.addEventListener('contextmenu', (e) => {
+      if (!actif()) return;
+      const t = e.target, n = itemDe(t);
+      if (!n) return;
+      // Dans un champ : le menu du navigateur (Coller, Copier), sauf champs:true et un champ qu'on n'écrivait pas.
+      if (editable(t) && (!champs || t === ecrit || texteChoisi(t))) return;
+      const sel = getSelection?.();
+      if (String(sel || '').trim() && n.contains(sel.anchorNode)) return;   // un texte surligné : le menu du navigateur (Copier)
+      stop(e);
+      avant();
+      ouvrir(n, { x: e.clientX, y: e.clientY });
+    });
+    // Au doigt (pas de clic droit) : un appui long ouvre le même menu.
+    conteneur.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !actif()) return;
+      const n = itemDe(e.target); if (!n || editable(e.target)) return;
+      clearTimeout(appuiLong?.t);
+      const x = e.clientX, y = e.clientY;
+      appuiLong = { x, y, t: setTimeout(() => { appuiLong = null; appuiPris = true; avant(); ouvrir(n, { x, y }); }, 550) };
+    });
+    const annulerAppui = (e) => { if (appuiLong && (e.type !== 'pointermove' || Math.hypot(e.clientX - appuiLong.x, e.clientY - appuiLong.y) > 10)) { clearTimeout(appuiLong.t); appuiLong = null; } };
+    for (const t of ['pointermove', 'pointerup', 'pointercancel']) conteneur.addEventListener(t, annulerAppui);
+    // La touche Menu (ou Maj+F10) sur un élément qui a le focus.
+    conteneur.addEventListener('keydown', (e) => {
+      if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !actif() || editable(e.target)) return;
+      const n = itemDe(e.target); if (!n) return;
+      e.preventDefault();
+      avant();
+      const r = n.getBoundingClientRect();
+      ouvrir(n, { x: r.left + 16, y: r.top + 16, source: e.target });
+    });
+  }
+
+  // ---------- LE CLIC DROIT SEUL (12/12/2026, Charlie : « le clic droit partout, c'est plus simple pour tout le monde ») ----------
+  // Pour ce qui ne se coche pas : le menu de l'élément, rien d'autre (pas de Sélectionner, pas de barre).
+  const FOCUS = 'button, a[href], input, select, textarea, [tabindex]';
+  function clicDroit(conteneur, o = {}) {
+    stylerPage();
+    const opt = { items: '[data-cle]', actions: () => [], ...o };
+    const actif = () => conteneur.isConnected && (!opt.actif || opt.actif());
+    const itemDe = (c) => { const n = c?.closest?.(opt.items); return n && conteneur.contains(n) ? n : null; };
+    function ouvrir(n, ou = {}) {
+      n.classList.add('olda-cible');
+      const source = ou.source || (n.matches(FOCUS) ? n : n.querySelector(FOCUS));
+      ouvrirMenu(opt.actions(n) || [], { ...ou, source }, () => n.classList.remove('olda-cible'));
+    }
+    gestes(conteneur, { itemDe, actif, ouvrir, champs: !!opt.champs });
+    return {
+      ouvrirMenu(n, ou) { if (!n) return; const r = n.getBoundingClientRect(); ouvrir(n, ou || { x: r.left + 16, y: r.top + 16 }); },
+    };
   }
 
   // ---------- UNE LISTE ----------
@@ -303,12 +371,11 @@
     function vider() { if (!choisis.size) return; choisis.clear(); ancre = null; planifier(); }
 
     // --- les gestes ---
-    const stop = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    // Clic droit, appui long, touche Menu : d'abord (le clic qui suit un appui long ne coche rien).
+    gestes(conteneur, { itemDe, actif, ouvrir: (n, ou) => ouvrirMenuDe(n, ou), avant: () => { derniere = api; } });
     conteneur.addEventListener('pointerdown', () => { derniere = api; }, true);
     conteneur.addEventListener('mousedown', (e) => { if (e.shiftKey && choisis.size && itemDe(e.target)) e.preventDefault(); }, true);   // pas de texte surligné
-    let appuiLong = null, appuiPris = false;
     conteneur.addEventListener('click', (e) => {
-      if (appuiPris) { appuiPris = false; stop(e); return; }
       if (!actif() || e.button) return;
       const n = itemDe(e.target);
       if (!n) {
@@ -321,35 +388,6 @@
       if (e.shiftKey && choisis.size) { stop(e); plage(id); return; }
       if (choisis.size) { stop(e); basculer(id); }
     }, true);
-    conteneur.addEventListener('contextmenu', (e) => {
-      if (!actif()) return;
-      const n = itemDe(e.target);
-      if (!n || editable(e.target)) return;
-      const sel = getSelection?.();
-      if (String(sel || '').trim() && n.contains(sel.anchorNode)) return;   // un texte surligné : le menu du navigateur (Copier)
-      stop(e);
-      derniere = api;
-      ouvrirMenuDe(n, { x: e.clientX, y: e.clientY });
-    });
-    // Au doigt (pas de clic droit) : un appui long ouvre le même menu.
-    conteneur.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || !actif()) return;
-      const n = itemDe(e.target); if (!n) return;
-      clearTimeout(appuiLong?.t);
-      const x = e.clientX, y = e.clientY;
-      appuiLong = { x, y, t: setTimeout(() => { appuiLong = null; appuiPris = true; ouvrirMenuDe(n, { x, y }); }, 550) };
-    });
-    const annulerAppui = (e) => { if (appuiLong && (e.type !== 'pointermove' || Math.hypot(e.clientX - appuiLong.x, e.clientY - appuiLong.y) > 10)) { clearTimeout(appuiLong.t); appuiLong = null; } };
-    for (const t of ['pointermove', 'pointerup', 'pointercancel']) conteneur.addEventListener(t, annulerAppui);
-    // La touche Menu (ou Maj+F10) sur un élément qui a le focus.
-    conteneur.addEventListener('keydown', (e) => {
-      if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !actif()) return;
-      const n = itemDe(e.target); if (!n) return;
-      e.preventDefault();
-      const r = n.getBoundingClientRect();
-      ouvrirMenuDe(n, { x: r.left + 16, y: r.top + 16, source: e.target });
-    });
-
     // --- le menu de l'élément (ou de la sélection, si l'élément en fait partie) ---
     function itemsPour(ids) {
       const n = ids.length, m = mot(ids), noeuds = ids.map(noeud);
@@ -445,6 +483,7 @@
   window.oldaSelection = {
     liste,
     menu: (items, ou) => ouvrirMenu(items, ou),
+    clicDroit,
     fermer: fermerMenu,
     ouvert: () => !!menu,
   };

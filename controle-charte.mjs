@@ -32,6 +32,9 @@
 //   .m-toast) · ancienne teinte V1 en dur dans une FEUILLE DE STYLE (#5b6b78, #7d8b96, #d93025 : --muted, --faint
 //   et --danger ont changé) ; le JS qui dessine un PDF ou un canevas garde ses teintes · jeton partagé
 //   redéclaré : la liste gagne seulement les jetons nés en V2 (--halo-…, --squelette…).
+// MONTAGNE V3 (12/12/2026) — le clic droit : un écouteur « contextmenu » dans une appli qui ne charge pas
+//   oldaSelection (selection.js) est signalé en CONSEIL, sans faire échouer le contrôle (les menus maison passent
+//   à leur rythme). La règle : un clic droit sur un élément ouvre ses actions, chacune existe aussi sans clic droit.
 //
 // Exception voulue (document imprimé, dessin sur canvas, PDF, e-mail…) : écrire
 // « charte-ok » en commentaire sur la même ligne, avec la raison. Un fichier
@@ -241,12 +244,19 @@ let fautes = 0;
 // ajoutent une référence via l'API ») : une appli qui interroge l'API passe par oldaArticle (article.js du Dashboard).
 const appelsApi = [];
 let utiliseArticle = false;
+// LE CLIC DROIT (Montagne V3, 12/12/2026, Charlie : « le clic droit partout ») : un menu clic droit passe par
+// oldaSelection (selection.js du Dashboard : le même menu partout, au clavier, jamais d'action cachée là seulement).
+// Un conseil, pas une faute : les applis qui ont encore leur menu maison passent au leur rythme.
+const clicsMaison = [];
+let utiliseSelection = false;
 for (const racine of racines) {
   for (const f of fichiers(racine)) {
     const lignes = readFileSync(f, 'utf8').split('\n');
     if (lignes.slice(0, 30).some((l) => l.includes('charte-ok: fichier'))) continue;
     if (/\.(html|js|mjs|jsx|tsx|ts)$/.test(f)) {
       if (lignes.some((l) => l.includes('oldaArticle.'))) utiliseArticle = true;
+      if (lignes.some((l) => l.includes('oldaSelection'))) utiliseSelection = true;
+      lignes.forEach((l, i) => { if (/addEventListener\(\s*['"]contextmenu['"]|oncontextmenu\s*=/.test(l) && !l.includes('charte-ok')) clicsMaison.push(`${relative(process.cwd(), f)}:${i + 1}`); });
       lignes.forEach((l, i) => { if (/\/api\/(toptex\/product|catalogue\/reference)/.test(l) && !l.includes('charte-ok')) appelsApi.push(`${relative(process.cwd(), f)}:${i + 1}`); });
     }
     // LA COQUE (Montagne V2, 12/12/2026) : chaque page porte « montagne ». « olda-coque » (la grille à 3 zones)
@@ -298,6 +308,10 @@ for (const racine of racines) {
 if (MONTAGNE && appelsApi.length && !utiliseArticle) {
   fautes += appelsApi.length;
   for (const ou of appelsApi) console.log(`${ou}  référence cherchée par l'API sans oldaArticle → charger https://olda-dashboard.dockbear.workers.dev/article.js et passer par oldaArticle.champ (recherche, couleur en menu déroulant juste en dessous, repli hors API)`);
+}
+
+if (MONTAGNE && clicsMaison.length && !utiliseSelection) {
+  for (const ou of clicsMaison) console.log(`${ou}  conseil (ne bloque pas) : menu clic droit maison → oldaSelection.clicDroit ou oldaSelection.liste (https://olda-dashboard.dockbear.workers.dev/selection.js), voir « Le clic droit » dans charte.html`);
 }
 
 const nom = MONTAGNE ? 'Charte Montagne' : 'Charte OLDA';
