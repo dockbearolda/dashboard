@@ -24,6 +24,18 @@
     mj.src = new URL('mise-a-jour.js', (document.currentScript && document.currentScript.src) || 'https://olda-dashboard.dockbear.workers.dev/barre.js').href;
     mj.defer = true; document.head.appendChild(mj);
   }
+  // LE CACHE DES FEUILLES (12/12/2026) : pendant une heure ce soir-là, les .css du Dashboard sont partis en
+  // stale-while-revalidate, et Chrome a pu en garder une vieille copie sans jamais la redemander. Une fois par
+  // poste et par appli, on les recharge (la page suivante a la bonne version). À retirer après le 26/12/2026.
+  try {
+    if (!localStorage.getItem('olda-cache-css-1212') && window.fetch) {
+      var feuilles = [].filter.call(document.querySelectorAll('link[rel~="stylesheet"][href]'), function (l) {
+        return /^https:\/\/(olda-dashboard\.dockbear\.workers\.dev|olda\.myolda\.com)\/[^?#]*\.css([?#]|$)/.test(l.href);
+      });
+      Promise.all(feuilles.map(function (l) { return fetch(l.href, { cache: 'reload', mode: 'no-cors', credentials: 'include' }); }))
+        .then(function () { localStorage.setItem('olda-cache-css-1212', '1'); }, function () {});
+    }
+  } catch (e) {}
   // LES ERREURS (12/12/2026) : celles de l'appli partent au Dashboard (erreurs.js, à côté de ce fichier). En attendant
   // qu'il arrive, on retient ici celles du démarrage ; erreurs.js les reprend et nous laisse la main.
   if (!window.oldaErreurs && !window.__oldaErreursLacher) {
