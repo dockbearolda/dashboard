@@ -211,11 +211,11 @@
   .onglets{ position:relative; z-index:5; display:flex; align-items:center; gap:6px; padding:4px 6px; border-bottom:1px solid rgba(var(--ink-rgb),.06); background:var(--surface); }
   .onglets-liste{ flex:1; min-width:0; display:flex; align-items:center; gap:4px; overflow-x:auto; overscroll-behavior:contain; scrollbar-width:none; }
   .onglets-liste::-webkit-scrollbar{ display:none; }
-  .onglet{ flex:none; display:flex; align-items:center; max-width:230px; border-radius:var(--radius-ligne); transition:background-color .2s, box-shadow .2s; }
+  .onglet{ flex:none; display:flex; align-items:center; border-radius:var(--radius-ligne); transition:background-color .2s, box-shadow .2s; }
   .onglet.on{ background:var(--duck-voile); }
   @media (hover:hover){ .onglet:not(.on):hover{ background:var(--hover); } .onglet:not(.on):hover .onglet-btn{ color:var(--ink); } }
   /* la recherche, calée à droite des onglets */
-  .onglets .recherche-clients{ flex:0 1 340px; min-width:170px; }
+  .onglets .recherche-clients{ flex:0 0 300px; }   /* la même largeur pour tous les onglets */
   @media (max-width:899px){ .onglets .recherche-clients{ flex-basis:240px; min-width:150px; } }   /* tablette portrait : les onglets gardent leur place */
   .onglets .ofi-champ{ height:44px; padding:0 14px; border-radius:var(--radius-champ); background:var(--page); border-color:transparent; box-shadow:none; }
   .onglets .ofi-champ:focus-within{ background:var(--surface); border-color:var(--duck-focus); box-shadow:var(--ring); }
@@ -227,16 +227,13 @@
   .onglet-btn .card-icon{ width:30px; height:30px; border-radius:var(--radius-mini); }
   .onglet-btn .card-icon svg{ width:16px; height:16px; }
   .onglet-btn .card-letter{ font-size:var(--fs-note); }
-  .onglet-btn > span:last-child{ overflow-wrap:anywhere; }
-  .onglet-x,.onglet-r{ flex:none; width:44px; height:44px; margin-left:-10px; display:grid; place-items:center; border:0; border-radius:var(--radius-champ); background:none; color:var(--muted); }
-  .onglet-r{ margin-right:-6px; }
-  .onglet-x > span,.onglet-r > span{ width:26px; height:26px; border-radius:50%; display:grid; place-items:center; transition:background-color .2s, color .2s; }
-  .onglet-x svg,.onglet-r svg{ width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
-  .onglet.charge .onglet-r svg{ animation:onglet-tourne .8s linear infinite; }
+  .onglet-nom{ white-space:nowrap; }   /* le nom sur une ligne, en entier : trop d'onglets, ceux de derrière passent à leur icône */
+  .onglet-x{ flex:none; width:44px; height:44px; margin-left:-10px; display:grid; place-items:center; border:0; border-radius:var(--radius-champ); background:none; color:var(--muted); }
+  .onglet-x > span{ width:26px; height:26px; border-radius:50%; display:grid; place-items:center; transition:background-color .2s, color .2s; }
+  .onglet-x svg{ width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
   @keyframes onglet-tourne{ to{ transform:rotate(360deg); } }
-  @media (hover:hover){ .onglet-r:hover > span{ background:var(--fond-icone-survol); color:var(--ink); } }
   @media (hover:hover){ .onglet-x:hover > span{ background:var(--fond-icone-survol); color:var(--ink); } }
-  .onglet-btn:focus-visible,.onglet-x:focus-visible,.onglet-r:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:-3px; }
+  .onglet-btn:focus-visible,.onglet-x:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:-3px; }
   /* Trop d'onglets : ceux de derrière se réduisent à leur icône, l'onglet devant garde son nom */
   .onglets.serres .onglet:not(.on) .onglet-nom, .onglets.serres .onglet:not(.on) .onglet-x{ display:none; }
   .onglets.serres .onglet:not(.on) .onglet-btn{ padding:0 7px; }
@@ -246,22 +243,18 @@
   @media (max-width:699px){ .tile--planning{ display:none; } }   /* le téléphone a sa grande carte du planning */
   .onglets-acts{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
   .onglets-acts .icon-btn{ color:var(--duck); }
-  :is(#tout-actualiser,#planning-recharger).tourne svg{ animation:onglet-tourne .8s linear infinite; }
+  :is(#tout-actualiser,#onglet-recharger).tourne svg{ animation:onglet-tourne .8s linear infinite; }
   /* LA BARRE DU PLANNING V2 (09/12/2026) : quand le planning est à l'écran, sa synchro et son « Nouveau » sont ici, les siens s'effacent.
      Seulement si le planning sait le faire (il nous envoie son état, « planning-etat »). */
   .planning-synchro{ display:flex; align-items:center; gap:8px; height:44px; padding:0 14px 0 12px; border:0; border-radius:var(--pilule); background:none;
     font:inherit; color:var(--duck); cursor:pointer; flex:none; }
   .planning-synchro:hover{ background:var(--hover); }
   .planning-synchro:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:2px; }
-  .planning-synchro svg{ flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .planning-synchro span{ font-size:var(--fs-note, 14px); color:var(--muted); white-space:nowrap; }
   .planning-synchro.hors-ligne span{ color:var(--danger); }
-  .planning-synchro.tourne svg{ animation:onglet-tourne .6s ease; }
-  .planning-nouveau{ width:auto; flex:none; margin-left:6px; }
+  .planning-nouveau{ width:auto; flex:none; margin-right:6px; }
   .planning-nouveau kbd{ margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:var(--radius-mini); font:600 var(--fs-mini, 12px)/1.4 var(--font); color:var(--muted); }
   :is(.planning-synchro,.planning-nouveau)[hidden]{ display:none; }
-  @media (max-width:1179px){ .planning-synchro{ width:44px; padding:0; justify-content:center; } .planning-synchro span{ display:none; } }
-  @media (prefers-reduced-motion:reduce){ .planning-synchro.tourne svg{ animation:none; } }
   .hub.app-on .hub-head{ display:none; }   /* l'appli affichée a sa propre barre */
   .hub.app-on .hub-frame{ border-top:0; background:var(--surface); }
   .card.actif{ border-color:var(--duck-focus); box-shadow:0 0 0 2px rgba(var(--duck-focus-rgb),.22), var(--shadow); }
@@ -525,7 +518,7 @@
     --fond-icone:#f6f0f2;
   }
   html[data-habit="melina"] .card-icon{ --c-hi:#d4b0c0; --c-lo:#9a5571; }
-  html[data-habit="melina"] :is(.me, .hub-id, .btn, .icon-btn, .who-grid button, .interrupteur, .qui-liste button, .onglet-btn, .onglet-x, .onglet-r):focus-visible,
+  html[data-habit="melina"] :is(.me, .hub-id, .btn, .icon-btn, .who-grid button, .interrupteur, .qui-liste button, .onglet-btn, .onglet-x):focus-visible,
   html[data-habit="melina"] .badge:focus-visible > span{ outline-color:rgba(var(--duck-focus-rgb),.6); }
   html[data-habit="melina"] ::selection{ background:rgba(var(--duck-rgb),.2); }
 </style>
@@ -558,11 +551,14 @@
           <nav class="onglets" id="onglets" aria-label="Applis ouvertes" hidden>
             <div class="onglets-liste" id="onglets-liste"></div>
             <div class="onglets-acts" id="onglets-acts">
+              <!-- LA MÊME BARRE POUR TOUS LES ONGLETS (12/12/2026, Charlie : « aucune n'est pareille, je veux normaliser ») : ce qui n'est
+                   qu'au planning (sa synchro, son « Nouveau ») se pose à gauche ; puis les mêmes outils, dans le même ordre, à la même place
+                   pour le planning et chaque appli, grisés quand l'onglet n'en a pas l'usage. -->
               <button type="button" class="planning-synchro" id="planning-synchro" aria-label="Synchroniser le planning" title="Synchroniser le planning" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
                 <span id="planning-synchro-txt"></span>
               </button>
-              <button type="button" class="icon-btn" id="planning-recharger" aria-label="Recharger le planning" title="Recharger le planning">
+              <button type="button" class="olda-nouveau planning-nouveau" id="planning-nouveau" hidden><!-- charte-ok: le « Nouveau » du planning, dans la barre du Dashboard à la demande de Charlie (design planning v2) --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau<kbd>N</kbd></button>
+              <button type="button" class="icon-btn" id="onglet-recharger" aria-label="Recharger le planning" title="Recharger">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
               </button>
               <button type="button" class="icon-btn" id="tout-actualiser" aria-label="Tout actualiser" title="Tout actualiser : la dernière version du Dashboard et de toutes les applis">
@@ -570,7 +566,7 @@
               </button>
               <!-- La discussion et la To Do List (bulle.js) : leurs icônes se posent ici, avant les réglages. -->
               <span class="bulle-barre" data-bulle-barre></span>
-              <button type="button" class="icon-btn" id="onglet-reglages" aria-label="Réglages de l'appli" title="Réglages" hidden>
+              <button type="button" class="icon-btn" id="onglet-reglages" aria-label="Réglages de l'appli" title="Réglages">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
               </button>
               <a class="icon-btn" id="onglet-dehors" target="_blank" rel="noopener" aria-label="Ouvrir dans un onglet du navigateur" title="Ouvrir dans un onglet du navigateur">
@@ -582,7 +578,6 @@
               <button type="button" class="icon-btn" id="onglet-grand" aria-label="Agrandir" title="Agrandir">
                 <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
               </button>
-              <button type="button" class="olda-nouveau planning-nouveau" id="planning-nouveau" hidden><!-- charte-ok: le « Nouveau » du planning, dans la barre du Dashboard à la demande de Charlie (design planning v2) --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau<kbd>N</kbd></button>
             </div>
           </nav>
           <header class="hub-head">
@@ -1070,10 +1065,7 @@
   // dans notre barre ; on le lui dit (« planning-barre »), il efface les siens, et nos boutons lui renvoient les clics.
   var barrePlanning = false, barreDite = null;   // var : loadFrame et majOnglets peuvent passer avant cette ligne
   function direPlanning(message){ const o = hubOrigin(); if (o) frame.contentWindow?.postMessage(message, o); }
-  $('#planning-synchro').onclick = e => {
-    const b = e.currentTarget; b.classList.remove('tourne'); void b.offsetWidth; b.classList.add('tourne');
-    direPlanning({ olda: 'planning-synchro' });
-  };
+  $('#planning-synchro').onclick = () => direPlanning({ olda: 'planning-synchro' });
   $('#planning-nouveau').onclick = () => direPlanning({ olda: 'planning-nouveau' });
   addEventListener('keydown', e => {
     if (e.key !== 'n' && e.key !== 'N' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#planning-nouveau').hidden) return;
@@ -1321,16 +1313,6 @@
     if (url === NOTIFS.url) { b.dataset.notifs = ''; b.append(el('span', 'onglet-bulle')); }
     b.onclick = () => { if (actif !== id) montrer(id); };
     li.append(b);
-    // L'onglet devant se recharge d'un clic (22/11 : « on doit pouvoir facilement recharger un onglet »)
-    if (on) {
-      const f = o ? o.frame : frame;
-      if (f && !f.classList.contains('on')) li.classList.add('charge');
-      const r = el('button', 'onglet-r'); r.type = 'button';
-      r.setAttribute('aria-label', 'Recharger ' + n.textContent); r.title = 'Recharger';
-      r.innerHTML = '<span>' + SVG('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>') + '</span>';
-      r.onclick = () => rechargerOnglet(o);
-      li.append(r);
-    }
     if (o) {
       const x = el('button', 'onglet-x'); x.type = 'button';
       x.setAttribute('aria-label', 'Fermer ' + n.textContent); x.title = 'Fermer';
@@ -1363,12 +1345,14 @@
       ongletsListe.replaceChildren(...onglets.map(o => ongletEl(raccourci(o.url), o)));
       const barre = !vue && barrePlanning && frame.classList.contains('on');
       $('#planning-synchro').hidden = $('#planning-nouveau').hidden = !barre;
-      $('#planning-recharger').hidden = !!vue || barre;
-      $('#planning-recharger').classList.toggle('tourne', !vue && !frame.classList.contains('on'));
+      // Recharger (22/11 : « on doit pouvoir facilement recharger un onglet ») : l'onglet devant, planning compris ; il tourne jusqu'au chargement.
+      const rc = $('#onglet-recharger'), fv = ov ? ov.frame : frame;
+      rc.classList.toggle('tourne', !fv?.classList.contains('on'));
+      rc.setAttribute('aria-label', 'Recharger ' + (ov ? nomDe(vue) : 'le planning'));
       serrerOnglets();
       ongletsListe.querySelector('.onglet.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       $('#onglet-dehors').href = vue || hubTile.dataset.url || '';
-      $('#onglet-double').hidden = !vue;
+      $('#onglet-double').disabled = !vue;   // le planning ne se duplique pas
       const g = $('#onglet-grand'), t = maxed ? 'Réduire' : 'Agrandir';
       g.setAttribute('aria-label', t); g.title = t;
       g.querySelector('svg').innerHTML = maxed
@@ -1401,7 +1385,7 @@
     b.classList.add('tourne'); b.disabled = true;
     location.reload();
   };
-  $('#planning-recharger').onclick = () => rechargerOnglet(null);
+  $('#onglet-recharger').onclick = () => rechargerOnglet(ongletDe(actif) || null);
   // TROP D'ONGLETS (09/12/2026) : quand ils ne tiennent plus sur la rangée, ceux de derrière se réduisent à leur icône
   // (leur nom en bulle au survol, comme le rail) ; seul l'onglet devant garde son nom. S'ils débordent encore, la
   // rangée défile à la molette, et une fine barre montre qu'il y en a d'autres.
@@ -1438,10 +1422,11 @@
   function majRecherche(){
     placerRecherche();
     const v = rechVue(), f = cadreVu(), r = f && rech.get(f);
-    $('#onglet-reglages').hidden = !r?.reglages;
+    $('#onglet-reglages').disabled = !r?.reglages;
     if (!champRech) return;
     const mot = v ? (v.r.placeholder || 'Chercher dans ' + (ongletDe(actif) ? nomDe(ongletDe(actif).url) : 'le planning')) : window.oldaTrouver ? 'Rechercher un client, un projet, un devis' : 'Chercher un client';
-    champRech.placeholder = mot; champRech.setAttribute('aria-label', mot);
+    // Le même mot dans le champ pour tous les onglets, jamais coupé ; ce qu'on y cherche reste dit au survol et au lecteur d'écran.
+    champRech.placeholder = 'Rechercher'; champRech.setAttribute('aria-label', mot); champRech.title = mot;
     const q = v ? v.r.q : qClients;
     if (champRech.value !== q && document.activeElement !== champRech) champRech.value = q;
   }
