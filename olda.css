@@ -56,7 +56,7 @@
   --ink: #202930;        /* texte principal */
   --ink-rgb: 32, 41, 48; /* ancien triplet, gardé pour les applis : écrire rgb(from var(--ink) r g b / .07) */
   --muted: #4e5d69;      /* texte secondaire, intitulés (6,3:1 sur la page) */
-  --faint: #63717d;      /* atténué : repères, méta (4,6:1 sur la page, le plus clair permis pour un texte) */
+  --faint: #596773;      /* atténué : repères, méta (4,5:1 même sur la lueur la plus forte du fond ; le plus clair permis) */
 
   /* ----------------------------------------------------------- LES TRAITS */
   --line: #d6dde3;
@@ -90,19 +90,34 @@
   --shadow: 0 1px 2px rgb(from var(--ink) r g b / .05), 0 4px 14px rgb(from var(--duck) r g b / .07);
   --shadow-hover: 0 2px 6px rgb(from var(--ink) r g b / .06), 0 12px 30px rgb(from var(--duck) r g b / .12);
   --shadow-pop: 0 24px 60px rgb(from var(--ink) r g b / .28);
-  --ring: 0 0 0 3px rgb(from var(--duck-focus) r g b / .45);       /* l'anneau de focus */
+  --ring: 0 0 0 3px rgb(from var(--duck-focus) r g b / .45), 0 0 18px 2px rgb(from var(--duck-focus) r g b / .3);   /* l'anneau de focus, et son halo */
   --ring-doux: 0 0 0 3px rgb(from var(--duck-focus) r g b / .22);  /* l'anneau d'une ligne choisie */
 
   --shadow-pouce: 0 1px 3px rgb(from var(--ink) r g b / .12); /* le choix d'un contrôle segmenté */
   --voile: rgb(from var(--ink) r g b / .36);                  /* derrière une fenêtre, un tiroir */
+  /* La lueur sous l'action principale (le seul bouton plein) : elle attire l'œil sans crier. */
+  --lueur-action: 0 1px 2px rgb(from var(--duck) r g b / .25), 0 8px 20px -6px rgb(from var(--duck) r g b / .5);
+  --lueur-action-survol: 0 2px 4px rgb(from var(--duck) r g b / .25), 0 14px 32px -8px rgb(from var(--duck) r g b / .6);
+  --lueur-choisi: 0 6px 18px -8px rgb(from var(--duck) r g b / .45);   /* sous l'élément choisi d'une liste */
 
-  /* ------------------------------------------- LE FOND (.olda-aurore)
-     V3 : une lueur d'ardoise en haut à gauche, un écho en bas à droite, rien d'autre.
-     Elle suit l'habit (vieux rose chez Mélina). Les quatre jetons restent pour les applis. */
-  --halo-1: rgb(from var(--duck) r g b / .10);   /* en haut à gauche */
-  --halo-2: transparent;
-  --halo-3: rgb(from var(--duck) r g b / .06);   /* en bas à droite */
-  --halo-4: transparent;
+  /* ------------------------------------------- LA LUEUR DU FOND (.olda-aurore, et toute page montagne)
+     V3 : deux teintes, l'ardoise et sa compagne (plus claire, plus froide, calculée en OKLCH :
+     un bleu-vert ici, un mauve chez Mélina). Elle dérive lentement (olda-composants.css).
+     Jamais les couleurs des états : un rouge ou un vert au fond se lisait comme une alerte. */
+  --halo-1: rgb(from var(--duck) r g b / .12);                                              /* en haut à gauche */
+  --halo-2: oklch(from var(--duck) calc(l + .22) calc(c + .05) calc(h - 35) / .16);        /* en haut à droite, la compagne */
+  --halo-3: rgb(from var(--duck) r g b / .07);                                              /* en bas à droite */
+  --halo-4: oklch(from var(--duck) calc(l + .22) calc(c + .05) calc(h - 35) / .10);        /* en bas à gauche */
+  /* Un grain très fin par-dessus : il casse les bandes des dégradés et donne la matière. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+  /* Le dessin entier, posé sur un calque 6vmax plus grand que l'écran (il dérive sans montrer de bord).
+     Les lueurs sont au-dessus de la zone de travail, pas dans les coins : les colonnes blanches les cachaient. */
+  --lueur-fond:
+    var(--grain),
+    radial-gradient(circle at 34% 8%, var(--halo-1), transparent 32vmax),
+    radial-gradient(circle at 70% 16%, var(--halo-2), transparent 30vmax),
+    radial-gradient(circle at 62% 96%, var(--halo-3), transparent 32vmax),
+    radial-gradient(circle at 28% 90%, var(--halo-4), transparent 28vmax);
 
   /* -------------------------------------- LE CHARGEMENT (.olda-squelette)
      Une forme grise à la place exacte de ce qui arrive : rien ne bouge quand ça arrive. */
@@ -148,12 +163,18 @@
   --cote-tete-h: 86px;       /* l'en-tête des deux colonnes : leurs filets sur la même ligne */
 
   /* ------------------------------------------------------- LE MOUVEMENT
-     Court et doux ; rien au-delà de .32 s ; prefers-reduced-motion coupe tout. */
+     Ce qui répond à un geste : court et doux, rien au-delà de .32 s. Le décor (le reflet qui
+     passe sur l'action principale, l'ouverture d'une appli, la lueur du fond) peut durer plus,
+     il ne bloque jamais un geste et ne bouge que transform et opacity (la carte graphique seule,
+     60 images/s). prefers-reduced-motion coupe tout. Le détail : olda-composants.css, LE MOUVEMENT. */
   --spring: cubic-bezier(.34, 1.56, .64, 1);
   --ease: cubic-bezier(.2, 0, 0, 1);
   --dur-1: .12s;             /* un retour immédiat : fond, trait, focus */
   --dur-2: .2s;              /* un objet qui entre ou sort */
   --dur-3: .32s;             /* un grand déplacement */
+  --dur-entree: .48s;        /* l'ouverture d'une appli : la barre descend, les colonnes montent */
+  --dur-reflet: .75s;        /* la lumière qui passe sur l'action principale au survol */
+  --dur-lueur: 46s;          /* la dérive de la lueur du fond : on ne la voit pas bouger, on la sent */
 
   /* ---------------------------------------------------------- LA POLICE */
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
@@ -189,7 +210,7 @@
 html[data-habit="melina"] {
   --duck: #9a5571; --duck-focus: #c79aad;
   --duck-rgb: 154, 85, 113; --duck-focus-rgb: 199, 154, 173; --ink-rgb: 42, 36, 40;
-  --ink: #2a2428; --muted: #685b63; --faint: #7a6d75;
+  --ink: #2a2428; --muted: #685b63; --faint: #6f626a;
   --line: #e8dde2; --line-soft: #f0e8eb; --line-strong: #d4c3ca;
   --page: #f8f4f5;
 }
