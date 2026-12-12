@@ -14,10 +14,9 @@
    Rien ici que des variables : aucune règle, aucun sélecteur d'élément.
    Les composants (bouton, bouton rond, pastille, champ, icônes) sont dans
    olda-composants.css, chargé juste après. Les voir en vrai : charte.html.
-   Changer une valeur ici la change dans TOUTES les applis : la feuille gardée par le navigateur
-   s'affiche tout de suite et se met à jour derrière (stale-while-revalidate, worker.js), donc le
-   changement se voit au chargement d'après. « npm test » du Dashboard (contrôle + jetons) passe
-   avant chaque « npm run cf:deploy ».
+   Changer une valeur ici la change dans TOUTES les applis au prochain chargement (revalidée à
+   chaque fois, worker.js) : « npm test » du Dashboard (contrôle + jetons) passe avant chaque
+   « npm run cf:deploy ».
 
    MONTAGNE V3 (12/12/2026) — ce qui a changé :
      · plus de verre ni de quatre lueurs : les cartes sont pleines (--glass = --surface) et le
