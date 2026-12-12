@@ -18,6 +18,7 @@ La référence : https://claude.ai/artifact/3pKXa9Tkvxy4V4fUgwd3Cu
   - toujours par `oldaMessages`, ils s'effacent au bout de 6 s ;
   - jamais `alert`, `confirm` ou `prompt` ;
   - Supprimer demande confirmation ; Dupliquer propose « Annuler ».
+- Clic droit (V3) : un clic droit sur un élément (carte, ligne, bulle) ouvre ses actions, par `selection.js` du Dashboard (`oldaSelection.liste` pour ce qui se coche, `oldaSelection.clicDroit` pour le reste). Chaque action existe aussi sans clic droit ; Supprimer en dernier, avec confirmation.
 - Des mots, pas des codes. Aucun texte coupé « … ». Jamais de mode sombre. 44 px minimum, 52 px sur tablette.
 - Mise à jour toute seule : `worker.js` répond à `GET /version` (liaison `version_metadata`) ; barre.js charge `mise-a-jour.js` du Dashboard, qui recharge l'appli des collègues après chaque publication. Garder cette route.
 - `npm test` (contrôle `--montagne`) doit passer avant `npm run cf:deploy`. Mettre le contrôle à jour avec `npm run charte:maj`.

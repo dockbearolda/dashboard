@@ -48,6 +48,7 @@
       <li>Quatre arrondis qu'on distingue : la pilule pour ce qui agit, 20 pour ce qui contient, 12 pour ce qui se choisit ou se tape, 8 pour le petit. Les anciens noms (<code>--radius-menu</code>, <code>--radius-ligne</code>…) restent et pointent vers ces quatre.</li>
       <li>Les listes à plat : un élément de la colonne de gauche n'a plus de fond au repos, une ligne du centre n'a plus d'ombre au repos. Ombres plus légères partout.</li>
       <li>Les nuances (survol, appui, voiles, ombres, anneaux, lueur) se calculent depuis la teinte de base. Pour une transparence, écrire <code>rgb(from var(--duck) r g b / .08)</code> ; les triplets <code>--…-rgb</code> restent pour l'existant.</li>
+      <li>Le clic droit : sur un élément (bulle, carte, ligne, client, projet), il ouvre ses actions, le même menu dans toutes les applis (<code>selection.js</code>). Chaque action existe aussi sans clic droit. Voir « Le clic droit » plus bas.</li>
       <li>Natif : le <code>&lt;select class="olda-champ"&gt;</code> ouvre une liste dessinée comme un menu Montagne, un volet peut s'animer jusqu'à <code>height: auto</code>, et l'écran se fond d'une page à l'autre d'une même appli.</li>
     </ul>
   </section>
@@ -71,7 +72,8 @@
     <pre class="bloc"><code>&lt;link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda.css"&gt;
 &lt;link rel="stylesheet" href="https://olda-dashboard.dockbear.workers.dev/olda-composants.css"&gt;
 &lt;meta name="theme-color" content="#f4f6f8"&gt;
-&lt;script src="https://olda-dashboard.dockbear.workers.dev/messages.js" defer&gt;&lt;/script&gt;</code></pre>
+&lt;script src="https://olda-dashboard.dockbear.workers.dev/messages.js" defer&gt;&lt;/script&gt;
+&lt;script src="https://olda-dashboard.dockbear.workers.dev/selection.js" defer&gt;&lt;/script&gt;</code></pre>
   </section>
 
   <section>
@@ -146,6 +148,33 @@
         <button class="olda-rond olda-rond--danger" data-act="supprimer" aria-label="Supprimer" title="Supprimer"><span class="olda-i olda-i--supprimer"></span></button>
       </div>
     </div>
+  </section>
+
+  <section>
+    <h2>Le clic droit : les actions de l'élément</h2>
+    <p class="note">(V3, 12/12/2026, Charlie : « le clic droit partout, c'est plus simple pour tout le monde ».) Un <b>clic droit sur un élément</b> (une bulle, une carte, une ligne, un client, un projet) ouvre <b>ses actions</b>, dans le même menu partout. Au doigt : un appui long. Au clavier : la touche Menu ou Maj+F10. Essayez sur la ligne « Brazier · polo marine » juste au-dessus.</p>
+    <ul class="note">
+      <li><b>Jamais une action cachée là seulement.</b> Chaque ligne du menu existe aussi sans clic droit : un bouton de la ligne, un clic sur l'élément, l'inspecteur. Le menu est un raccourci pour ceux qui ont peur de se tromper, jamais la seule porte. Une exception : sur un lien, « Copier le lien », que le menu du navigateur offrait déjà.</li>
+      <li>L'ordre : les actions propres à l'élément (Ouvrir, Modifier, Copier le lien…), puis Sélectionner s'il y a une sélection possible, puis Archiver, puis <b>Supprimer, en rouge, toujours en dernier</b>. Les mots sont ceux des boutons (voir « Les mots »).</li>
+      <li>Supprimer passe toujours par la confirmation <code>oldaMessages.confirmer</code>, jamais par <code>confirm()</code> <!-- charte-ok : la règle elle-même -->.</li>
+      <li>Au clavier : Échap ferme, les flèches passent d'une ligne à l'autre (Début, Fin aussi), Entrée choisit, Tab ferme. Le focus revient à l'élément.</li>
+      <li>Dans un champ qu'on est en train d'écrire, ou sur un texte surligné, le menu du navigateur reste (Coller, Copier).</li>
+      <li>Le menu ne coupe jamais un texte (il passe à la ligne), lignes de 44 px, pas de mode sombre. L'élément visé est cerné d'ardoise tant que le menu est ouvert.</li>
+    </ul>
+    <pre class="bloc"><code>// Une liste qui se coche (sélection, Archiver, Supprimer à plusieurs) :
+oldaSelection.liste(conteneur, { items: '[data-cle]', nom, mot, actions, archiver, supprimer })
+
+// Le clic droit seul (un projet, une carte, une ligne de grille) :
+oldaSelection.clicDroit(conteneur, {
+  items: '.carte',
+  champs: false,   // true : le clic droit sur un champ de la ligne ouvre aussi son menu
+  actions: (noeud) =&gt; [
+    { label: 'Modifier', fn: () =&gt; … },
+    { label: 'Copier le lien', fn: () =&gt; … },
+    '-',
+    { label: 'Supprimer', danger: true, fn: () =&gt; … },   // la même fonction que le bouton Supprimer
+  ],
+})</code></pre>
   </section>
 
   <section>
@@ -247,6 +276,7 @@
   </section>
 </main>
 <script src="messages.js"></script>
+<script src="selection.js"></script>
 <script>
   const NOMS = ['dupliquer','supprimer','modifier','fermer','plus','valider','menu','chercher','lien','copier','telecharger','retour','annuler','imprimer','maison','boite','panier','palette','reglages'];
   document.getElementById('icones').innerHTML = NOMS.map(n => `<div><span class="olda-i olda-i--${n}" style="--taille:24px;color:var(--ink)"></span>${n}</div>`).join('');
@@ -278,6 +308,16 @@
         ligne.remove(); M.toast(`« ${nom} » supprimé`);
       }
     } else M.toast('Ouvre la fiche');
+  });
+  // Le clic droit sur la ligne : les mêmes actions que ses boutons, dans le même ordre (Supprimer en dernier).
+  oldaSelection.clicDroit(document.getElementById('liste'), {
+    items: '.ligne',
+    actions: (ligne) => [
+      { label: 'Modifier', fn: () => ligne.querySelector('[data-act="modifier"]').click() },
+      { label: 'Dupliquer', fn: () => ligne.querySelector('[data-act="dupliquer"]').click() },
+      '-',
+      { label: 'Supprimer', danger: true, fn: () => ligne.querySelector('[data-act="supprimer"]').click() },
+    ],
   });
 </script>
 </body>
