@@ -50,7 +50,7 @@
       <li><!-- charte-ok : l'historique -->Une seule mise en page (<code>.olda-coque</code>). Les doublons <code>.m-ecran</code>, <code>.m-col</code>, <code>.m-centre</code> et <code>.m-toast</code> sont retirés.</li>
       <li>Tout ce qui se clique a son anneau de focus. Le survol n'existe qu'à la souris.</li>
       <li>Nouveaux : l'écran vide, le squelette de chargement et la pastille « Hors ligne » de la barre.</li>
-      <li>Le contrôle exige <code>&lt;body class="olda-coque montagne"&gt;</code> sur un écran d'appli, refuse les classes retirées et les anciennes teintes en dur. <code>npm test</code> du Dashboard vérifie les contrastes avant chaque déploiement.</li>
+      <li>Montagne s'adapte aux applis : chaque page porte <code>montagne</code>, la grille <code>.olda-coque</code> reste conseillée pour une appli neuve mais n'est jamais imposée à une appli qui a sa mise en page. Ce qui s'uniformise : couleurs, boutons, tailles et police. Le contrôle refuse les classes retirées et les anciennes teintes dans les feuilles de style. <code>npm test</code> du Dashboard vérifie les contrastes avant chaque déploiement.</li>
     </ul>
   </section>
 
