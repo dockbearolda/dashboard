@@ -702,6 +702,7 @@
     </div>
     <div class="sheet-foot">
       <button type="button" class="olda-nouveau" id="b-nouvelle-app" style="width:auto"><!-- charte-ok: bouton d'une fenêtre, pas d'une colonne --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouvelle app</button>
+      <button type="button" class="btn" id="b-erreurs" title="Les erreurs JavaScript remontées par les applis ces 14 derniers jours">Erreurs des applis</button>
       <span class="spacer"></span>
       <button type="button" class="btn btn--primary" data-close>OK</button>
     </div>
@@ -750,6 +751,8 @@
   </form>
 </dialog>
 
+<!-- LES ERREURS (12/12/2026) : celles du Dashboard partent avec celles des applis (erreurs.js), lues sur erreurs.html. -->
+<script src="erreurs.js"></script>
 <script src="messages.js"></script>
 <script src="selection.js"></script>
 <script src="icones-apps.js"></script>
@@ -1314,7 +1317,9 @@
   // LES NOTIFICATIONS, UNE APPLI COMME LES AUTRES (06/12/2026, Charlie : « dans un onglet à côté du Planning ») :
   // le compteur sous le prénom (consignes.js) l'ouvre ici, en onglet. Elle n'a pas de carte sur la grille : c'est le compteur, sa porte.
   const NOTIFS = { name: 'Notifications', url: location.origin + '/suivi.html', icon: 'bell', color: 'ardoise' };
-  const raccourci = url => url === NOTIFS.url ? NOTIFS : url === BASE.url ? BASE : url === MINUTE.url ? MINUTE : url === REPONSES.url ? REPONSES : state?.shortcuts.find(s => s.url === url);
+  // LES ERREURS DES APPLIS (12/12/2026) : une page du Dashboard (erreurs.html), ouverte depuis « Mes apps », dans son onglet.
+  const ERREURS = { name: 'Erreurs des applis', url: location.origin + '/erreurs', icon: 'wrench', color: 'rouge' };
+  const raccourci = url => url === NOTIFS.url ? NOTIFS : url === ERREURS.url ? ERREURS : url === BASE.url ? BASE : url === MINUTE.url ? MINUTE : url === REPONSES.url ? REPONSES : state?.shortcuts.find(s => s.url === url);
   const hoteDe = u => { try { return new URL(u).hostname; } catch (_) { return u; } };
   const nomDe = url => raccourci(url)?.name || hoteDe(url);
   function ongletEl(s, o){
@@ -1733,6 +1738,7 @@
   // Fermée avec des choix pas encore publiés et pas de jeton sur ce poste : on le demande une fois.
   mesApps.addEventListener('close', () => { if (state?.dirty && !store.raw(LS_TOKEN)) askToken(); });
   $('#b-nouvelle-app').onclick = () => { mesApps.close(); openSheet(-1); };
+  $('#b-erreurs').onclick = () => { mesApps.close(); ouvrir(ERREURS.url); };
   // LE MENU ET LA SÉLECTION COMMUNS (selection.js, 07/12/2026) : clic droit sur une app, ⌘/Maj + clic pour en cocher
   // plusieurs. Archiver = la retirer de MES apps (sur ce poste, « Mes apps… » la remet) ; Supprimer = l'ôter du Dashboard
   // de tout le monde (à publier), après confirmation. Rien pendant l'édition ni pendant un glisser.

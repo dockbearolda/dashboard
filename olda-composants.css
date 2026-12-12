@@ -563,6 +563,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 /* Résultat qui reste à l'écran après l'action finale */
 .m-resultat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ok-line); background: var(--ok-bg); color: var(--ok); border-radius: var(--radius-ligne); font-size: var(--fs-note); font-weight: 600; }
 .m-resultat a { color: inherit; }
+.m-resultat[hidden] { display: none; }   /* V2 : son display:flex l'emportait sur hidden (le modèle le pose caché) */
 
 /* ===========================================================================
    LES ÉTATS D'UN ÉCRAN (Montagne V2, 12/12/2026) — les mêmes dans toutes les applis

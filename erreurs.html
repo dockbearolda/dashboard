@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<!-- LES ERREURS DES APPLIS (12/12/2026, T3) : ce que erreurs.js a remonté des applis ces 14 derniers jours.
+     À gauche, les erreurs regroupées (même appli, même message, même ligne), la plus récente en tête ; au centre,
+     celle qu'on regarde et sa pile ; à droite, combien de fois, quand, sur quels postes, et « Copier pour Claude ».
+     Les données : GET /api/erreurs (worker.js), seulement sur olda.myolda.com, derrière Cloudflare Access. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Erreurs des applis · OLDA</title>
+  <link rel="stylesheet" href="fonts/inter.css">
+  <link rel="stylesheet" href="olda.css">
+  <link rel="stylesheet" href="olda-composants.css">
+  <script src="barre.js" defer></script>
+  <style>
+    .er-pile { margin: 0; padding: 16px; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--surface);
+      font: 400 var(--fs-note)/1.55 var(--font); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .er-message { margin: 0 0 8px; font: 700 var(--fs-grand)/1.25 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+    .er-ou { margin: 0 0 24px; font: 400 var(--fs-texte)/1.4 var(--font); color: var(--muted); overflow-wrap: anywhere; }
+    .er-faits { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; }
+    .er-faits dt { font: 600 var(--fs-note)/1.4 var(--font); color: var(--muted); }
+    .er-faits dd { margin: 0; font: 400 var(--fs-note)/1.4 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+    .er-fois { font-variant-numeric: tabular-nums; }
+    .olda-elements > .olda-squelette { height: 64px; }   /* la place d'une erreur, en attendant la liste */
+  </style>
+</head>
+<body class="olda-coque montagne">
+  <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Erreurs des applis</span></span></div></header>
+  <div class="olda-trois">
+    <aside class="olda-cote olda-cote--gauche" aria-label="Les erreurs">
+      <div class="olda-cote__tete"><h2 class="olda-cote__titre">Erreurs · 14 jours</h2></div>
+      <div class="olda-cote__corps"><div class="olda-elements" id="liste" role="list"></div></div>
+    </aside>
+    <main class="olda-centre" id="centre"></main>
+    <aside class="olda-cote olda-cote--droite" aria-label="Le détail">
+      <div class="olda-cote__tete"><h2 class="olda-cote__titre">Détail</h2></div>
+      <div class="olda-cote__corps"><dl class="er-faits" id="faits"></dl></div>
+      <div class="olda-cote__pied">
+        <div class="m-resultat" id="resultat" role="status" hidden></div>
+        <button type="button" class="olda-btn olda-btn--primaire olda-btn--large" id="copier" disabled>Copier pour Claude</button>
+      </div>
+    </aside>
+  </div>
+<script>
+(function () {
+  // Le nom d'une appli d'après son adresse (sinon l'adresse elle-même).
+  var NOMS = {
+    'bat.myolda.com': 'BAT Studio', 'bat.myolda.com/stock': 'Stock textile', 'bat.myolda.com/minute': 'Sortie pressage minute',
+    'logo.myolda.com': 'Logo Maker', 'laser.myolda.com': 'Gabarit OLDA', 'tarif-laser.myolda.com': 'Tarif Laser',
+    'chiffrage.myolda.com': 'Chiffrage', 'nuancier.myolda.com': 'Nuancier', 'consommables.myolda.com': 'Consommables',
+    'planning.myolda.com': 'Planning', 'pressage.myolda.com': 'Pressage', 'cotes.myolda.com': 'Cotes DTF',
+    'olda.myolda.com': 'Dashboard', 'olda.myolda.com/devis': 'Devis textile', 'olda.myolda.com/catalogue': 'Catalogue',
+    'olda.myolda.com/clients': 'Base Clients & Projets', 'olda.myolda.com/suivi.html': 'Notifications'
+  };
+  function nomApp(page) {
+    var u; try { u = new URL(page); } catch (_) { return page || 'Appli inconnue'; }
+    var premier = '/' + (u.pathname.split('/')[1] || '');
+    return NOMS[u.host + premier] || NOMS[u.host] || u.host + u.pathname;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  var groupes = [], choisi = null, detail = null;
+
+  function quand(ms) {
+    var s = Math.round((Date.now() - ms) / 1000);
+    if (s < 90) return 'à l’instant';
+    if (s < 5400) return 'il y a ' + Math.round(s / 60) + ' min';
+    if (s < 129600) return 'il y a ' + Math.round(s / 3600) + ' h';
+    return 'il y a ' + Math.round(s / 86400) + ' j';
+  }
+  var date = function (ms) { return new Date(ms).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }); };
+  function el(tag, cls, texte) { var e = document.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; return e; }
+  function vide(titre, texte) { var v = el('div', 'olda-vide'); v.append(el('p', 'olda-vide__titre', titre), el('p', 'olda-vide__texte', texte)); return v; }
+
+  // Même appli, même message, même fichier et même ligne : une seule erreur, vue N fois.
+  function regrouper(liste) {
+    var par = {};
+    liste.forEach(function (e) {
+      var k = [nomApp(e.p), e.m, e.s, e.l].join('|');
+      var g = par[k] || (par[k] = { cle: k, app: nomApp(e.p), page: e.p, message: e.m, source: e.s, ligne: e.l, type: e.ty, fois: 0, premiere: e.q, derniere: e.q, postes: {}, recente: e.cle });
+      g.fois++;
+      if (e.q < g.premiere) g.premiere = e.q;
+      if (e.q > g.derniere) { g.derniere = e.q; g.recente = e.cle; g.page = e.p; }
+      if (e.po) g.postes[e.po] = 1;
+    });
+    return Object.keys(par).map(function (k) { return par[k]; }).sort(function (a, b) { return b.derniere - a.derniere; });
+  }
+
+  function rendreListe() {
+    var l = $('liste'); l.textContent = '';
+    if (!groupes.length) { l.append(vide('Rien à signaler', 'Aucune appli n’a remonté d’erreur.')); return; }
+    groupes.forEach(function (g) {
+      var b = el('button', 'olda-element'); b.type = 'button'; b.setAttribute('role', 'listitem');
+      if (choisi === g) b.setAttribute('aria-current', 'true');
+      var n = el('span', 'olda-element__vignette er-fois', g.fois > 99 ? '99+' : String(g.fois));
+      n.title = g.fois + ' fois';
+      var t = el('span', 'olda-element__texte');
+      var titre = el('span', 'olda-element__titre'); titre.append(el('span', null, g.message));
+      t.append(titre, el('span', 'olda-element__note', g.app + ' · ' + quand(g.derniere)));
+      b.append(n, t);
+      b.onclick = function () { choisir(g); };
+      l.append(b);
+    });
+  }
+
+  function fait(dl, nom, valeur) { if (!valeur) return; dl.append(el('dt', null, nom), el('dd', null, valeur)); }
+  function rendreDetail() {
+    var c = $('centre'), dl = $('faits');
+    c.textContent = ''; dl.textContent = '';
+    $('resultat').hidden = true;
+    $('copier').disabled = !choisi;
+    if (!choisi) {
+      c.append(groupes.length ? vide('Choisis une erreur', 'À gauche, la plus récente en tête.') : vide('Rien à signaler', 'Les applis n’ont remonté aucune erreur ces 14 derniers jours.'));
+      return;
+    }
+    var g = choisi, d = detail && detail.cle === g.recente ? detail.v : null;
+    var w = el('div', 'olda-centre__largeur');
+    w.append(el('h1', 'er-message', g.message));
+    w.append(el('p', 'er-ou', g.app + (g.source ? ' · ' + g.source.replace(/^https?:\/\//, '') + (g.ligne ? ', ligne ' + g.ligne : '') : '')));
+    w.append(el('h2', 'olda-intertitre', 'La pile'));
+    w.append(d ? el('pre', 'er-pile', d.pile || 'Le navigateur n’a pas donné de pile pour cette erreur.') : el('div', 'olda-squelette olda-squelette--texte'));
+    c.append(w);
+    fait(dl, 'Appli', g.app);
+    fait(dl, 'Page', g.page);
+    fait(dl, 'Fois', String(g.fois));
+    fait(dl, 'Dernière', date(g.derniere));
+    if (g.fois > 1) fait(dl, 'Première', date(g.premiere));
+    fait(dl, 'Postes', Object.keys(g.postes).join(', '));
+    fait(dl, 'Genre', { erreur: 'Erreur non attrapée', promesse: 'Promesse rejetée sans suite', signalee: 'Signalée par l’appli' }[g.type] || g.type);
+    if (d) fait(dl, 'Navigateur', d.nav);
+  }
+
+  function choisir(g) {
+    choisi = g; rendreListe(); rendreDetail();
+    fetch('/api/erreurs?cle=' + encodeURIComponent(g.recente)).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) { if (choisi !== g) return; detail = { cle: g.recente, v: v || {} }; rendreDetail(); })
+      .catch(function () { if (choisi === g) { detail = { cle: g.recente, v: {} }; rendreDetail(); } });
+  }
+
+  $('copier').onclick = function () {
+    var g = choisi; if (!g) return;
+    var d = detail && detail.cle === g.recente ? detail.v : {};
+    var texte = [
+      'Erreur dans ' + g.app + ' (' + g.page + ')',
+      g.message,
+      g.source ? g.source + (g.ligne ? ':' + g.ligne : '') : '',
+      g.fois + ' fois, la dernière le ' + date(g.derniere) + (Object.keys(g.postes).length ? ', postes : ' + Object.keys(g.postes).join(', ') : ''),
+      d.nav ? 'Navigateur : ' + d.nav : '',
+      d.pile ? '\nPile :\n' + d.pile : ''
+    ].filter(Boolean).join('\n');
+    var r = $('resultat');
+    navigator.clipboard.writeText(texte).then(function () { r.textContent = 'Copié : colle-le dans Claude pour qu’il corrige.'; r.hidden = false; },
+      function () { r.textContent = 'La copie a été refusée par le navigateur.'; r.hidden = false; });
+  };
+
+  fetch('/api/erreurs', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (liste) { groupes = regrouper(liste); rendreListe(); rendreDetail(); if (groupes.length) choisir(groupes[0]); })
+    .catch(function () {
+      $('liste').textContent = '';
+      $('centre').textContent = '';
+      $('centre').append(vide('Erreurs introuvables', 'Ouvre cette page depuis olda.myolda.com/erreurs.'));
+    });
+  // En attendant la liste : des squelettes, pas « rien à signaler ».
+  for (var i = 0; i < 4; i++) $('liste').append(el('div', 'olda-squelette'));
+})();
+</script>
+</body>
+</html>
