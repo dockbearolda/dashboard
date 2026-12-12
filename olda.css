@@ -101,7 +101,7 @@
 
   /* ------------------------------------------- LA LUEUR DU FOND (.olda-aurore, et toute page montagne)
      V3 : deux teintes, l'ardoise et sa compagne (plus claire, plus froide, calculée en OKLCH :
-     un bleu-vert ici, un mauve chez Mélina). Elle dérive lentement (olda-composants.css).
+     un bleu-vert ici, un mauve chez Mélina). Elle apparaît en fondu, puis ne bouge plus (olda-composants.css).
      Jamais les couleurs des états : un rouge ou un vert au fond se lisait comme une alerte. */
   --halo-1: rgb(from var(--duck) r g b / .12);                                              /* en haut à gauche */
   --halo-2: oklch(from var(--duck) calc(l + .22) calc(c + .05) calc(h - 35) / .16);        /* en haut à droite, la compagne */
@@ -109,7 +109,7 @@
   --halo-4: oklch(from var(--duck) calc(l + .22) calc(c + .05) calc(h - 35) / .10);        /* en bas à gauche */
   /* Un grain très fin par-dessus : il casse les bandes des dégradés et donne la matière. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
-  /* Le dessin entier, posé sur un calque 6vmax plus grand que l'écran (il dérive sans montrer de bord).
+  /* Le dessin entier, posé sur un calque 6vmax plus grand que l'écran.
      Les lueurs sont au-dessus de la zone de travail, pas dans les coins : les colonnes blanches les cachaient. */
   --lueur-fond:
     var(--grain),
@@ -163,9 +163,9 @@
 
   /* ------------------------------------------------------- LE MOUVEMENT
      Ce qui répond à un geste : court et doux, rien au-delà de .32 s. Le décor (le reflet qui
-     passe sur l'action principale, l'ouverture d'une appli, la lueur du fond) peut durer plus,
+     passe sur l'action principale, l'ouverture d'une appli, le fondu de la lueur du fond) peut durer plus,
      il ne bloque jamais un geste et ne bouge que transform et opacity (la carte graphique seule,
-     60 images/s). prefers-reduced-motion coupe tout. Le détail : olda-composants.css, LE MOUVEMENT. */
+     60 images/s). Rien ne boucle sans fin (sauf un chargement) : ça fait chauffer le Mac. prefers-reduced-motion coupe tout. Le détail : olda-composants.css, LE MOUVEMENT. */
   --spring: cubic-bezier(.34, 1.56, .64, 1);
   --ease: cubic-bezier(.2, 0, 0, 1);
   --dur-1: .12s;             /* un retour immédiat : fond, trait, focus */
@@ -173,7 +173,6 @@
   --dur-3: .32s;             /* un grand déplacement */
   --dur-entree: .48s;        /* l'ouverture d'une appli : la barre descend, les colonnes montent */
   --dur-reflet: .75s;        /* la lumière qui passe sur l'action principale au survol */
-  --dur-lueur: 46s;          /* la dérive de la lueur du fond : on ne la voit pas bouger, on la sent */
 
   /* ---------------------------------------------------------- LA POLICE */
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
