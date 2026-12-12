@@ -1,5 +1,5 @@
 /* ===========================================================================
-   OLDA — LES COMPOSANTS COMMUNS (01/12/2026, Montagne V2 le 12/12/2026)
+   OLDA — LES COMPOSANTS COMMUNS (01/12/2026, Montagne V2 et V3 le 12/12/2026)
    ---------------------------------------------------------------------------
    Le même bouton, la même pastille, le même champ, les mêmes icônes dans
    toutes les applis OLDA. Se charge JUSTE APRÈS olda.css (il en prend les
@@ -20,6 +20,16 @@
      Supprimer    toujours après oldaMessages.confirmer({ danger: true })
      Dupliquer    bouton rond .olda-i--dupliquer, la copie paraît sous
                   l'original (les toasts ne s'affichent plus depuis le 08/12)
+
+   MONTAGNE V3 (12/12/2026) :
+     · les listes sont à plat : un élément de la colonne de gauche n'a plus de fond au repos
+       (le survol le montre, le choisi garde son trait d'encre), une ligne du centre est une
+       carte pleine sans ombre au repos ; arrondi de ligne (12) au lieu de celui d'une carte ;
+     · le <select class="olda-champ"> s'habille en natif (appearance: base-select) : sa liste
+       prend l'arrondi, l'ombre et le survol d'un menu Montagne, sans JavaScript ;
+     · un volet peut s'animer jusqu'à height: auto (interpolate-size) ;
+     · passer d'une page à l'autre d'une même appli fond l'écran (@view-transition), sauf si
+       le poste demande moins de mouvement.
 
    MONTAGNE V2 (12/12/2026) :
      · un seul jeu de mise en page : .olda-coque / .olda-trois / .olda-cote (les doublons
@@ -136,6 +146,26 @@
 textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 .olda-champ::placeholder { color: var(--faint); }
 .olda-champ:focus { outline: none; border-color: var(--duck-focus); box-shadow: var(--ring); }
+/* LE MENU DÉROULANT NATIF HABILLÉ (V3) : Chrome dessine la liste comme un menu Montagne.
+   Ailleurs, le menu du système reste : rien ne casse. */
+@supports (appearance: base-select) {
+  select.olda-champ:not([multiple], [size]), select.olda-champ:not([multiple], [size])::picker(select) { appearance: base-select; }
+  select.olda-champ:not([multiple], [size]) { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  select.olda-champ::picker-icon { margin-left: auto; color: var(--muted); transition: rotate var(--dur-2) var(--ease); }
+  select.olda-champ:open::picker-icon { rotate: 180deg; }
+  select.olda-champ::picker(select) {
+    margin-top: 4px; padding: 6px; border: 1px solid var(--line-soft); border-radius: var(--radius-menu);
+    background: var(--surface); box-shadow: var(--shadow-pop); color: var(--ink);
+  }
+  select.olda-champ option {
+    min-height: var(--cible); padding: 0 12px; gap: 8px; border-radius: var(--radius-mini);
+    font: 400 var(--fs-texte)/1.3 var(--font);
+  }
+  select.olda-champ option:checked { font-weight: var(--graisse-note); }
+  select.olda-champ option::checkmark { color: var(--duck); }
+  select.olda-champ option:focus-visible { outline: none; box-shadow: var(--ring); }
+  @media (hover: hover) { select.olda-champ option:hover { background: var(--hover); } }
+}
 .olda-libelle { display: block; margin: 0 0 6px; font: 600 var(--fs-note, 14px)/1.3 var(--font); color: var(--muted); }
 
 /* ===========================================================================
@@ -270,25 +300,26 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 @media (hover: hover) { .olda-nav__lien:hover { background: var(--hover); } }
 
 /* -------------------------------------- LA LIGNE D'UNE LISTE (au centre) */
-.olda-liste { display: flex; flex-direction: column; gap: 8px; }
+.olda-liste { display: flex; flex-direction: column; gap: 6px; }
 .olda-ligne {
   box-sizing: border-box; display: flex; align-items: center; gap: 16px; width: 100%;
   min-height: 64px; padding: 8px 8px 8px 20px;
-  background: var(--glass-strong); border: 1px solid var(--card-border); border-radius: var(--radius);
-  box-shadow: var(--shadow); color: var(--ink); text-align: left; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius-ligne);
+  box-shadow: none; color: var(--ink); text-align: left; text-decoration: none;
   font: inherit; cursor: pointer; transition: box-shadow var(--dur-2), border-color var(--dur-2), background-color var(--dur-2);
 }
-.olda-ligne:focus-visible { outline: none; box-shadow: var(--ring), var(--shadow); }
-.olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: var(--ring-doux), var(--shadow); }
+.olda-ligne:focus-visible { outline: none; box-shadow: var(--ring); }
+.olda-ligne:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--duck-focus); background: var(--surface); box-shadow: var(--ring-doux); }
 .olda-ligne__nom { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .olda-ligne__note { flex: 1; min-width: 0; font-size: var(--fs-note); color: var(--muted); }
 .olda-ligne__fin { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
-@media (hover: hover) { .olda-ligne:hover { background: var(--surface); box-shadow: var(--shadow-hover); } }
+@media (hover: hover) { .olda-ligne:hover { border-color: var(--line); box-shadow: var(--shadow); } }
 
 /* ------------------------------ L'ÉLÉMENT (colonne de gauche, comme BAT Studio)
    Charlie : « à gauche, les projets en gros, les articles comme dans BAT Studio ».
-   Une carte par élément (article, client, projet, chiffrage…) : vignette 48 px,
-   numéro + nom, une ligne de détail. Le choisi a un trait d'encre et un fond blanc ;
+   Un élément par ligne (article, client, projet, chiffrage…) : vignette 40 px,
+   numéro + nom, une ligne de détail. À plat au repos (V3), un fond doux au survol.
+   Le choisi a un trait d'encre et un fond blanc ;
    il s'ouvre au centre, ses réglages à droite. Au-dessus de la liste : .olda-ajouter.
      <button class="olda-element" aria-current="true">
        <span class="olda-element__vignette"><img …></span>   (40 px)
@@ -297,16 +328,16 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
          <span class="olda-element__note">Amazon Green · 3 pcs</span>
        </span>
      </button> */
-.olda-elements { display: flex; flex-direction: column; gap: 8px; }
+.olda-elements { display: flex; flex-direction: column; gap: 4px; }
 .olda-element {
   box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
-  min-height: 64px; padding: 10px 12px 10px 10px; border: 1px solid transparent; border-radius: var(--radius);
-  background: var(--element); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  min-height: 64px; padding: 10px 12px 10px 10px; border: 1px solid transparent; border-radius: var(--radius-ligne);
+  background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-1), border-color var(--dur-1);
 }
 .olda-element:focus-visible { outline: none; box-shadow: var(--ring); }
 .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif) { border-color: var(--ink); background: var(--surface); }
-@media (hover: hover) { .olda-element:hover { background: var(--element-hover); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
+@media (hover: hover) { .olda-element:hover { background: var(--element); } .olda-element:is([aria-current="true"], [aria-selected="true"], .est-actif):hover { background: var(--surface); } }
 .olda-element__vignette {
   flex: none; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden;
   border-radius: var(--radius-champ); background: var(--page); color: var(--faint);
@@ -487,6 +518,13 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 :where(.montagne) :where(*) { letter-spacing: calc(.44px - .038em); }
 :where(.montagne) :where(h1, h2, h3, h4) { text-wrap: balance; }
 :where(.montagne) :where(p, li, dd) { text-wrap: pretty; }
+/* V3 : un volet s'anime jusqu'à sa hauteur naturelle (height: auto), sans mesure en JavaScript. */
+:where(.montagne, .olda-coque) { interpolate-size: allow-keywords; }
+/* V3 : d'une page à l'autre d'une même appli, l'écran se fond au lieu de clignoter. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(root) { animation-duration: var(--dur-2); }
+}
 /* LES 5 TAILLES PAR DÉFAUT (07/12/2026, « normaliser les tailles de police de toutes les applis ») :
    rien ne garde la taille du navigateur — un bouton ou un champ sans taille écrite tombait à 13,33 px,
    un <h2> à 24 px, un <code> à 13 px. Chaque élément nu prend ici l'un des 5 jetons. Toujours :where(),

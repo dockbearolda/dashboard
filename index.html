@@ -61,7 +61,8 @@
   button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .wrap{ position:relative; z-index:1; min-height:100vh; padding:max(20px,calc(env(safe-area-inset-top) + 12px)) max(16px,env(safe-area-inset-right)) calc(96px + var(--safe-b)) max(16px,env(safe-area-inset-left)); }
 
-  /* Le fond façon Google : quatre halos très pâles, figés. Un fond qui bouge
+  /* Le fond (Montagne V3) : une lueur d'ardoise et son écho, figés (jetons --halo-… d'olda.css,
+     ils suivent l'habit de Mélina tout seuls). Un fond qui bouge
      oblige le GPU à re-flouter tout le verre à chaque image (le Mac chauffe) :
      ici il est peint une fois pour toutes. */
   .aurora{ position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;
@@ -527,7 +528,7 @@
      Mêmes formes, mêmes mesures, même verre : seules les TEINTES changent quand Mélina est au poste
      (html[data-habit="melina"], posé dans le <head>, au changement de profil et par l'interrupteur
      « Thème rose » de « Qui est au poste ? », qu'elle seule voit). Les jetons communs (ardoise, encre,
-     filets, ombres, anneaux) changent dans olda.css ; ici, seulement ceux du Dashboard et les halos.
+     filets, ombres, anneaux, lueur du fond) changent dans olda.css ; ici, seulement ceux du Dashboard.
      Les applis ouvertes dans les cadres gardent leur habit. */
   html[data-habit="melina"]{
     --lueur-rgb:170, 90, 125;
@@ -535,11 +536,6 @@
     --anneau-coeur:linear-gradient(135deg, #e6b5c9, #c98aa5 45%, #b5a3dc 80%, #e6b5c9);
     --fond-icone:#f6f0f2;
   }
-  html[data-habit="melina"] .aurora{ background:
-    radial-gradient(circle at 13vmax 5vmax, rgba(225,130,165,.17), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 7vmax) 9vmax, rgba(170,140,220,.11), transparent 28vmax),
-    radial-gradient(circle at calc(100% - 19vmax) calc(100% - 1vmax), rgba(245,175,150,.15), transparent 28vmax),
-    radial-gradient(circle at 9vmax calc(100% - 3vmax), rgba(235,165,190,.11), transparent 28vmax); }
   html[data-habit="melina"] .card-icon{ --c-hi:#d4b0c0; --c-lo:#9a5571; }
   html[data-habit="melina"] :is(.me, .hub-id, .btn, .icon-btn, .who-grid button, .interrupteur, .qui-liste button, .onglet-btn, .onglet-x, .onglet-r):focus-visible,
   html[data-habit="melina"] .badge:focus-visible > span{ outline-color:rgba(var(--duck-focus-rgb),.6); }
