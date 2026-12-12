@@ -57,6 +57,14 @@
   var cadre = window.parent !== window;
   var dash = null, maxed = false;
   var doc = document, racine = doc.documentElement;
+  // PLUS DE BARRE D'APPLI DANS LE DASHBOARD (12/12/2026, Charlie : « ces barres ne servent à rien et prennent de la place »).
+  // Ouverte en onglet du Dashboard (son cadre est posé directement dans la page olda.myolda.com), l'appli n'a plus sa barre :
+  // la barre d'onglets du Dashboard porte déjà son nom, la recherche, les réglages, Agrandir… et maintenant le fil d'Ariane,
+  // dans l'onglet (« Collections › Été 2026 › Tee-shirt », voir annoncerFil). Seule dans un onglet du navigateur, elle la garde.
+  var origines = cadre && location.ancestorOrigins;
+  var dansDashboard = !!(origines && origines.length === 1 && /^(https:\/\/olda\.myolda\.com|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(origines[0]));
+  // Les réglages de l'appli, que la roue du Dashboard ouvre : marqués data-ob-reglages, ou la roue de sa barre.
+  var REGLAGES = '[data-ob-reglages], .ob-barre .ob-reglages, .ob-barre .nav-reglages';
 
   function plein() { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); }
   function possible() { return !!(dash || doc.fullscreenEnabled || doc.webkitFullscreenEnabled); }
@@ -128,9 +136,9 @@
     var annoncer = function () {
       prevu = false;
       var o = dash || cible; if (!o) return;
-      var c = champ(), m = JSON.stringify({ olda: 'recherche', ok: !!c, placeholder: c ? c.placeholder : '', q: c ? c.value : '', reglages: !!doc.querySelector('[data-ob-reglages]') });
-      if (m === dit) return;
-      dit = m; window.parent.postMessage(JSON.parse(m), o);
+      var c = champ(), m = JSON.stringify({ olda: 'recherche', ok: !!c, placeholder: c ? c.placeholder : '', q: c ? c.value : '', reglages: !!doc.querySelector(REGLAGES) });
+      if (m !== dit) { dit = m; window.parent.postMessage(JSON.parse(m), o); }
+      annoncerFil();   // un titre de barre qui change (« Mon stock ») : l'onglet suit
     };
     var bientot = function () { if (!prevu) { prevu = true; requestAnimationFrame(annoncer); } };
     new MutationObserver(bientot).observe(racine, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -145,7 +153,8 @@
         c.dispatchEvent(new Event('input', { bubbles: true }));
       } else if (t === 'chercher-touche' && (c = champ()) && /^(ArrowUp|ArrowDown|Enter|Escape)$/.test(e.data.key)) {
         c.dispatchEvent(new KeyboardEvent('keydown', { key: e.data.key, bubbles: true, cancelable: true }));
-      } else if (t === 'reglages' && (c = doc.querySelector('[data-ob-reglages]'))) c.click();
+      } else if (t === 'reglages' && (c = doc.querySelector(REGLAGES))) c.click();
+      else if (t === 'fil-aller' && typeof e.data.i === 'number') allerMaillon(e.data.i);
     });
     // ⌘K / Ctrl K dans l'appli : le champ du Dashboard (le sien est caché).
     doc.addEventListener('keydown', function (e) {
@@ -177,6 +186,8 @@
   // Une appli qui ne pose pas de fil garde tout de même Retour (l'historique de SON cadre quand le
   // navigateur le sait, sinon son accueil, puis le Dashboard), le menu OLDA et l'accueil.
   // Dans le Dashboard : Retour au Dashboard = l'onglet Planning ; une app du menu s'ouvre dans son onglet.
+  // DEPUIS LE 12/12/2026, dans le Dashboard, la barre est masquée et ce fil se lit dans l'onglet (annoncerFil) ;
+  // cette barre ne se voit plus que dans un onglet du navigateur.
   // ===========================================================================
   var DASH = 'https://olda.myolda.com/';
   var ICI_SCRIPT = (doc.currentScript && doc.currentScript.src) || 'https://olda-dashboard.dockbear.workers.dev/barre.js';
@@ -266,6 +277,51 @@
       ch.hidden = !fil.length;
     }
     majRetour();
+    annoncerFil();
+  }
+
+  // ---- Le fil, dans l'onglet du Dashboard (12/12/2026) : la barre de l'appli est masquée, l'onglet porte
+  //   [icône] Nom de l'appli › Client › Projet
+  // Le nom ramène à l'accueil de l'appli, chaque maillon à son niveau, comme dans la barre.
+  //   appli → Dashboard : { olda:'fil', maillons:[noms] }   Dashboard → appli : { olda:'fil-aller', i }  (i = -1 : l'accueil)
+  // Une appli qui ne pose pas de fil mais écrit l'écran dans sa barre (« .ob-titre b », Matières laser : « Mon stock ») :
+  // ce titre devient le seul maillon.
+  var filDit = null;
+  function titreBarre() {
+    var b = doc.querySelector('.ob-barre .ob-titre b'), t = b && b.textContent.trim();
+    return t && t !== 'Accueil' ? [{ nom: t }] : [];
+  }
+  function filMontre() { return fil !== null ? fil : titreBarre(); }
+  function annoncerFil() {
+    var o = dashOrigine();
+    if (!o || !dansDashboard) return;
+    var noms = racine.classList.contains('ob-sans-barre') ? filMontre().map(function (m) { return m.nom; }) : [];
+    var m = JSON.stringify(noms);
+    if (m === filDit) return;
+    filDit = m;
+    window.parent.postMessage({ olda: 'fil', maillons: noms }, o);
+  }
+  function allerMaillon(i) {
+    if (i < 0) { allerAccueil(); return; }
+    var l = filMontre(), m = l[i];
+    if (!m) return;
+    if (m.aller || m.href) suivre(m);
+    else if (i === l.length - 1) window.scrollTo({ top: 0, behavior: 'smooth' });
+    else allerAccueil();
+  }
+
+  // ---- La barre est-elle encore utile, ouverte dans le Dashboard ? Non, si elle ne porte que ce que le Dashboard
+  // montre déjà (le nom, le fil, le titre de l'écran, la roue, Agrandir). Oui, tant qu'elle porte un outil à elle
+  // (« Générer » du BAT, la bascule Trotec / MO240…) : on la garde, rien ne se perd ; data-ob-garder la garde aussi.
+  var BARRE_STANDARD = '.ob-marque, .ob-fil, .ob-filet, .ob-titre, .ob-chemin, [data-ob-chemin], .tb-espace, .ob-hors-ligne, script, style, template';
+  var OUTIL_STANDARD = '.ob-reglages, [data-ob-reglages], .nav-reglages, .ob-grand';
+  function barreInutile(barre) {
+    if (barre.hasAttribute('data-ob-garder')) return false;
+    if (barre.querySelectorAll('.ob-marque :is(button, a):not(.ob-olda)').length > 1) return false;   // deux vues au nom (Collections, Commande DTF)
+    return [].every.call(barre.children, function (c) {
+      if (c.matches(BARRE_STANDARD) || c.matches(OUTIL_STANDARD)) return true;
+      return c.matches('.ob-bout, .ob-actions') && [].every.call(c.children, function (o) { return o.matches(OUTIL_STANDARD); });
+    });
   }
 
   // ---- Le menu « OLDA » : le Dashboard et toutes les apps
@@ -415,11 +471,16 @@
     nav = { barre: barre, marque: marque, retour: retour, olda: olda, app: app, appAElle: aElle, chemin: null };
     var d = marque.getAttribute('data-ob-accueil');
     if (d) { try { accueilUrl = new URL(d, location.href).href; } catch (_) {} }
+    racine.classList.toggle('ob-sans-barre', dansDashboard && barreInutile(barre));
     rendreFil();
   }
   var style = doc.createElement('style');
   style.id = 'ob-nav';
   style.textContent = [
+    // Dans le Dashboard, sans barre : la page commence tout en haut (l'ossature .olda-coque n'a plus que sa rangée de colonnes).
+    'html.ob-sans-barre .ob-barre{display:none!important}',
+    'html.ob-sans-barre{--barre-h:0px}',
+    'html.ob-sans-barre .olda-coque{grid-template-rows:minmax(0,1fr)}',
     '.ob-retour{flex:none;box-sizing:border-box;display:inline-grid;place-items:center;width:44px;height:44px;margin:0 -8px 0 -10px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink,#202930);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s}',
     '.ob-retour svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}',
     '.ob-retour:active{background:var(--press,rgba(74,98,116,.12))}',

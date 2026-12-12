@@ -228,6 +228,20 @@
   .onglet-btn .card-icon svg{ width:16px; height:16px; }
   .onglet-btn .card-letter{ font-size:var(--fs-note); }
   .onglet-nom{ white-space:nowrap; }   /* le nom sur une ligne, en entier : trop d'onglets, ceux de derrière passent à leur icône */
+  /* LE FIL D'ARIANE DANS L'ONGLET (12/12/2026, Charlie : « ces barres ne servent à rien, intègre le fil d'Ariane différemment ») :
+     l'appli n'a plus sa barre ici ; l'onglet devant dit où l'on est, « Collections › Été 2026 › Tee-shirt ». Le nom ramène à
+     l'accueil de l'appli, chaque maillon à son niveau, le dernier est l'endroit où l'on est. Jamais coupé. */
+  .onglet-fil{ display:flex; align-items:center; margin-left:-8px; }
+  .onglet-fil[hidden]{ display:none; }
+  .onglet-fil button{ flex:none; display:flex; align-items:center; min-height:44px; padding:0 8px; border:0; border-radius:var(--radius-ligne); background:none;
+    font:inherit; font-size:var(--fs-note); font-weight:var(--graisse-texte); color:var(--muted); white-space:nowrap; cursor:pointer; transition:background-color .2s, color .2s; }
+  .onglet-fil button::before{ content:""; flex:none; width:16px; height:16px; margin:0 6px 0 -4px; background:var(--faint);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .onglet-fil button[aria-current="page"]{ color:var(--ink); font-weight:var(--graisse-note); }
+  .onglet-fil button:focus-visible{ outline:3px solid rgba(var(--duck-focus-rgb),.45); outline-offset:-3px; }
+  .onglet.profond .onglet-btn{ color:var(--muted); font-weight:var(--graisse-texte); }   /* plus bas que l'accueil : le nom de l'appli devient un lien vers lui */
+  @media (hover:hover){ .onglet-fil button:hover, .onglet.on.profond .onglet-btn:hover{ background:var(--hover); color:var(--ink); } }
   .onglet-x{ flex:none; width:44px; height:44px; margin-left:-10px; display:grid; place-items:center; border:0; border-radius:var(--radius-champ); background:none; color:var(--muted); }
   .onglet-x > span{ width:26px; height:26px; border-radius:50%; display:grid; place-items:center; transition:background-color .2s, color .2s; }
   .onglet-x svg{ width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
@@ -243,7 +257,12 @@
   @media (max-width:699px){ .tile--planning{ display:none; } }   /* le téléphone a sa grande carte du planning */
   .onglets-acts{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
   .onglets-acts .icon-btn{ color:var(--duck); }
-  :is(#tout-actualiser,#onglet-recharger).tourne svg{ animation:onglet-tourne .8s linear infinite; }
+  #onglet-recharger.tourne svg{ animation:onglet-tourne .8s linear infinite; }
+  /* HORS LIGNE (12/12/2026) : la pastille que barre.js posait dans la barre de chaque appli vit ici, la barre des applis n'étant plus là. */
+  .hors-ligne{ flex:none; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 12px; margin-right:6px; border-radius:var(--pilule);
+    background:var(--warn-bg); color:var(--warn); font:600 var(--fs-mini)/1 var(--font); white-space:nowrap; }
+  .hors-ligne::before{ content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .hors-ligne[hidden]{ display:none; }
   /* LA BARRE DU PLANNING V2 (09/12/2026) : quand le planning est à l'écran, sa synchro et son « Nouveau » sont ici, les siens s'effacent.
      Seulement si le planning sait le faire (il nous envoie son état, « planning-etat »). */
   .planning-synchro{ display:flex; align-items:center; gap:8px; height:44px; padding:0 14px 0 12px; border:0; border-radius:var(--pilule); background:none;
@@ -255,7 +274,7 @@
   .planning-nouveau{ width:auto; flex:none; margin-right:6px; }
   .planning-nouveau kbd{ margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:var(--radius-mini); font:600 var(--fs-mini, 12px)/1.4 var(--font); color:var(--muted); }
   :is(.planning-synchro,.planning-nouveau)[hidden]{ display:none; }
-  .hub.app-on .hub-head{ display:none; }   /* l'appli affichée a sa propre barre */
+  .hub.app-on .hub-head{ display:none; }   /* l'appli affichée : la barre d'onglets est sa barre */
   .hub.app-on .hub-frame{ border-top:0; background:var(--surface); }
   .card.actif{ border-color:var(--duck-focus); box-shadow:0 0 0 2px rgba(var(--duck-focus-rgb),.22), var(--shadow); }
   .card.actif .card-name{ color:var(--ink); }
@@ -558,11 +577,11 @@
                 <span id="planning-synchro-txt"></span>
               </button>
               <button type="button" class="olda-nouveau planning-nouveau" id="planning-nouveau" hidden><!-- charte-ok: le « Nouveau » du planning, dans la barre du Dashboard à la demande de Charlie (design planning v2) --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau<kbd>N</kbd></button>
-              <button type="button" class="icon-btn" id="onglet-recharger" aria-label="Recharger le planning" title="Recharger">
+              <span class="hors-ligne" id="hors-ligne" role="status" title="Pas de réseau : un enregistrement peut échouer tant qu’il ne revient pas." hidden>Hors ligne</span>
+              <!-- UN SEUL RECHARGER (12/12/2026, Charlie : « dans cette barre j'ai 2 rechargements de pages ») : un clic recharge l'onglet
+                   devant ; Maj + clic (ou le clic droit sur un onglet) actualise tout, le Dashboard et toutes les applis. -->
+              <button type="button" class="icon-btn" id="onglet-recharger" aria-label="Recharger le planning" title="Recharger · Maj + clic : tout actualiser">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
-              </button>
-              <button type="button" class="icon-btn" id="tout-actualiser" aria-label="Tout actualiser" title="Tout actualiser : la dernière version du Dashboard et de toutes les applis">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
               </button>
               <!-- La discussion et la To Do List (bulle.js) : leurs icônes se posent ici, avant les réglages. -->
               <span class="bulle-barre" data-bulle-barre></span>
@@ -1311,8 +1330,11 @@
     b.title = n.textContent; b.setAttribute('aria-label', n.textContent);   // réduit à son icône, l'onglet garde son nom
     b.append(iconEl(s), n);
     if (url === NOTIFS.url) { b.dataset.notifs = ''; b.append(el('span', 'onglet-bulle')); }
-    b.onclick = () => { if (actif !== id) montrer(id); };
+    // L'onglet devant et plus bas que l'accueil de l'appli : son nom y ramène (le premier maillon du fil).
+    b.onclick = () => { if (actif !== id) montrer(id); else if (li.classList.contains('profond')) allerFil(o, -1); };
+    li.dataset.id = id ?? '';
     li.append(b);
+    if (on && o) poserFil(li, o);
     if (o) {
       const x = el('button', 'onglet-x'); x.type = 'button';
       x.setAttribute('aria-label', 'Fermer ' + n.textContent); x.title = 'Fermer';
@@ -1367,6 +1389,61 @@
       a ? c.setAttribute('aria-current', 'page') : c.removeAttribute('aria-current');
     });
   }
+  // ---------- LE FIL D'ARIANE DANS L'ONGLET (12/12/2026) ----------
+  // Ouverte ici, l'appli n'a plus sa barre (barre.js la masque) : elle nous dit son fil (« fil » : les noms des maillons sous
+  // son accueil) et l'onglet devant le montre après son nom. Un clic sur un maillon le lui renvoie (« fil-aller », i ; -1 = l'accueil).
+  const fils = new WeakMap();   // cadre → [noms]
+  function allerFil(o, i){
+    const f = o?.frame; let or; try { or = new URL(f.src).origin; } catch (_) { return; }
+    f.contentWindow?.postMessage({ olda: 'fil-aller', i }, or);
+  }
+  function poserFil(li, o){
+    const noms = (o.frame && fils.get(o.frame)) || [];
+    let nav = li.querySelector('.onglet-fil');
+    if (!nav) { nav = el('nav', 'onglet-fil'); nav.setAttribute('aria-label', 'Fil d’Ariane'); li.querySelector('.onglet-btn').after(nav); }
+    nav.replaceChildren(...noms.map((nom, i) => {
+      const m = el('button'); m.type = 'button'; m.textContent = nom;
+      if (i === noms.length - 1) m.setAttribute('aria-current', 'page');
+      m.onclick = () => allerFil(o, i);
+      return m;
+    }));
+    nav.hidden = !noms.length;
+    li.classList.toggle('profond', !!noms.length);
+    const b = li.querySelector('.onglet-btn'), nomApp = b.querySelector('.onglet-nom').textContent;
+    b.title = noms.length ? 'Accueil de ' + nomApp : nomApp;
+    noms.length ? b.removeAttribute('aria-current') : b.setAttribute('aria-current', 'page');
+  }
+  addEventListener('message', e => {
+    if (e.data?.olda !== 'fil' || !Array.isArray(e.data.maillons)) return;
+    const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;   // la réserve (survol) compte : elle devient un onglet sans redire son fil
+    let or; try { or = new URL(f.src).origin; } catch (_) { return; }
+    if (e.origin !== or) return;
+    fils.set(f, e.data.maillons.slice(0, 8).map(n => String(n).slice(0, 120)));
+    const o = onglets.find(x => x.frame === f), li = o && o.id === actif && ongletsListe.querySelector('.onglet.on');
+    if (li) { poserFil(li, o); serrerOnglets(); }
+  });
+
+  // LE CLIC DROIT SUR UN ONGLET (12/12/2026) : le même menu pour toutes les applis. Chaque geste existe aussi sans lui
+  // (les outils de la barre, la croix de l'onglet ; « Tout actualiser » : Maj + clic sur Recharger).
+  window.oldaSelection?.clicDroit(ongletsListe, {
+    items: '.onglet',
+    actions: li => {
+      const o = ongletDe(li.dataset.id); if (!o) return [];
+      const nom = nomDe(o.url), autres = onglets.length > 1;
+      return [
+        { titre: nom },
+        actif !== o.id && { label: 'Afficher', fn: () => montrer(o.id) },
+        { label: 'Recharger', fn: () => rechargerOnglet(o) },
+        { label: 'Dupliquer', fn: () => dupliquerOnglet(o.id) },
+        { label: 'Ouvrir dans un onglet du navigateur', fn: () => ouvrirDehors(o.url) },
+        '-',
+        { label: 'Tout actualiser', fn: toutActualiser },
+        '-',
+        { label: 'Fermer', fn: () => fermerOnglet(o.id) },
+        autres && { label: 'Fermer les autres onglets', fn: () => onglets.filter(x => x.id !== o.id).forEach(x => fermerOnglet(x.id)) },
+      ];
+    },
+  });
   // La bulle de l'onglet Notifications : ce que consignes.js vient de relever.
   function bulleNotifs(){
     const b = ongletsListe.querySelector('.onglet-btn[data-notifs]'); if (!b) return;
@@ -1380,12 +1457,15 @@
   // Le Dashboard est servi en no-cache et les applis Cloudflare en max-age=0 : chaque fichier est revalidé, donc le
   // Dashboard, le planning et chaque onglet arrivent dans leur dernière version. Les onglets ouverts et les retouches
   // non publiées sont gardés (localStorage) ; seul ce qui est en cours de saisie dans une appli est perdu.
-  $('#tout-actualiser').onclick = e => {
-    const b = e.currentTarget;
+  function toutActualiser(){
+    const b = $('#onglet-recharger');
     b.classList.add('tourne'); b.disabled = true;
     location.reload();
-  };
-  $('#onglet-recharger').onclick = () => rechargerOnglet(ongletDe(actif) || null);
+  }
+  $('#onglet-recharger').onclick = e => { if (e.shiftKey) toutActualiser(); else rechargerOnglet(ongletDe(actif) || null); };
+  // HORS LIGNE : la pastille de la barre (le réseau du poste est le même pour le Dashboard et ses applis).
+  const majReseau = () => { $('#hors-ligne').hidden = navigator.onLine !== false; };
+  addEventListener('online', majReseau); addEventListener('offline', majReseau); majReseau();
   // TROP D'ONGLETS (09/12/2026) : quand ils ne tiennent plus sur la rangée, ceux de derrière se réduisent à leur icône
   // (leur nom en bulle au survol, comme le rail) ; seul l'onglet devant garde son nom. S'ils débordent encore, la
   // rangée défile à la molette, et une fine barre montre qu'il y en a d'autres.
