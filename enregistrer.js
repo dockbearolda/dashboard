@@ -35,14 +35,14 @@
   :host{ all:initial; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
   .racine{
-    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --discret:var(--faint,#63717d); --filet:var(--line,#d6dde3); --surface:var(--surface,#fff); --survol:var(--hover,#f1f4f6); --fond-doux:var(--surface-doux,#f8fafb);
+    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --discret:var(--faint,#63717d); --filet:var(--line,#d6dde3); --fond:var(--surface,#fff); --survol:var(--hover,#f1f4f6); --fond-doux:var(--surface-doux,#f8fafb);
     --ardoise:var(--duck,#4a6274); --ardoise-survol:var(--duck-hover,#42596a); --focus:rgba(var(--duck-focus-rgb,107,129,145),.45); --rouge:var(--danger,#c5221f); --vert:var(--ok,#137333);   /* Montagne V2 : les jetons d'olda.css */
     --ressort:cubic-bezier(.34,1.56,.64,1);
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
     font-variant-numeric:tabular-nums; color:var(--encre);
   }
   button{ font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  dialog{ border:0; padding:0; margin:auto; background:var(--surface); color:var(--encre);
+  dialog{ border:0; padding:0; margin:auto; background:var(--fond); color:var(--encre);
     width:min(560px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
     border-radius:var(--radius-feuille, 24px); box-shadow:0 24px 60px rgba(32,41,48,.28); overflow:hidden; }
   dialog[open]{ display:flex; flex-direction:column; animation:entre .35s var(--ressort); }
@@ -62,7 +62,7 @@
   .bloc{ display:grid; gap:8px; }
   .bloc > b{ font-size:var(--fs-note, 14px); font-weight:600; color:var(--discret); }
   .fichiers{ display:grid; gap:2px; border:1px solid var(--filet); border-radius:var(--radius-champ, 12px); overflow:hidden; }
-  .fichier{ display:grid; grid-template-columns:40px 1fr 24px; align-items:center; gap:12px; padding:10px 12px; background:var(--surface); }
+  .fichier{ display:grid; grid-template-columns:40px 1fr 24px; align-items:center; gap:12px; padding:10px 12px; background:var(--fond); }
   .fichier + .fichier{ border-top:1px solid var(--filet); }
   .type{ width:40px; height:40px; border-radius:var(--radius-petit, 8px); background:var(--fond-doux); color:var(--ardoise);
     display:grid; place-items:center; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.02em; }
