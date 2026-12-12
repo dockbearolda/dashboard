@@ -23,7 +23,7 @@
 
    MONTAGNE V3 (12/12/2026) :
      · LE MOUVEMENT, le même dans toutes les applis (bloc « LE MOUVEMENT » plus bas) : ouverture,
-       lueur du fond qui dérive, reflet et lueur de l'action principale, relief au survol, menus et
+       lueur du fond en fondu, reflet et lueur de l'action principale, relief au survol, menus et
        listes déroulantes qui s'ouvrent, résultat qui apparaît avec un halo, « + » qui tourne ;
      · les listes sont à plat : un élément de la colonne de gauche n'a plus de fond au repos
        (le survol le montre, le choisi garde son trait d'encre), une ligne du centre est une
@@ -260,7 +260,9 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 }
 .olda-intertitre:first-child { margin-top: 0; }
 
-/* LA LUEUR DU FOND (V3, vivante) : derrière tout, elle apparaît en fondu puis dérive lentement.
+/* LA LUEUR DU FOND (V3) : derrière tout, elle apparaît en fondu, puis ne bouge plus.
+   Elle ne dérive plus (12/12/2026) : une animation en boucle sur tout l'écran faisait redessiner chaque
+   image par la carte graphique, dans le Dashboard et dans chaque appli en cadre (le Mac chauffait).
    Une page montagne l'a d'office (body::before) ; <div class="olda-aurore" aria-hidden="true"></div>
    la pose à un endroit précis. Une page qui n'en veut pas (un nuancier : les couleurs doivent rester
    justes) : <body class="montagne" data-lueur="non">. Elle se voit là où le fond de page se voit. */
@@ -269,16 +271,10 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
 :where(body.montagne:not([data-lueur="non"]):not(:has(> .olda-aurore, > .aurora)))::before {
   content: ""; position: absolute; inset: -6vmax; pointer-events: none;
   background: var(--lueur-fond);
-  animation: olda-lueur-entree 1.4s var(--ease) both, olda-lueur-derive var(--dur-lueur) ease-in-out 1.4s infinite alternate;
-  will-change: transform;
+  animation: olda-lueur-entree 1.4s var(--ease) both;
 }
 :where(body.montagne:not([data-lueur="non"]):not(:has(> .olda-aurore, > .aurora)))::before { position: fixed; z-index: -1; }
 @keyframes olda-lueur-entree { from { opacity: 0; } }
-@keyframes olda-lueur-derive {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(2.5vmax, 1.5vmax, 0) scale(1.04); }
-  100% { transform: translate3d(-2vmax, 2.5vmax, 0) scale(1.02); }
-}
 @media print { .olda-aurore, :where(body.montagne)::before { display: none; } }
 
 /* ------------------------------------------------- LA RECHERCHE (60 px, verre) */
@@ -675,7 +671,7 @@ textarea.olda-champ { padding: 10px 14px; min-height: 88px; resize: vertical; }
    ne retarde un geste, rien ne rejoue quand une appli redessine une liste (pas
    d'animation à l'insertion d'une ligne), prefers-reduced-motion coupe tout.
      · OUVERTURE : la barre descend, les colonnes montent l'une après l'autre ;
-     · LUEUR : le fond apparaît en fondu puis dérive (plus haut, LA LUEUR DU FOND) ;
+     · LUEUR : le fond apparaît en fondu, puis ne bouge plus (plus haut, LA LUEUR DU FOND) ;
      · ACTION PRINCIPALE : sa lueur, un reflet qui passe au survol, un léger relief ;
      · SURVOL : une ligne et un bouton secondaire se soulèvent d'un pixel ;
      · OUVRIR : un menu, une liste déroulante, un volet se déplient depuis leur bouton ;

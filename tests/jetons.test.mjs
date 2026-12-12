@@ -71,7 +71,7 @@ test('les nuances se calculent depuis la teinte de base', () => {
   for (const n of ['halo-1', 'halo-2', 'halo-3', 'halo-4']) assert.doesNotMatch(racine[n], /\d+,\s*\d+,\s*\d+/, `--${n} : plus de couleur en dur`);
 });
 
-// Montagne V3 (12/12/2026) : la lueur du fond est plus forte (deux teintes) et dérive, donc un texte peut
+// Montagne V3 (12/12/2026) : la lueur du fond est plus forte (deux teintes), donc un texte peut
 // passer sur son cœur. --ink, --muted et --faint doivent tenir 4,5:1 sur la page teintée par chaque lueur.
 const hexRgb = (h) => { const x = h.replace('#', ''); const f = x.length === 3 ? [...x].map((c) => c + c).join('') : x; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255); };
 const versLin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -111,3 +111,15 @@ for (const [habit, j] of [['par défaut', racine], ['Mélina', melina]]) {
     }
   });
 }
+
+// LE FOND NE BOUGE PLUS (12/12/2026, Charlie : « mon dashboard est trop lourd et fait chauffer mon mac »).
+// La dérive de la lueur (46 s, en boucle) obligeait la carte graphique à redessiner tout l'écran à chaque
+// image, dans le Dashboard et dans chaque appli ouverte en cadre : le processus GPU de Chrome tournait à 90 %.
+// Mesuré : 16-22 % de GPU lueur animée, 6 % lueur figée. Seul le squelette (le temps d'un chargement) boucle.
+test('aucune animation en boucle dans les feuilles partagées, sauf le squelette de chargement', () => {
+  const sansCommentaires = composants.replace(/\/\*[\s\S]*?\*\//g, '');
+  const regles = [...sansCommentaires.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const enBoucle = regles.filter(([, , corps]) => /animation[^;]*\binfinite\b/.test(corps)).map(([, sel]) => sel.trim());
+  assert.deepEqual(enBoucle, ['.olda-squelette']);
+  assert.doesNotMatch(jetons, /animation[^;]*\binfinite\b/, 'olda.css ne pose aucune animation en boucle');
+});
