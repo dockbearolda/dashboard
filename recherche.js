@@ -518,6 +518,7 @@
     // Ce que le panneau montre : les récents (champ vide), la ligne « dans toutes les apps » (l'appli cherche), ou tout.
     function maj() {
       const q = champ.value.trim();
+      if (appli()?.ici) { fermer(); return; }   // l'appli montre sa recherche (ici), sous ce champ
       if (q && appli()) {
         panneau.innerHTML = `<button type="button" class="otr-l otr-tout" data-tout><span class="otr-ic">${svg(I.loupe)}</span>
           <span class="otr-t"><b>Rechercher « ${esc(q)} » dans toutes les apps</b><small>Clients, projets, BAT et devis · ⌥ Entrée</small></span></button>`;
@@ -526,14 +527,23 @@
       }
       l.maj(); montrer();
     }
-    const toutesLesApps = () => { tout = true; opts.appli?.()?.chercher(''); maj(); champ.focus(); };
+    const toutesLesApps = () => { const a = opts.appli?.(); tout = true; a?.chercher(''); a?.fermer?.(); maj(); champ.focus(); };
     panneau.addEventListener('click', (e) => { if (e.target.closest('[data-tout]')) { e.preventDefault(); toutesLesApps(); } });
-    champ.addEventListener('focus', () => { charger(); maj(); });
-    champ.addEventListener('input', () => { if (!champ.value.trim()) tout = false; appli()?.chercher(champ.value); maj(); });
+    champ.addEventListener('focus', () => { charger(); const a = appli(); if (a?.ici) a.chercher(champ.value, { ouvert: true }); maj(); });
+    champ.addEventListener('input', () => { if (!champ.value.trim()) tout = false; appli()?.chercher(champ.value, { ouvert: true }); maj(); });
+    // La recherche de l'appli : le menu se ferme quand le champ perd la main (l'appli garde un clic en cours sur son menu).
+    champ.addEventListener('blur', () => setTimeout(() => { const a = appli(); if (a?.ici && document.activeElement !== champ) a.fermer?.(); }, 150));
+    // L'appli : « Dans toutes les apps » (sa dernière ligne), ou un élément ouvert (le champ se vide).
+    champ.addEventListener('otr-partout', (e) => { champ.value = e.detail || ''; toutesLesApps(); });
+    champ.addEventListener('otr-fini', () => { champ.value = ''; tout = false; fermer(); champ.blur(); });
     champ.addEventListener('keydown', (e) => {
       if (e.isComposing) return;
       const a = appli();
       if (a && e.key === 'Enter' && e.altKey) { e.preventDefault(); toutesLesApps(); return; }
+      if (a?.ici) {
+        if (/^(ArrowUp|ArrowDown|Enter)$/.test(e.key)) { e.preventDefault(); a.touche(e.key); return; }
+        if (e.key === 'Escape') { e.preventDefault(); if (champ.value) { champ.value = ''; a.chercher('', { ouvert: true }); } else { a.fermer?.(); champ.blur(); } return; }
+      }
       if (a && champ.value.trim() && /^(ArrowUp|ArrowDown|Enter)$/.test(e.key)) { e.preventDefault(); a.touche(e.key); return; }
       if (!panneau.hidden && !(a && champ.value.trim()) && l.touche(e)) { e.preventDefault(); return; }
       if (e.key === 'Escape') { e.preventDefault(); vider(); }
@@ -585,8 +595,186 @@
       if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'k') return;
       if (document.documentElement.classList.contains('ob-recherche-prise')) return;
       e.preventDefault();
+      // Une appli qui a sa recherche (ici) : ⌘K va à son champ, s'il est à l'écran.
+      if (ici && !ici.champ.hidden && ici.champ.getClientRects().length) { ici.champ.focus(); ici.champ.select(); ici.montrer(); return; }
       if (fenetreOuverte()) fenetre.fermer(); else ouvrir();
     });
+  }
+
+  // ================================================================ LA RECHERCHE DE L'APPLI (15/12/2026)
+  // Charlie : « tout le monde se plaint de la recherche, c'est un énorme merdier ; la seule que je valide est une recherche
+  // intelligente comme dans Fast White, mais par rapport à l'appli : les BAT dans BAT Studio, les cotes dans Cotes DTF… ».
+  // Chaque appli dit CE QU'ELLE CHERCHE, et le menu est le même partout, celui de Fast White : au clic, les récents ; à chaque
+  // lettre, les meilleurs (le moteur ci-dessus : « ns 300 », une faute, les mots dans n'importe quel ordre, « brazier dos ») ;
+  // le premier désigné d'office, ↑ ↓ Entrée, Échap ; en pied, le compte et « Dans toutes les apps » (clients, projets, devis).
+  // Seule, l'appli l'ouvre sous son champ ; dans le Dashboard, c'est le champ du haut qui tape (barre.js) et le menu pend sous lui.
+  //   oldaTrouver.ici({
+  //     champ,           l'<input> de la page (défaut : le premier [data-ob-recherche]) ; aucun : un champ caché est créé,
+  //                      le Dashboard s'en sert sur tous les écrans de l'appli
+  //     quoi: 'BAT',     ce qu'on cherche, au pluriel : le compte en pied (« 312 BAT ») ; placeholder : « Chercher : … »
+  //     elements(),      → [{ id, titre, sous?, ref?, mots?, image?, icone?, etat?: [texte, 'ok'|'attente'|'danger'|''], maj?, priorite? }]
+  //                      ref : un code (n° de BAT, NS300) lu comme une référence ; mots : ce qu'on trouve sans le montrer ;
+  //                      priorite : un petit plus (10) pour passer devant à égalité (la ligne du t-shirt avant ses logos)
+  //     ouvrir(element), Entrée ou un clic
+  //     recents?(),      → les éléments du champ vide (défaut : les 8 derniers par maj)
+  //     aide?            la ligne du champ vide quand il n'y a pas de récents
+  //   }) → { maj() }     maj() : les éléments ont changé, le menu ouvert se redessine
+  const MAX_ICI = 30;
+  let ici = null;
+  const prise = () => document.documentElement.classList.contains('ob-recherche-prise');
+  function champsIci(e) { const p = Number(e.priorite) || 0; return [{ v: e.ref, mode: 'ref', bonus: 40 + p }, { v: e.titre, bonus: 20 + p }, { v: e.sous, bonus: 5 }, { v: e.mots }]; }
+  function ligneIci(e, q, k) {
+    const vign = e.image ? `<span class="otr-ic otr-vign"><img src="${esc(e.image)}" alt="" loading="lazy"></span>`
+      : `<span class="otr-ic">${icone(e.icone || 'projet')}</span>`;
+    const etat = Array.isArray(e.etat) && e.etat[0] ? `<span class="otr-pil" data-ton="${esc(e.etat[1] || '')}">${esc(e.etat[0])}</span>` : '';
+    return `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">${vign}
+      <span class="otr-t"><b>${surligner(e.titre || 'Sans titre', q)}</b>${e.sous ? `<small>${surligner(e.sous, q)}</small>` : ''}</span>${etat}</button>`;
+  }
+  function ici_(opts) {
+    styler(document);
+    let champ = opts.champ || document.querySelector('input[data-ob-recherche], [data-ob-recherche] input');
+    if (!champ) {
+      champ = document.createElement('input');
+      champ.type = 'search'; champ.hidden = true;
+      champ.setAttribute('data-ob-recherche', '');
+      document.body.appendChild(champ);
+    }
+    const quoi = opts.quoi || 'éléments';
+    champ.setAttribute('data-ob-ici', '');
+    if (!champ.placeholder || opts.placeholder) champ.placeholder = opts.placeholder || 'Chercher : ' + quoi;
+    champ.setAttribute('role', 'combobox');
+    champ.setAttribute('aria-autocomplete', 'list');
+    champ.setAttribute('aria-expanded', 'false');
+    champ.autocomplete = 'off'; champ.spellcheck = false;
+    const menu = document.createElement('div');
+    menu.className = 'otr-ici';
+    menu.id = 'otr' + (++nUid) + '-ici';
+    menu.hidden = true;
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', champ.placeholder);
+    champ.setAttribute('aria-controls', menu.id);
+    document.body.appendChild(menu);
+
+    let items = [], at = -1, geo = null, tient = false, parent = null, rafD = 0;
+    const tous = () => { try { return (opts.elements?.() || []).filter(Boolean); } catch (_) { return []; } };
+    const ouvert = () => !menu.hidden;
+    // Seule : sous son champ (fixe : une colonne qui défile ne le coupe pas). Dans le Dashboard : sous le champ du haut.
+    function placer() {
+      const larg = innerWidth;
+      let x, y, w;
+      if (prise() && geo) { w = Math.max(geo.w, 480); x = geo.x; y = Math.max(8, geo.y + 8); }
+      else {
+        const r = (champ.closest('[data-ob-recherche]') || champ).getBoundingClientRect();
+        w = Math.max(r.width, 420); x = r.left; y = r.bottom + 6;
+      }
+      w = Math.min(w, larg - 16);
+      x = Math.max(8, Math.min(x, larg - w - 8));
+      menu.style.left = x + 'px'; menu.style.top = y + 'px'; menu.style.width = w + 'px';
+      menu.style.maxHeight = Math.max(200, Math.min(620, innerHeight - y - 12)) + 'px';
+    }
+    const marquer = () => {
+      menu.querySelectorAll('[data-k]').forEach((n) => n.setAttribute('aria-selected', String(Number(n.dataset.k) === at)));
+      const n = menu.querySelector(`[data-k="${at}"]`);
+      if (n) { n.id = menu.id + '-' + at; champ.setAttribute('aria-activedescendant', n.id); n.scrollIntoView({ block: 'nearest' }); }
+      else champ.removeAttribute('aria-activedescendant');
+    };
+    function dessiner() {
+      const q = champ.value.trim(), liste = tous();
+      const parts = [];
+      if (!squelette(q)) {
+        let r;
+        try { r = opts.recents ? opts.recents() || [] : [...liste].sort(recent).slice(0, 8); } catch (_) { r = []; }
+        items = r.slice(0, MAX_ICI);
+        if (items.length) parts.push(groupe('Récents'));
+        parts.push(...items.map((e, k) => ligneIci(e, '', k)));
+        if (!items.length) parts.push(`<p class="otr-vide">${esc(opts.aide || 'Tapez ce que vous cherchez : un nom, un client, une référence…')}</p>`);
+        at = -1;
+      } else {
+        const r = classer(liste, champsIci, q);
+        items = r.slice(0, MAX_ICI);
+        parts.push(...items.map((e, k) => ligneIci(e, q, k)));
+        if (r.length > MAX_ICI) parts.push(`<p class="otr-plus">Et ${r.length - MAX_ICI} autres : précisez la recherche.</p>`);
+        if (!items.length) parts.push(`<p class="otr-vide">Rien pour « ${esc(q)} » ici.</p>`);
+        at = items.length ? 0 : -1;
+      }
+      const n = liste.length;
+      parts.push(`<div class="otr-pied-ici"><span>${n.toLocaleString('fr-FR')} ${esc(quoi)}</span>
+        <button type="button" class="otr-partout" data-partout>${svg(I.loupe)}${q ? `« ${esc(q)} » dans toutes les apps` : 'Dans toutes les apps'}</button></div>`);
+      menu.innerHTML = parts.join('');
+      marquer();
+    }
+    function montrer() {
+      if (!ouvert()) { menu.hidden = false; champ.setAttribute('aria-expanded', 'true'); }
+      placer(); dessiner();
+    }
+    function fermer() { if (!ouvert()) return; menu.hidden = true; champ.setAttribute('aria-expanded', 'false'); champ.removeAttribute('aria-activedescendant'); }
+    const auDashboard = (m) => { if (parent && window.parent !== window) window.parent.postMessage(m, parent); };
+    function choisir(k) {
+      const e = items[k];
+      if (!e) return;
+      fermer();
+      champ.value = '';
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+      if (prise()) auDashboard({ olda: 'chercher-fini' }); else champ.blur();
+      try { opts.ouvrir?.(e); } catch (err) { console.error(err); }
+    }
+    function partout() {
+      const q = champ.value.trim();
+      fermer();
+      if (prise()) { auDashboard({ olda: 'chercher-partout', q }); return; }
+      champ.blur();
+      ouvrir(q);
+    }
+    function touche(e) {
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!ouvert()) { montrer(); return; }
+        if (!items.length) return;
+        at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % items.length; marquer();
+      } else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.altKey) { partout(); return; }
+        if (ouvert() && at >= 0) choisir(at); else montrer();
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (prise()) { fermer(); return; }
+        if (champ.value) { champ.value = ''; champ.dispatchEvent(new Event('input', { bubbles: true })); } else { fermer(); champ.blur(); }
+      }
+    }
+    champ.addEventListener('keydown', touche, true);
+    champ.addEventListener('focus', () => { if (!prise()) montrer(); });
+    champ.addEventListener('input', () => {
+      if (!prise() && document.activeElement !== champ) return;
+      cancelAnimationFrame(rafD); rafD = requestAnimationFrame(() => { if (ouvert() || champ.value.trim()) montrer(); });
+    });
+    menu.addEventListener('pointerdown', (e) => { e.preventDefault(); tient = true; });   // le champ garde la main
+    menu.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);   // vignette absente : l'icône vide
+    addEventListener('pointerup', () => setTimeout(() => { tient = false; }, 0), true);
+    menu.addEventListener('click', (e) => {
+      if (e.target.closest('[data-partout]')) { partout(); return; }
+      const n = e.target.closest('[data-k]');
+      if (n) choisir(Number(n.dataset.k));
+    });
+    menu.addEventListener('pointermove', (e) => { const n = e.target.closest('[data-k]'); if (n && Number(n.dataset.k) !== at) { at = Number(n.dataset.k); marquer(); } });
+    document.addEventListener('pointerdown', (e) => { if (ouvert() && !menu.contains(e.target) && e.target !== champ) fermer(); }, true);
+    addEventListener('resize', () => { if (ouvert()) placer(); });
+    addEventListener('scroll', (e) => { if (ouvert() && !menu.contains(e.target)) placer(); }, true);
+    // Le Dashboard : il tape dans son champ (barre.js remplit le nôtre), dit où le menu doit pendre, et quand fermer.
+    const OK = /^(https:\/\/dockbearolda\.github\.io|https:\/\/olda\.myolda\.com|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+    addEventListener('message', (e) => {
+      if (e.source !== window.parent || window.parent === window || !OK.test(e.origin) || !e.data) return;
+      const t = e.data.olda;
+      if (t === 'chercher') {
+        parent = e.origin;
+        const d = e.data;
+        if (Number.isFinite(d.x) && Number.isFinite(d.y) && Number.isFinite(d.w)) geo = { x: d.x, y: d.y, w: d.w };
+        if (typeof d.q === 'string' && champ.value !== d.q) champ.value = d.q;
+        if (d.ouvert || d.q) montrer(); else fermer();
+      } else if (t === 'chercher-fermer') { if (!tient) fermer(); }
+    });
+    ici = { champ, montrer };
+    return { maj() { if (ouvert()) dessiner(); }, champ };
   }
 
   // ================================================================ LE CHAMP « CLIENT » D'UN FORMULAIRE
@@ -729,7 +917,20 @@
 .otr-sugg .otr-t{color:var(--ink,#202930)}.otr-sugg .otr-ic{color:var(--duck,#4a6274)}.otr-sugg .otr-suite{color:var(--faint,#63717d)}
 .otr-sugg-ligne{position:static;max-height:none;margin-top:4px;box-shadow:none}
 
-.otr-panneau[hidden],.otr-sugg[hidden],.otr-racine[hidden]{display:none!important}
+.otr-ici{position:fixed;z-index:2147482400;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;padding:6px;border-radius:var(--radius-menu,18px);background:var(--surface,#fff);border:1px solid var(--line-soft,#e4e9ed);box-shadow:var(--shadow-pop,0 24px 60px rgba(32,41,48,.28));font-family:var(--font,Inter,system-ui,sans-serif);color:var(--ink,#202930);text-align:left;animation:otr-ici var(--dur-1,.12s) var(--ease,cubic-bezier(.2,0,0,1))}
+@keyframes otr-ici{from{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.otr-ici{animation:none}}
+.otr-ici .otr-l{min-height:52px;flex:none}
+.otr-vign{overflow:hidden;border-radius:var(--radius-ligne,10px);background:var(--element,rgba(74,98,116,.05))}
+.otr-vign img{width:100%;height:100%;object-fit:contain}
+.otr-plus{margin:0;padding:8px 12px;font-size:var(--fs-note,14px);color:var(--muted,#4e5d69)}
+.otr-pied-ici{position:sticky;bottom:-6px;display:flex;align-items:center;gap:12px;margin:4px -6px -6px;padding:4px 6px 4px 18px;border-top:1px solid var(--line-soft,#e4e9ed);background:var(--surface,#fff);font-size:var(--fs-note,14px);color:var(--muted,#4e5d69)}
+.otr-pied-ici span{flex:1;min-width:0}
+.otr-partout{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:var(--pilule,999px);background:none;color:var(--duck,#4a6274);font:inherit;font-weight:var(--graisse-note,600);cursor:pointer;text-align:right;overflow-wrap:anywhere}
+.otr-partout svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.otr-partout:hover{background:var(--hover,rgba(74,98,116,.07))}}
+.otr-partout:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}
+.otr-panneau[hidden],.otr-sugg[hidden],.otr-racine[hidden],.otr-ici[hidden]{display:none!important}
 .otr-tout .otr-ic{background:var(--duck-voile,rgba(74,98,116,.08))}
 `;
   const CSS_FENETRE = `
@@ -759,7 +960,7 @@ kbd{font:inherit;font-weight:var(--graisse-note,600);padding:1px 6px;border-radi
   }
 
   window.oldaTrouver = {
-    ouvrir, barre, lier, indexer, contact, telephoneDe, fiche, chercher: (q) => chercher(q), recents: () => recents(),
+    ouvrir, barre, lier, ici: ici_, indexer, contact, telephoneDe, fiche, chercher: (q) => chercher(q), recents: () => recents(),
     precharger: () => charger(), configurer: (o) => Object.assign(config, o || {}),
   };
 })();

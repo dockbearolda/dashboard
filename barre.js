@@ -130,13 +130,14 @@
         var z = zones[i], p = z.parentElement, c = z.matches('input') ? z : z.querySelector('input');
         if (c && p && p.getClientRects().length) return c;   // son cadre est à l'écran (le champ, lui, peut être caché par nous)
       }
-      return null;
+      return doc.querySelector('input[data-ob-ici]');   // la recherche de l'appli vaut sur tous ses écrans
     };
     var dit = '', prevu = false;
     var annoncer = function () {
       prevu = false;
       var o = dash || cible; if (!o) return;
-      var c = champ(), m = JSON.stringify({ olda: 'recherche', ok: !!c, placeholder: c ? c.placeholder : '', q: c ? c.value : '', reglages: !!doc.querySelector(REGLAGES) });
+      // ici : la recherche de l'appli (oldaTrouver.ici, recherche.js) montre son propre menu sous le champ du Dashboard.
+      var c = champ(), m = JSON.stringify({ olda: 'recherche', ok: !!c, ici: !!(c && c.hasAttribute('data-ob-ici')), placeholder: c ? c.placeholder : '', q: c ? c.value : '', reglages: !!doc.querySelector(REGLAGES) });
       if (m !== dit) { dit = m; window.parent.postMessage(JSON.parse(m), o); }
       annoncerFil();   // un titre de barre qui change (« Mon stock ») : l'onglet suit
     };
