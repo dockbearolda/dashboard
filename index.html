@@ -107,16 +107,19 @@
     .tile--hub{ flex:1; min-height:0; }
     /* la barre d'action se range au pied de la barre des apps */
     .dock{ left:max(16px,env(safe-area-inset-left)); right:auto; bottom:max(16px,var(--safe-b)); width:196px; flex-wrap:wrap-reverse; }
-    :root{ --olda-message-x:calc(50% + 105px); }    /* Une appli ouverte dans un onglet : la barre se resserre en rail d'icônes, l'appli prend la place */
-    /* Rangées ou planning agrandi : même rail, toutes les icônes restent visibles */
-    :is(.side-etroite,.side-rangee,.hub-max) .dash{ grid-template-columns:68px minmax(0,1fr); gap:14px; }
-    :is(.side-etroite,.side-rangee,.hub-max) .me{ padding:6px; justify-content:center; }
-    :is(.side-etroite,.side-rangee,.hub-max) .me-txt, :is(.side-etroite,.side-rangee,.hub-max) .me > svg, :is(.side-etroite,.side-rangee,.hub-max) .card-name{ display:none; }
-    :is(.side-etroite,.side-rangee,.hub-max) .bento{ grid-template-columns:minmax(0,1fr); gap:6px; }
+    :root{ --olda-message-x:calc(50% + 105px); }
+    /* LES NOMS TOUJOURS LÀ (15/12/2026, Charlie : « que des icônes, on ne sait pas instantanément où cliquer ») : une appli
+       ouverte en onglet ou le planning agrandi ne resserrent plus la barre en icônes ; chaque appli garde son nom, et la
+       barre ne change plus de largeur à l'ouverture d'un onglet. Le rail d'icônes ne vient que si on range les apps
+       exprès (double-clic sur la barre du planning, « › » pour les rouvrir). */
+    .side-rangee .dash{ grid-template-columns:68px minmax(0,1fr); gap:14px; }
+    .side-rangee .me{ padding:6px; justify-content:center; }
+    .side-rangee .me-txt, .side-rangee .me > svg, .side-rangee .card-name{ display:none; }
+    .side-rangee .bento{ grid-template-columns:minmax(0,1fr); gap:6px; }
     /* La colonne étroite : Notifications = sa bulle seule (le mot n'y tient pas, on ne le coupe pas). */
-    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi{ justify-content:center; padding:0; }
-    :is(.side-etroite,.side-rangee,.hub-max) [data-consignes] .ob-suivi-t{ display:none; }
-    :is(.side-etroite,.side-rangee,.hub-max) .bento .card{ justify-content:center; padding:8px; min-height:56px; }
+    .side-rangee [data-consignes] .ob-suivi{ justify-content:center; padding:0; }
+    .side-rangee [data-consignes] .ob-suivi-t{ display:none; }
+    .side-rangee .bento .card{ justify-content:center; padding:8px; min-height:56px; }
     /* le nom de l'appli, en bulle à droite de l'icône (survol, clic, clavier) */
     #rail-nom{ position:fixed; z-index:31; left:0; top:0; padding:7px 12px; border-radius:var(--radius-mini); background:var(--ink); color:var(--sur-plein); font-size:var(--fs-note); font-weight:600; white-space:nowrap;
       pointer-events:none; opacity:0; transform:translate(-4px,-50%); transition:opacity .15s, transform .15s; }
@@ -141,18 +144,18 @@
   .famille[aria-expanded="false"] > svg{ transform:none; }
   .famille-nb{ display:none; font-size:inherit; font-weight:600; letter-spacing:0; color:var(--muted); }
   .famille[aria-expanded="false"] .famille-nb{ display:inline; }
-  body:not(.side-etroite):not(.side-rangee):not(.hub-max) .tile.repliee:not(:has(.actif)){ display:none; }
+  body:not(.side-rangee) .tile.repliee:not(:has(.actif)){ display:none; }
   @media (prefers-reduced-motion:reduce){ .famille > svg{ transition:none; } }
   /* SEULES LES NOTIFICATIONS ONT UNE BULLE (06/12/2026, Charlie) : le nombre de choses à faire, sur leur onglet. Plus rien sur les applis. */
   .onglet-bulle{ flex:none; min-width:22px; height:22px; padding:0 6px; border-radius:var(--pilule); display:grid; place-items:center;
     background:var(--danger); color:var(--sur-plein); font-size:var(--fs-mini, 12px); font-weight:700; animation:appear .45s var(--spring) backwards; }
   .onglet-bulle[hidden]{ display:none; }
   @media (min-width:900px){
-    :is(.side-etroite,.side-rangee,.hub-max) .famille{ padding:10px 14px 0; }
-    :is(.side-etroite,.side-rangee,.hub-max) .famille > span{ display:none; }
-    :is(.side-etroite,.side-rangee,.hub-max) .famille::after{ background:var(--line); }
-    :is(.side-etroite,.side-rangee,.hub-max) button.famille{ min-height:0; padding:10px 14px 0; pointer-events:none; }
-    :is(.side-etroite,.side-rangee,.hub-max) .famille > :is(svg,.famille-nb){ display:none; }
+    .side-rangee .famille{ padding:10px 14px 0; }
+    .side-rangee .famille > span{ display:none; }
+    .side-rangee .famille::after{ background:var(--line); }
+    .side-rangee button.famille{ min-height:0; padding:10px 14px 0; pointer-events:none; }
+    .side-rangee .famille > :is(svg,.famille-nb){ display:none; }
   }
   @media (prefers-reduced-motion:reduce){ .onglet-bulle{ animation:none; } }
 
@@ -311,10 +314,11 @@
   .hub-max{ overflow:hidden; }
   .hub-max .side, .hub-max .dock{ opacity:0; pointer-events:none; }
   @media (max-width:699px){ .hub-max .recherche-clients{ visibility:hidden; } }   /* le planning agrandi passe devant la recherche (iPhone) */
-  /* grand écran : le planning agrandi laisse le rail d'icônes à gauche */
+  /* grand écran : le planning agrandi laisse la barre des apps à gauche, avec leurs noms (le rail d'icônes si elles sont rangées) */
   @media (min-width:900px){
     .hub-max .side{ opacity:1; pointer-events:auto; }
-    .tile--hub.is-max{ left:calc(max(16px,env(safe-area-inset-left)) + 82px); }
+    .tile--hub.is-max{ left:calc(max(16px,env(safe-area-inset-left)) + 210px); }
+    .side-rangee .tile--hub.is-max{ left:calc(max(16px,env(safe-area-inset-left)) + 82px); }
   }
   ::view-transition-group(hub){ animation-duration:.5s; animation-timing-function:cubic-bezier(.2,.9,.25,1); }
   ::view-transition-old(hub),::view-transition-new(hub){ height:100%; object-fit:cover; }
@@ -789,7 +793,7 @@
   const railNom = $('#rail-nom'); let railTempo;
   function nommer(e){
     const card = e.target.closest?.('.card');
-    if (!card || !((large.matches && document.body.matches('.side-etroite,.side-rangee,.hub-max')))) return;
+    if (!card || !((large.matches && document.body.classList.contains('side-rangee')))) return;
     const r = card.getBoundingClientRect();
     railNom.textContent = card.getAttribute('aria-label') || card.textContent;
     railNom.style.left = (r.right + 10) + 'px'; railNom.style.top = (r.top + r.height / 2) + 'px';
@@ -1119,7 +1123,8 @@
   // Grand écran : un clic sur le titre ne fait rien de plus (le double-clic range les apps) ; téléphone : le toucher ouvre en plein écran.
   const large = matchMedia('(min-width:900px)');
   $('#hub-id').onclick = () => { if (editing) openSheet(hubIndex()); else if (!maxed && !large.matches) setMax(true); };
-  const LS_SIDE = 'olda_side_rangee';
+  // Clé renouvelée le 15/12/2026 (les noms toujours là) : une barre rangée d'avant se rouvre une fois, avec ses noms.
+  const LS_SIDE = 'olda_side_rangee2'; store.del('olda_side_rangee');
   function rangerApps(on){ document.body.classList.toggle('side-rangee', on); store.set(LS_SIDE, on ? '1' : '0'); }
   // Tablette au doigt (Galaxy Tab paysage) : les apps en rail d'icônes d'office, le planning prend la largeur.
   const sideMem = store.raw(LS_SIDE);
@@ -1360,8 +1365,6 @@
     hubBox.classList.toggle('app-on', !!vue);
     frame.classList.toggle('vue', !vue);
     onglets.forEach(o => { if (o === ov) cadreDe(o); o.frame?.classList.toggle('vue', o === ov); });
-    // la colonne reste étroite tant que des applis sont ouvertes en onglets (Planning compris) : passer d'un onglet à l'autre ne redimensionne plus le cadre
-    document.body.classList.toggle('side-etroite', on && onglets.length > 0 && !editing);
     $('.hub-wait').textContent = vue ? 'Chargement de ' + nomDe(vue) + '…' : 'Chargement du planning…';
     if (on) {
       // Le planning n'est plus un onglet : il vit en tête de la barre des apps. Ici, les seules applis ouvertes.
