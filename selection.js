@@ -24,7 +24,13 @@
  *     nom:        (id, noeud) => 'Dupont',      son nom, dit dans le menu et la confirmation
  *     mot:        (ids) => ({ un: 'client', plusieurs: 'clients', feminin: false }),   ce que c'est (ou l'objet directement)
  *     actions:    (ids, noeuds) => [{ label, fn, danger, sous }, '-', …],   les actions propres ; pour plusieurs ids,
- *                 ne rendre que celles qui valent pour le groupe. sous : async () => [items] (un sous-menu, avec Retour).
+ *                 ne rendre que celles qui valent pour le groupe. Une ligne du menu, au complet :
+ *                 { label, fn, danger, sous, icone, raccourci, pastille, coche, desactive, pourquoi, titreSurvol } —
+ *                 sous : [items] ou async () => [items], ouvert à côté (au doigt : à la place, avec Retour) ;
+ *                 icone : un nom (copier, couleur…), un <svg>, ou false (sinon déduite du premier mot) ;
+ *                 raccourci : 'Mod+Shift+C', 'Suppr', 'Echap' (Mod = ⌘ sur Mac, Ctrl sur PC) — seulement s'il marche ;
+ *                 pastille : un fond CSS (couleur, dégradé) ; coche : true / false (le choix en cours) ;
+ *                 desactive : la ligne grisée, `pourquoi` dit pourquoi au survol. { titre } : un intertitre.
  *     archiver:   async (ids) => …,             facultatif : range (l'appli met son écran à jour tout de suite)
  *     desarchiver: async (ids) => …,            facultatif : l'inverse (« Annuler » du toast, « Remettre » du menu)
  *     remettre:   'Remettre dans ma vue',       facultatif : le mot du menu pour un élément archivé
@@ -99,6 +105,22 @@
   .menu hr{ border:0; border-top:1px solid var(--line-soft,#e4e9ed); margin:6px 0; }
   .menu .titre{ padding:8px 12px 6px; font-size:var(--fs-note, 14px); font-weight:var(--graisse-note,600); color:var(--muted,#4e5d69); }
   .menu .attente{ padding:10px 12px; font-size:var(--fs-texte, 16px); color:var(--muted,#4e5d69); }
+  .menu .ic{ flex:none; display:grid; place-items:center; width:20px; height:20px; color:var(--muted,#4e5d69); }
+  .menu.sans-ic .ic{ display:none; }
+  .menu .ic svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .menu button.danger .ic{ color:inherit; }
+  .menu .pt{ width:16px; height:16px; border-radius:var(--pilule,999px); box-shadow:inset 0 0 0 1px rgba(32,41,48,.2); }
+  .menu .ic.on .pt{ box-shadow:0 0 0 2px var(--surface,#fff), 0 0 0 4px var(--ink,#202930); }
+  .menu .lb{ flex:1; min-width:0; }
+  .menu .kbd{ flex:none; margin-left:12px; font:inherit; font-size:var(--fs-note, 14px); color:var(--faint,#7b8893); letter-spacing:.02em; white-space:nowrap; }
+  .menu .chev{ flex:none; display:grid; place-items:center; margin-left:8px; color:var(--faint,#7b8893); }
+  .menu .chev svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .menu button[aria-checked="true"]{ font-weight:var(--graisse-note,600); }
+  .menu button[aria-expanded="true"]{ background:var(--hover,rgba(74,98,116,.07)); }
+  .menu button:disabled{ cursor:default; opacity:.45; }
+  .menu button:disabled:hover{ background:transparent; }
+  .menu.sous{ min-width:220px; animation-name:cote; }
+  @keyframes cote{ from{ opacity:0; transform:translateX(-4px); } }
 
   .barre{ position:fixed; z-index:2147481000; left:50%; bottom:calc(16px + env(safe-area-inset-bottom,0px)); transform:translate(-50%, 0);
     display:flex; align-items:center; gap:4px; max-width:calc(100vw - 32px); padding:4px 4px 4px 18px;
@@ -121,6 +143,23 @@
     supprimer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
     remettre: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
     croix: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    // Les icônes du menu (même trait que celles de la barre) : déduites du mot de la ligne, ou nommées par `icone`.
+    ouvrir: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    copier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+    couper: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.2 15.8L18 4M15.8 15.8L6 4"/></svg>',
+    coller: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>',
+    dupliquer: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M14 11v6M11 14h6M4 16V6a2 2 0 0 1 2-2h10"/></svg>',
+    renommer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+    selection: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>',
+    deplacer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M11 13h6M14 10l3 3-3 3"/></svg>',
+    telecharger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    imprimer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/></svg>',
+    envoyer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg>',
+    lien: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    associer: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M11 7h4a2 2 0 0 1 2 2v4"/></svg>',
+    dissocier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+    couleur: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
+    ajouter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   };
   let ombre = null;
   function monter() {
@@ -133,52 +172,145 @@
   }
 
   // ---------- LE MENU (un seul à la fois, pour toutes les listes) ----------
-  let menu = null, menuSource = null, menuFin = null;
+  // LE CLIC DROIT DE RÉFÉRENCE (15/12/2026, Charlie : « un clic droit de qualité, qui permet de tout faire, la référence
+  // de tout l'écosystème OLDA ») : une icône devant chaque ligne (déduite du mot : Copier, Supprimer…, ou `icone`), le
+  // raccourci clavier au bout (`raccourci: 'Mod+C'` : ⌘C sur Mac, Ctrl+C sur PC), une pastille de couleur (`pastille`),
+  // le choix en cours coché (`coche`), une ligne grisée (`desactive`, `pourquoi` au survol), et les sous-menus qui
+  // s'ouvrent À CÔTÉ au survol ou à → (au doigt : à la place, avec « Retour »). Au clavier : ↑ ↓ → ← Entrée Échap,
+  // et la première lettre d'une ligne y mène.
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  const TOUCHE = { Mod: MAC ? '⌘' : 'Ctrl', Shift: MAC ? '⇧' : 'Maj', Alt: MAC ? '⌥' : 'Alt', Suppr: MAC ? '⌫' : 'Suppr', Entree: '↵', Echap: 'Échap' };
+  const touches = (r) => String(r).split('+').map((k) => TOUCHE[k] ?? k).join(MAC ? '' : '+');
+  const squelette = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  // L'icône d'une ligne, d'après son premier mot : toutes les applis l'ont sans rien changer.
+  const ICONE_DU_MOT = [
+    [/^(supprimer|retirer|effacer)/, 'supprimer'], [/^archiver/, 'archiver'], [/^(remettre|restaurer|annuler)/, 'remettre'],
+    [/^copier (le )?lien/, 'lien'], [/^copier/, 'copier'], [/^couper/, 'couper'], [/^coller/, 'coller'], [/^dupliquer/, 'dupliquer'],
+    [/^(renommer|modifier|editer)/, 'renommer'], [/^tout deselectionner/, 'croix'], [/^(tout )?selectionner/, 'selection'],
+    [/^(deplacer|ranger)/, 'deplacer'], [/^(telecharger|enregistrer)/, 'telecharger'], [/^imprimer/, 'imprimer'],
+    [/^(envoyer|partager)/, 'envoyer'], [/^dissocier/, 'dissocier'], [/^(associer|grouper)/, 'associer'],
+    [/^couleur/, 'couleur'], [/^(ajouter|nouveau|nouvelle|mettre)/, 'ajouter'], [/^(ouvrir|voir|afficher)/, 'ouvrir'],
+  ];
+  const iconeDe = (it) => {
+    if (it.icone === false) return '';
+    if (it.icone) return it.icone.startsWith('<') ? it.icone : ICONE[it.icone] || '';
+    const mot = squelette(it.label);
+    return ICONE[ICONE_DU_MOT.find(([re]) => re.test(mot))?.[1]] || '';
+  };
+  const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const cascade = () => matchMedia('(pointer: fine)').matches && innerWidth >= 640;
+
+  // `pile` : le menu, puis ses sous-menus ouverts à côté (un par niveau).
+  let pile = [], menuSource = null, menuFin = null, survol = 0, frappe = '', frappeT = 0;
+  const panneauDe = (n) => pile.find((p) => p.contains(n)) || null;
+  const actifDans = () => pile[0]?.getRootNode().activeElement || null;
   function fermerMenu() {
-    if (!menu) return;
+    if (!pile.length) return;
     const s = menuSource, fin = menuFin;
-    menu.remove(); menu = null; menuSource = null; menuFin = null;
+    clearTimeout(survol);
+    for (const p of pile) p.remove();
+    pile = []; menu = null; menuSource = null; menuFin = null;
     const actif = document.activeElement;
     if (s?.isConnected && (!actif || actif === document.body || actif.tagName === 'OLDA-SELECTION')) s.focus({ preventScroll: true });
     fin?.();
     dispatchEvent(new CustomEvent('olda:menu-ferme'));
   }
-  function remplirMenu(items) {
-    menu.replaceChildren();
+  // Ferme les sous-menus au-delà du niveau `k` (0 : seul le menu reste).
+  function fermerAuDela(k) {
+    while (pile.length > k + 1) {
+      const p = pile.pop();
+      p._proprio?.setAttribute('aria-expanded', 'false');
+      p.remove();
+    }
+  }
+  let menu = null;   // le menu de tête (pile[0]) : `ouvert()`, les gestes
+  function remplirMenu(panneau, items) {
+    panneau.replaceChildren();
+    panneau._items = items;
+    const reels = items.filter((it) => it && it !== '-' && !it.titre);
+    const avecIcone = reels.some((it) => it.pastille || it.coche != null || iconeDe(it));
+    panneau.classList.toggle('sans-ic', !avecIcone);
     let avant = null;
     for (const it of items) {
-      if (it === '-') { if (avant && avant !== '-') { menu.append(el('hr')); avant = '-'; } continue; }
+      if (it === '-') { if (avant && avant !== '-') { panneau.append(el('hr')); avant = '-'; } continue; }
       if (!it) continue;
-      if (it.titre) { menu.append(el('p', 'titre', it.titre)); avant = it; continue; }
-      const b = el('button', it.danger ? 'danger' : '', it.label); b.type = 'button';
-      b.setAttribute('role', 'menuitem');
-      if (it.sous) b.setAttribute('aria-haspopup', 'menu');
+      if (it.titre) { panneau.append(el('p', 'titre', it.titre)); avant = it; continue; }
+      const b = el('button', it.danger ? 'danger' : ''); b.type = 'button';
+      b.setAttribute('role', it.coche != null ? 'menuitemradio' : 'menuitem');
+      if (it.coche != null) b.setAttribute('aria-checked', String(!!it.coche));
+      const ic = el('span', 'ic');
+      if (it.pastille) { const p = el('i', 'pt'); p.style.background = it.pastille; ic.append(p); if (it.coche) ic.classList.add('on'); }
+      else if (it.coche) ic.innerHTML = COCHE;
+      else ic.innerHTML = iconeDe(it);
+      b.append(ic, el('span', 'lb', it.label));
+      if (it.sous) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); const c = el('span', 'chev'); c.innerHTML = CHEVRON; b.append(c); }
+      else if (it.raccourci) { const k = el('kbd', 'kbd', touches(it.raccourci)); b.append(k); b.setAttribute('aria-keyshortcuts', String(it.raccourci).replace('Mod', MAC ? 'Meta' : 'Control')); }
+      if (it.desactive) { b.disabled = true; if (it.pourquoi) b.title = it.pourquoi; }
+      else if (it.titreSurvol) b.title = it.titreSurvol;
+      b._it = it;
+      b.addEventListener('mouseenter', () => {
+        if (b.disabled) return;
+        b.focus({ preventScroll: true });
+        clearTimeout(survol);
+        if (!cascade()) return;
+        const k = pile.indexOf(panneau);
+        survol = setTimeout(() => {
+          if (it.sous) { if (pile[k + 1]?._proprio !== b) ouvrirCote(it, b, k); }
+          else fermerAuDela(k);
+        }, it.sous ? 120 : 220);
+      });
       b.addEventListener('click', () => {
-        if (it.retour) { remplirMenu(it.retour); placerMenu(); return; }
-        if (it.sous) return ouvrirSous(it, items);
+        if (b.disabled) return;
+        if (it.retour) { remplirMenu(panneau, it.retour); placer(panneau); premier(panneau); return; }
+        if (it.sous) return cascade() ? ouvrirCote(it, b, pile.indexOf(panneau), true) : ouvrirALaPlace(it, panneau);
         fermerMenu(); it.fn?.();
       });
-      menu.append(b); avant = it;
+      panneau.append(b); avant = it;
     }
-    if (menu.lastElementChild?.tagName === 'HR') menu.lastElementChild.remove();
-    menu.querySelector('button')?.focus({ preventScroll: true });
+    if (panneau.lastElementChild?.tagName === 'HR') panneau.lastElementChild.remove();
   }
-  function placerMenu() {
-    const { x, y, droite } = menu._ou, r = menu.getBoundingClientRect(), m = 8;
+  const lignes = (p) => [...p.querySelectorAll('button:not(:disabled)')];
+  const premier = (p) => (p.querySelector('button[aria-checked="true"]:not(:disabled)') || lignes(p)[0])?.focus({ preventScroll: true });
+  function placer(p) {
+    const { x, y, droite } = p._ou, r = p.getBoundingClientRect(), m = 8;
     let l = droite ? x - r.width : x, t = y;
     if (l + r.width > innerWidth - m) l = innerWidth - r.width - m;
     if (t + r.height > innerHeight - m) t = Math.max(m, (droite ? y - 8 - 44 : y) - r.height);
-    menu.style.left = Math.max(m, l) + 'px'; menu.style.top = Math.max(m, t) + 'px';
+    p.style.left = Math.max(m, l) + 'px'; p.style.top = Math.max(m, t) + 'px';
   }
-  // Un sous-menu (« Déplacer vers… ») prend la place du menu, avec « Retour » en tête.
-  async function ouvrirSous(it, parent) {
-    const m = menu;
-    m.replaceChildren(el('p', 'attente', 'Un instant…'));
+  async function itemsDe(it) { return typeof it.sous === 'function' ? await it.sous() : it.sous; }
+  // AU DOIGT OU À L'ÉTROIT : le sous-menu prend la place du menu, avec « Retour » en tête.
+  async function ouvrirALaPlace(it, panneau) {
+    const items0 = panneau._items;
+    panneau.replaceChildren(el('p', 'attente', 'Un instant…'));
     let items;
-    try { items = await it.sous(); } catch (e) { if (menu === m) fermerMenu(); return toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
-    if (menu !== m) return;
-    remplirMenu([{ label: '‹ Retour', retour: parent }, '-', ...items]);
-    placerMenu();
+    try { items = await itemsDe(it); } catch (e) { if (pile.includes(panneau)) fermerMenu(); return toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
+    if (!pile.includes(panneau)) return;
+    remplirMenu(panneau, [{ label: '‹ Retour', icone: false, retour: items0 }, '-', ...items]);
+    placer(panneau); premier(panneau);
+  }
+  // À LA SOURIS : le sous-menu s'ouvre à côté de sa ligne (à droite, ou à gauche s'il n'y a pas la place).
+  async function ouvrirCote(it, b, k, focus = false) {
+    fermerAuDela(k);
+    const p = el('div', 'menu sous'); p.setAttribute('role', 'menu'); p.setAttribute('aria-label', it.label);
+    p._proprio = b;
+    b.setAttribute('aria-expanded', 'true');
+    ombre.append(p); pile.push(p);
+    const poser = () => {
+      const rb = b.getBoundingClientRect(), rp = pile[k].getBoundingClientRect(), r = p.getBoundingClientRect(), m = 8;
+      let l = rp.right - 4;
+      if (l + r.width > innerWidth - m) l = Math.max(m, rp.left - r.width + 4);
+      const t = Math.min(Math.max(m, rb.top - 7), innerHeight - r.height - m);
+      p.style.left = l + 'px'; p.style.top = Math.max(m, t) + 'px';
+    };
+    let items = Array.isArray(it.sous) ? it.sous : null;
+    if (!items) {
+      p.append(el('p', 'attente', 'Un instant…')); poser();
+      try { items = await itemsDe(it); } catch (e) { fermerMenu(); return toast(e.message || 'Réseau indisponible, réessaie.', { erreur: true }); }
+      if (!pile.includes(p)) return;
+    }
+    remplirMenu(p, items); poser();
+    if (focus) premier(p);
   }
   function ouvrirMenu(items, ou = {}, fin = null) {
     fermerMenu();
@@ -187,23 +319,39 @@
     menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
     menu._ou = { x: ou.x ?? innerWidth / 2, y: ou.y ?? innerHeight / 2, droite: !!ou.droite };
     menuSource = ou.source || null; menuFin = fin;
-    ombre.append(menu);
-    remplirMenu(items); placerMenu();
+    ombre.append(menu); pile = [menu];
+    remplirMenu(menu, items); placer(menu); lignes(menu)[0]?.focus({ preventScroll: true });
   }
-  const dansMenu = (e) => !!menu && e.composedPath().includes(menu);
-  document.addEventListener('pointerdown', (e) => { if (menu && !dansMenu(e)) fermerMenu(); }, true);
+  const dansMenu = (e) => { const ch = e.composedPath(); return pile.some((p) => ch.includes(p)); };
+  document.addEventListener('pointerdown', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
   addEventListener('resize', fermerMenu);
   addEventListener('blur', fermerMenu);
-  document.addEventListener('scroll', (e) => { if (menu && !dansMenu(e)) fermerMenu(); }, true);
+  document.addEventListener('scroll', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
   document.addEventListener('keydown', (e) => {
-    if (!menu) return;
-    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); fermerMenu(); return; }
-    const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(menu.getRootNode().activeElement);
-    const aller = (k) => { e.preventDefault(); bs[(k + bs.length) % bs.length]?.focus(); };
+    if (!pile.length) return;
+    const actif = actifDans(), p = panneauDe(actif) || pile[pile.length - 1], k = pile.indexOf(p);
+    const garder = () => { e.preventDefault(); e.stopPropagation(); };
+    if (e.key === 'Tab') { garder(); fermerMenu(); return; }
+    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && k > 0)) {
+      garder();
+      if (k > 0) { const b = p._proprio; fermerAuDela(k - 1); b?.focus({ preventScroll: true }); } else if (e.key === 'Escape') fermerMenu();
+      return;
+    }
+    const bs = lignes(p), i = bs.indexOf(actif);
+    const aller = (j) => { garder(); bs[(j + bs.length) % bs.length]?.focus(); };
     if (e.key === 'ArrowDown') aller(i + 1);
     else if (e.key === 'ArrowUp') aller(i < 0 ? -1 : i - 1);
     else if (e.key === 'Home') aller(0);
     else if (e.key === 'End') aller(-1);
+    else if (e.key === 'ArrowRight' && actif?._it?.sous) { garder(); if (cascade()) ouvrirCote(actif._it, actif, k, true); else actif.click(); }
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // La première lettre (ou les premières, tapées vite) mène à la ligne.
+      garder();
+      clearTimeout(frappeT); frappeT = setTimeout(() => { frappe = ''; }, 600);
+      frappe += squelette(e.key);
+      const ordre = [...bs.slice(i + (frappe.length === 1 ? 1 : 0)), ...bs.slice(0, i + (frappe.length === 1 ? 1 : 0))];
+      ordre.find((b) => squelette(b._it?.label).replace(/^[‹\s]+/, '').startsWith(frappe))?.focus();
+    }
   }, true);
 
   // ---------- LA BARRE DE SÉLECTION (une seule : celle de la liste qui a une sélection) ----------
@@ -396,15 +544,15 @@
       const choix = [];
       if (!choisis.size) choix.push({ label: 'Sélectionner', fn: () => { choisis.add(ids[0]); ancre = ids[0]; changer(); } });
       else {
-        if (choisis.size < tous().length) choix.push({ label: 'Tout sélectionner', fn: toutChoisir });
-        choix.push({ label: 'Tout désélectionner', fn: vider });
+        if (choisis.size < tous().length) choix.push({ label: 'Tout sélectionner', raccourci: 'Mod+A', fn: toutChoisir });
+        choix.push({ label: 'Tout désélectionner', raccourci: 'Echap', fn: vider });
       }
       const fin = [];
       const { aRanger, aRemettre } = repartir(ids);
       const combien = (l) => (n > 1 && l.length > 1 ? ` (${l.length})` : '');
       if (aRemettre.length) fin.push({ label: api.motRemettre + combien(aRemettre), fn: () => remettre(aRemettre) });
       if (aRanger.length) fin.push({ label: 'Archiver' + combien(aRanger), fn: () => archiver(aRanger) });
-      if (opt.supprimer) fin.push({ label: 'Supprimer' + combien(ids), danger: true, fn: () => supprimer(ids) });
+      if (opt.supprimer) fin.push({ label: 'Supprimer' + combien(ids), danger: true, raccourci: choisis.size ? 'Suppr' : null, fn: () => supprimer(ids) });
       return [...tete, ...propres, '-', ...choix, '-', ...fin];
     }
     function ouvrirMenuDe(n, ou = {}) {
