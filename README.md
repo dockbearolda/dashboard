@@ -31,8 +31,12 @@ intelligente comme dans Fast White, mais par rapport à l'appli : les BAT dans B
   `oldaTrouver.ici({ champ, quoi, placeholder, elements: () => [{ id, titre, sous, ref, mots, image, icone, etat, maj, priorite }], ouvrir(e), recents?() })`.
   Sans `champ` visible, un champ caché est créé : la recherche vaut sur tous les écrans de l'appli (BAT Studio, même dans la feuille).
 - Branché : **BAT Studio** (les BAT et leurs clients : nom, client, code du BAT, référence d'article, facture EBP),
-  **Cotes DTF** (chaque cote, chaque client, chaque t-shirt de la grille). Une appli pas encore branchée garde l'ancien
+  **Cotes DTF** (chaque cote, chaque client, chaque t-shirt de la grille), **Consommables**, **Gabarits laser**,
+  **Stock textile** (références, rayons, mots-clés) et **Planning** (les commandes). Dans le Stock et le Planning, le champ
+  garde son rôle de filtre : le menu s'y ajoute et sert à ouvrir. Une appli pas encore branchée garde l'ancien
   comportement (sa recherche de page, ou la recherche commune).
+- Fast White garde son propre menu (la recherche des logos du poste se fait côté serveur) : il ne doit pas porter
+  `data-ob-recherche`, sinon le Dashboard prend son champ et son menu se cache.
 
 ## Les réponses des clients sur le téléphone de Loïc (08/12/2026)
 
