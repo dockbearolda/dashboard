@@ -160,6 +160,8 @@
       <li>Au clavier : Échap ferme, les flèches passent d'une ligne à l'autre (Début, Fin aussi), Entrée choisit, Tab ferme. Le focus revient à l'élément.</li>
       <li>Dans un champ qu'on est en train d'écrire, ou sur un texte surligné, le menu du navigateur reste (Coller, Copier).</li>
       <li>Le menu ne coupe jamais un texte (il passe à la ligne), lignes de 44 px, pas de mode sombre. L'élément visé est cerné d'ardoise tant que le menu est ouvert.</li>
+      <li><b>Le clic droit de référence</b> (15/12/2026, Charlie : « un clic droit de qualité, qui permet de tout faire »). Une icône devant chaque ligne, déduite de son premier mot (Copier, Dupliquer, Supprimer…) : rien à écrire. Le raccourci clavier au bout de la ligne (<code>raccourci: 'Mod+D'</code> : ⌘D sur Mac, Ctrl+D sur PC), seulement s'il marche vraiment. Un choix (une couleur, une taille) : un sous-menu (<code>sous</code>) qui s'ouvre à côté au survol ou à →, ses lignes avec leur pastille (<code>pastille</code>) et le choix en cours coché (<code>coche</code>). Une ligne impossible à cet instant peut rester, grisée (<code>desactive</code>), avec la raison au survol (<code>pourquoi</code>).</li>
+      <li>Au clavier, en plus : → ouvre le sous-menu, ← le referme, la première lettre d'une ligne y mène.</li>
     </ul>
     <pre class="bloc"><code>// Une liste qui se coche (sélection, Archiver, Supprimer à plusieurs) :
 oldaSelection.liste(conteneur, { items: '[data-cle]', nom, mot, actions, archiver, supprimer })
@@ -170,7 +172,8 @@ oldaSelection.clicDroit(conteneur, {
   champs: false,   // true : le clic droit sur un champ de la ligne ouvre aussi son menu
   actions: (noeud) =&gt; [
     { label: 'Modifier', fn: () =&gt; … },
-    { label: 'Copier le lien', fn: () =&gt; … },
+    { label: 'Dupliquer', raccourci: 'Mod+D', fn: () =&gt; … },   // icône déduite, ⌘D / Ctrl+D au bout
+    { label: 'Couleur', sous: () =&gt; couleurs.map((c) =&gt; ({ label: c.nom, pastille: c.hex, coche: c.hex === noeud.dataset.hex, fn: () =&gt; … })) },
     '-',
     { label: 'Supprimer', danger: true, fn: () =&gt; … },   // la même fonction que le bouton Supprimer
   ],
@@ -314,7 +317,9 @@ oldaSelection.clicDroit(conteneur, {
     items: '.ligne',
     actions: (ligne) => [
       { label: 'Modifier', fn: () => ligne.querySelector('[data-act="modifier"]').click() },
-      { label: 'Dupliquer', fn: () => ligne.querySelector('[data-act="dupliquer"]').click() },
+      { label: 'Dupliquer', raccourci: 'Mod+D', fn: () => ligne.querySelector('[data-act="dupliquer"]').click() },
+      { label: 'Couleur', sous: [['Bleu Marine', '#042F64'], ['Noir', '#1D1D1B'], ['Rouge', '#E4032C'], ['Blanc', '#FFFFFF']].map(([nom, hex], i) => ({
+        label: nom, pastille: hex, coche: i === 0, fn: () => M.toast(`Couleur : ${nom}`) })) },
       '-',
       { label: 'Supprimer', danger: true, fn: () => ligne.querySelector('[data-act="supprimer"]').click() },
     ],
