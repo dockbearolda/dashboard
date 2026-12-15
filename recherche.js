@@ -329,7 +329,9 @@
 
   function ligneClient(c, q, k) {
     const meta = [c.societe, c.code, c.n ? `${c.n} projet${c.n > 1 ? 's' : ''}` : 'aucun projet', c.dernier ? 'dernier ' + quand(c.dernier) : ''].filter(Boolean).join(' · ');
-    return `<button type="button" class="otr-l" data-k="${k}" role="option" aria-selected="false">
+    // UN CLIENT OLDA SE VOIT D'UN COUP D'ŒIL (15/12/2026, Charlie : « les clients OLDA doivent avoir un cadre d'une
+    // couleur particulière pour les retrouver directement ») : cadré d'ardoise, toujours au-dessus des entreprises de l'île.
+    return `<button type="button" class="otr-l otr-l-olda" data-k="${k}" role="option" aria-selected="false">
       <span class="otr-ic otr-ic-client">${svg(I.client)}</span>
       <span class="otr-t"><b>${surligner(c.nom, q)}</b><small>${esc(meta)}</small></span>
       <span class="otr-suite">${svg(I.suite)}</span></button>`;
@@ -401,13 +403,13 @@
     const q = etat.q || '';
     if (!squelette(q)) {
       const r = recents(compact ? { clients: 3, projets: 4 } : undefined);
-      if (r.clients.length) { parts.push(groupe('Derniers clients ajoutés')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, '', k)); }
+      if (r.clients.length) { parts.push(groupe('Clients OLDA · derniers ajoutés')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, '', k)); }
       if (r.projets.length) { parts.push(groupe('Projets récents')); for (const e of r.projets) pousser('element', e, (k) => ligneElement(e, '', k)); }
       if (!items.length) parts.push(`<p class="otr-vide">${donnees ? 'Rien encore : les clients et les projets arrivent ici dès qu’ils sont enregistrés.' : attente()}</p>`);
       return { html: parts.join(''), items };
     }
     const r = chercher(q, compact ? { clients: 3, entreprises: 3, projets: 4, devis: 3 } : undefined);
-    if (r.clients.length) { parts.push(groupe('Clients')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, q, k)); }
+    if (r.clients.length) { parts.push(groupe('Clients OLDA')); for (const c of r.clients) pousser('client', c, (k) => ligneClient(c, q, k)); }
     if (r.entreprises.length) { parts.push(groupe('Entreprises SXM et St Barth')); for (const a of r.entreprises) pousser('entreprise', a, (k) => ligneAnnuaire(a, q, k)); }
     if (r.projets.length) { parts.push(groupe('Projets / BAT')); for (const e of r.projets) pousser('element', e, (k) => ligneElement(e, q, k)); }
     if (r.devis.length) { parts.push(groupe('Devis')); for (const e of r.devis) pousser('element', e, (k) => ligneElement(e, q, k)); }
@@ -817,14 +819,14 @@
       if (choisi && cle(q) === cle(choisi.nom)) { items = []; montrer(false); return; }
       if (!squelette(q)) {
         items = [...d.clients].sort((a, b) => String(b.cree || '').localeCompare(String(a.cree || ''))).slice(0, 6);
-        sugg.innerHTML = items.length ? groupe('Derniers clients ajoutés') + items.map((c, k) => ligneClient(c, q, k)).join('') : '';
+        sugg.innerHTML = items.length ? groupe('Clients OLDA · derniers ajoutés') + items.map((c, k) => ligneClient(c, q, k)).join('') : '';
       } else {
         // Les clients d'abord ; dessous, les entreprises de l'île qui répondent (pas encore clientes).
         const cl = classer(d.clients, champsClient, q).slice(0, 6);
         const noms = new Set(cl.map((c) => cle(c.nom)));
         const an = classer(donnees?.annuaire || [], champsAnnuaire, q).filter((a) => !noms.has(cle(a.nom))).slice(0, 5).map((a) => ({ ...a, annuaire: true }));
         items = [...cl, ...an];
-        sugg.innerHTML = cl.map((c, k) => ligneClient(c, q, k)).join('')
+        sugg.innerHTML = (cl.length ? groupe('Clients OLDA') : '') + cl.map((c, k) => ligneClient(c, q, k)).join('')
           + (an.length ? groupe('Entreprises SXM et St Barth') + an.map((a, k) => ligneAnnuaire(a, q, cl.length + k)).join('') : '');
       }
       at = items.length && squelette(q) ? 0 : -1;
@@ -882,6 +884,7 @@
 .otr-g{padding:12px 12px 4px;font-size:var(--fs-mini,12px);font-weight:var(--graisse-note,600);letter-spacing:.04em;text-transform:uppercase;color:var(--faint,#63717d)}
 .otr-l{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:0;border-radius:var(--radius-ligne,14px);background:none;color:var(--ink,#202930);font:inherit;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .otr-l[aria-selected="true"]{background:var(--duck-voile,rgba(74,98,116,.08))}
+.otr-l-olda{box-shadow:inset 0 0 0 1.5px var(--duck,#4a6274)}.otr-l-olda+.otr-l-olda{margin-top:4px}
 @media (hover:hover){.otr-l:hover{background:var(--hover,rgba(74,98,116,.07))}}
 .otr-l:active{background:var(--press,rgba(74,98,116,.12))}
 .otr-l:focus-visible{outline:none;box-shadow:var(--ring,0 0 0 3px rgba(107,129,145,.45))}
