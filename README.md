@@ -38,24 +38,14 @@ intelligente comme dans Fast White, mais par rapport à l'appli : les BAT dans B
 - Fast White garde son propre menu (la recherche des logos du poste se fait côté serveur) : il ne doit pas porter
   `data-ob-recherche`, sinon le Dashboard prend son champ et son menu se cache.
 
-## Les réponses des clients sur le téléphone de Loïc (08/12/2026)
+## Notifications et Réponses clients retirées (15/12/2026)
 
-Charlie : « toute réponse de client, de validation de devis ou de BAT etc., Loïc veut tout recevoir sur l'app mobile et pouvoir
-répondre rapidement ». **olda.myolda.com/reponses**, installée sur l'écran d'accueil de l'iPhone (Safari → Partager → Sur
-l'écran d'accueil, puis « Activer les notifications » dans l'appli) :
-- **Toutes** les réponses des clients des 14 derniers jours, quel que soit l'auteur : BAT validé ou à modifier, devis validé,
-  refusé ou question, BAT laser, commande mix. Vert = validé, ambre = à modifier ou question, rouge = refusé ; le mot du client
-  en entier ; « Chez Mélina » / « Fait ». À traiter (par défaut) ou Tout.
-- **WhatsApp** ouvre la discussion du client (son numéro vient de la base commune) avec une réponse prête selon ce qu'il a fait ;
-  sans numéro connu, WhatsApp demande le contact. **Ouvrir** rouvre le BAT ou le devis (BAT Studio), le BAT laser (Trotec Maker).
-- **Le push** : chaque nouvelle réponse sonne sur le téléphone, appli fermée (`sw.js`, sans cache ni interception du réseau). Seules
-  les réponses des clients sonnent, jamais les rappels du matin. La pastille de l'icône compte ce qui reste à traiter.
-- Rien ne change pour les consignes : chacun garde les siennes dans Notifications, Loïc ne reçoit aucune tâche de plus.
-- Côté BAT Studio : `server/reponses.mjs` (qui voit tout : `VOIT_TOUT`, ce qui sonne), `worker/webpush.js` (le chiffrement Web
-  Push et VAPID, sans dépendance), `GET /api/consignes/reponses`, `/api/consignes/push/{cle,abonner,desabonner,essai}`. Clé
-  publique `VAPID_PUBLIQUE` dans `wrangler.jsonc`, privée en secret `VAPID_PRIVEE` (`node scripts/cles-vapid.mjs`).
-- Un autre téléphone (Mélina…) : même page, il choisit son prénom une fois ; il reçoit alors les réponses de ses propres projets.
-  Pour qu'il voie tout, ajouter son prénom à `VOIT_TOUT`.
+Charlie : « on supprime Notifications, personne n'y va, on supprime Réponses clients. Les réponses doivent apparaître
+dans les bulles directement ». Partis : le compteur « Notifications » sous le prénom et sa page (`consignes.js`, `suivi.html`,
+`suivi.js`, plus posés par `barre.js` dans les applis), la page Réponses (`reponses.html`, `reponses.js`, son manifeste).
+Les réponses des clients se lisent sur les bulles du planning. `sw.js` reste quelques semaines pour désinscrire l'ancien
+service worker des téléphones (et leur abonnement push), puis se retire. Côté BAT Studio, l'envoi des push
+(`server/reponses.mjs`, `/api/consignes/push/*`) n'a plus de destinataire.
 
 ## Le nom proposé d'un projet : l'article, puis le logo (08/12/2026)
 
@@ -139,8 +129,6 @@ Dans le Dashboard (index.html) :
   « Mes projets », dont la bulle n'est pas ou plus dans le planning (supprimée, archivée) disparaît tout seul. Terminé compte encore
   (le client à prévenir). Sans bulle par nature, rien ne bouge : Trotec Maker, chiffrage, question sur un devis, tâches. La bulle revient
   (« Annuler ») : ses notifications aussi. Le nettoyage de la bascule se fait donc dans le planning (clic droit Supprimer).
-- **En temps réel** : le planning envoie un pouls à chaque suppression ou changement de section (et `POST /api/pouls`), le Dashboard
-  relève les Notifications (`oldaConsignes.pouls()`, `&frais=1` : BAT Studio relit les bulles au lieu de sa copie de 30 s).
 
 ## Base Clients & Projets (07/12/2026)
 
