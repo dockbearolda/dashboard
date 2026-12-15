@@ -49,6 +49,7 @@
       case 'bat-note': case 'laser-note': return `Bonjour, bien reçu votre demande de modification pour le BAT${p}. On s’en occupe et on vous renvoie le BAT très vite. OLDA`;
       case 'devis-note': return `Bonjour, bien reçu votre question sur le devis${p}. Je reviens vers vous très vite. OLDA`;
       case 'mix-note': return `Bonjour, bien reçu votre message sur votre commande. On s’en occupe. OLDA`;
+      case 'choix-reponse': return `Bonjour, merci pour votre choix de couleurs ! On prépare la suite et on revient vers vous très vite. OLDA`;
       case 'devis-refuse': return `Bonjour, bien reçu pour le devis${p}. Pouvons-nous l’ajuster pour qu’il vous convienne ? OLDA`;
       case 'devis-valide': return `Bonjour, merci pour la validation du devis${p} ! On prépare votre BAT. OLDA`;
       default: return `Bonjour, merci pour votre validation${p} ! On lance la suite et on vous tient au courant. OLDA`;
