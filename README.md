@@ -15,6 +15,25 @@ La charte officielle de toutes les applis OLDA : https://claude.ai/artifact/3pKX
 - `selection.js` (`window.oldaSelection`, 07/12/2026) est LE menu clic droit et LA sélection multiple de toute liste ou colonne (clients, projets, articles, références, logos, apps, consignes…). Même menu partout : actions propres, puis Sélectionner, puis Archiver (ou Remettre) et Supprimer en dernier. ⌘/Ctrl + clic, Maj + clic, ⌘/Ctrl + A, la case ronde ; Échap vide ; la barre de sélection en bas porte Archiver et Supprimer pour le groupe. Supprimer passe TOUJOURS par la confirmation (« Supprimer ces 3 clients ? Êtes-vous sûr ? »), Archiver jamais (toast avec Annuler). Une appli ne fait plus son propre menu : `oldaSelection.liste(conteneur, { items, id, nom, mot, actions, archiver, desarchiver, supprimer })` — l'API est en tête du fichier. Pour ce qui ne se coche pas (un projet, une carte, une ligne de grille) : `oldaSelection.clicDroit(conteneur, { items, actions })`, le même menu sans sélection (Montagne V3, 12/12/2026 : chaque action du menu existe aussi sans clic droit). Branché ici sur les Notifications, les apps du Dashboard et les fiches clients (fiches.js le charge tout seul dans BAT Studio et Trotec Maker).
 - `article.js` (`window.oldaArticle`, 07/12/2026) est L'AJOUT D'UN ARTICLE PAR SA RÉFÉRENCE, dans toute appli qui ajoute une référence via l'API (TopTex). Toujours le même flux : 1) recherche (on tape la référence, Entrée) ; 2) sélection (la référence trouvée se dit en clair sous le champ) ; 3) la couleur en menu déroulant JUSTE EN DESSOUS, ouvert d'office — pastille + nom, recherche au-delà de douze coloris, ↑ ↓ Entrée Échap — un clic met l'article à jour tout de suite ; 4) repli : une référence inconnue de l'API est gardée telle que tapée et sa couleur s'écrit à la main. `oldaArticle.champ(hote, { chercher, onChange })` ; le menu seul : `oldaArticle.couleur(hote, { couleurs, valeur, onChoix })` — l'API est en tête du fichier. Branché sur la Demande de BAT ; BAT Studio suit le même flux avec son catalogue à photos (le menu Couleur s'ouvre sous son champ après l'import). Devis textile suit le même flux avec son catalogue en tuiles : une référence absente s'importe (BAT Studio l'ajoute à son catalogue, `POST /api/catalogue/reference`), puis le menu Couleur s'ouvre sous son champ. **Contrôlé** : `controle-charte.mjs --montagne` refuse une appli qui appelle `/api/toptex/product` ou `/api/catalogue/reference` sans `oldaArticle` (exception justifiée : `charte-ok` avec la raison).
 
+## La recherche de l'appli (15/12/2026)
+
+Charlie : « tout le monde se plaint de la recherche, c'est un énorme merdier ; la seule que je valide est une recherche
+intelligente comme dans Fast White, mais par rapport à l'appli : les BAT dans BAT Studio, les cotes dans Cotes… ».
+**Chaque appli cherche SES objets, avec le même menu partout** : `oldaTrouver.ici` (`recherche.js`).
+- Le menu de Fast White : au clic, les récents ; à chaque lettre, les meilleurs (le moteur commun : « ns 300 », une faute,
+  les mots dans n'importe quel ordre, « brazier dos ») ; le premier désigné d'office, ↑ ↓ Entrée, Échap ; vignette, état en
+  pastille ; en pied, le compte et « Dans toutes les apps » (clients, projets, devis : l'ancienne recherche commune, ⌥ Entrée).
+- Dans le Dashboard, c'est **le champ du haut** qui tape : le menu de l'appli pend juste sous lui, par-dessus le cadre
+  (barre.js annonce `ici`, le Dashboard envoie le texte, les touches et où pendre : `chercher {q, ouvert, x, y, w}`,
+  `chercher-touche`, `chercher-fermer` ; l'appli répond `chercher-fini` ou `chercher-partout {q}`). Le panneau du Dashboard
+  ne s'ouvre plus par-dessus. Seule (onglet du navigateur), l'appli l'ouvre sous son propre champ ; ⌘K y va.
+- Brancher une appli : charger `recherche.js`, puis
+  `oldaTrouver.ici({ champ, quoi, placeholder, elements: () => [{ id, titre, sous, ref, mots, image, icone, etat, maj, priorite }], ouvrir(e), recents?() })`.
+  Sans `champ` visible, un champ caché est créé : la recherche vaut sur tous les écrans de l'appli (BAT Studio, même dans la feuille).
+- Branché : **BAT Studio** (les BAT et leurs clients : nom, client, code du BAT, référence d'article, facture EBP),
+  **Cotes DTF** (chaque cote, chaque client, chaque t-shirt de la grille). Une appli pas encore branchée garde l'ancien
+  comportement (sa recherche de page, ou la recherche commune).
+
 ## Les réponses des clients sur le téléphone de Loïc (08/12/2026)
 
 Charlie : « toute réponse de client, de validation de devis ou de BAT etc., Loïc veut tout recevoir sur l'app mobile et pouvoir

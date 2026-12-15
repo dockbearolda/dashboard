@@ -1517,13 +1517,16 @@
   // Chaque cadre (planning, onglets) : ce qu'il nous dit de sa recherche.
   const cadres = () => [frame, ...onglets.map(o => o.frame), reserve?.frame].filter(Boolean);
   addEventListener('message', e => {
-    const t = e.data?.olda; if (t !== 'recherche' && t !== 'chercher-focus') return;
+    const t = e.data?.olda; if (t !== 'recherche' && t !== 'chercher-focus' && t !== 'chercher-partout' && t !== 'chercher-fini') return;
     const f = cadres().find(x => x.contentWindow === e.source); if (!f) return;
     let o; try { o = new URL(f.src).origin; } catch (_) { return; }
     if (e.origin !== o) return;
     if (t === 'chercher-focus') { if (f === cadreVu()) champRech?.focus(); return; }
+    // La recherche de l'appli (oldaTrouver.ici) : « Dans toutes les apps », ou un élément ouvert.
+    if (t === 'chercher-partout') { if (f === cadreVu() && champRech) champRech.dispatchEvent(new CustomEvent('otr-partout', { detail: String(e.data.q || '').slice(0, 200) })); return; }
+    if (t === 'chercher-fini') { if (f === cadreVu() && champRech) { const r = rech.get(f); if (r) r.q = ''; champRech.dispatchEvent(new CustomEvent('otr-fini')); } return; }
     const d = e.data;
-    rech.set(f, { ok: !!d.ok, placeholder: String(d.placeholder || ''), q: String(d.q || ''), reglages: !!d.reglages, origine: o });
+    rech.set(f, { ok: !!d.ok, ici: !!d.ici, placeholder: String(d.placeholder || ''), q: String(d.q || ''), reglages: !!d.reglages, origine: o });
     dire(f, { olda: 'recherche-prise', on: wide.matches });   // à chaque fois : un cadre rechargé l'a oublié
     if (f === cadreVu()) majRecherche();
   });
@@ -1578,7 +1581,14 @@
   window.oldaRecherche = () => {
     const appli = () => {
       const v = rechVue(); if (!v) return null;
-      return { chercher: q => { v.r.q = q; dire(v.f, { olda: 'chercher', q }); }, touche: key => dire(v.f, { olda: 'chercher-touche', key }) };
+      // Où pend le menu de l'appli (ici) : sous ce champ, en coordonnées de son cadre.
+      const geo = () => { const a = champRech.getBoundingClientRect(), b = v.f.getBoundingClientRect(); return { x: Math.round(a.left - b.left), y: Math.round(a.bottom - b.top), w: Math.round(a.width) }; };
+      return {
+        ici: v.r.ici,
+        chercher: (q, o = {}) => { v.r.q = q; dire(v.f, { olda: 'chercher', q, ...o, ...geo() }); },
+        touche: key => dire(v.f, { olda: 'chercher-touche', key }),
+        fermer: () => dire(v.f, { olda: 'chercher-fermer' }),
+      };
     };
     champRech = window.oldaTrouver ? window.oldaTrouver.barre(rechercheHote, { appli }) : window.oldaFiches.barre(rechercheHote, { appli });
     champRech.addEventListener('input', () => { if (!rechVue()) qClients = champRech.value; });
