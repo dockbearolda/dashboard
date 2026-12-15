@@ -252,6 +252,18 @@
   @media (max-width:699px){ .tile--planning{ display:none; } }   /* le téléphone a sa grande carte du planning */
   .onglets-acts{ display:flex; align-items:center; gap:2px; flex-shrink:0; }
   .onglets-acts .icon-btn{ color:var(--duck); }
+  /* Le tiroir des outils (15/12/2026) : il s'ouvre en glissant depuis la flèche, les icônes apparaissent en fondu. */
+  .outils{ display:grid; grid-template-columns:0fr; transition:grid-template-columns .38s var(--ease); }
+  .outils-corps{ display:flex; align-items:center; gap:2px; min-width:0; padding:6px; margin:-6px; overflow:hidden; opacity:0; transform:translateX(12px);
+    transition:opacity .2s var(--ease), transform .38s var(--ease); }
+  .onglets-acts.ouverts .outils{ grid-template-columns:1fr; }
+  .onglets-acts.ouverts .outils-corps{ opacity:1; transform:none; transition-delay:.06s, 0s; }
+  .outils-fleche{ position:relative; flex:none; }
+  .outils-fleche svg{ transition:transform .38s var(--ease); }
+  .onglets-acts.ouverts .outils-fleche svg{ transform:rotate(180deg); }
+  .outils-neuf{ position:absolute; top:9px; right:9px; width:8px; height:8px; border-radius:50%; background:var(--danger); box-shadow:0 0 0 2px var(--surface); }
+  .outils-neuf[hidden]{ display:none; }
+  @media (prefers-reduced-motion:reduce){ .outils, .outils-corps, .outils-fleche svg{ transition:none; } }
   #onglet-recharger.tourne svg{ animation:onglet-tourne .8s linear infinite; }
   /* HORS LIGNE (12/12/2026) : la pastille que barre.js posait dans la barre de chaque appli vit ici, la barre des applis n'étant plus là. */
   .hors-ligne{ flex:none; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 12px; margin-right:6px; border-radius:var(--pilule);
@@ -573,6 +585,11 @@
               </button>
               <button type="button" class="olda-nouveau planning-nouveau" id="planning-nouveau" hidden><!-- charte-ok: le « Nouveau » du planning, dans la barre du Dashboard à la demande de Charlie (design planning v2) --><span class="olda-i olda-i--plus" aria-hidden="true"></span>Nouveau<kbd>N</kbd></button>
               <span class="hors-ligne" id="hors-ligne" role="status" title="Pas de réseau : un enregistrement peut échouer tant qu’il ne revient pas." hidden>Hors ligne</span>
+              <!-- LES OUTILS SOUS UNE FLÈCHE (15/12/2026, Charlie : « cette barre doit être cachée de façon haut de gamme par une flèche pour
+                   épurer les pages ») : recharger, discussion, To Do List, réglages, ouvrir dehors, dupliquer, agrandir se rangent dans ce
+                   tiroir ; la flèche au bout l'ouvre ou le ferme. Fermé par défaut, retenu par poste. Synchro, « Nouveau » et « Hors ligne »
+                   restent à la vue. Du neuf dans la discussion ou la To Do List : un point sur la flèche. -->
+              <div class="outils" id="outils"><div class="outils-corps">
               <!-- UN SEUL RECHARGER (12/12/2026, Charlie : « dans cette barre j'ai 2 rechargements de pages ») : un clic recharge l'onglet
                    devant ; Maj + clic (ou le clic droit sur un onglet) actualise tout, le Dashboard et toutes les applis. -->
               <button type="button" class="icon-btn" id="onglet-recharger" aria-label="Recharger le planning" title="Recharger · Maj + clic : tout actualiser">
@@ -591,6 +608,11 @@
               </button>
               <button type="button" class="icon-btn" id="onglet-grand" aria-label="Agrandir" title="Agrandir">
                 <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
+              </button>
+              </div></div>
+              <button type="button" class="icon-btn outils-fleche" id="outils-fleche" aria-controls="outils" aria-expanded="false" aria-label="Afficher les outils" title="Afficher les outils">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+                <span class="outils-neuf" hidden></span>
               </button>
             </div>
           </nav>
@@ -1458,6 +1480,41 @@
     e.preventDefault(); ongletsListe.scrollLeft += e.deltaY;
   }, { passive: false });
   $('#onglet-grand').onclick = () => setMax(!maxed);
+  // ---------- LES OUTILS SOUS UNE FLÈCHE (15/12/2026) ----------
+  // Fermé : le tiroir est inerte (ni clic ni Tab dedans) mais reste en place, pour que bulle.js garde la discussion et la
+  // To Do List dans la barre (sinon leurs pastilles flottantes reviendraient). Retenu par poste.
+  const LS_OUTILS = 'olda_outils_ouverts', actes = $('#onglets-acts'), tiroir = $('#outils'), fleche = $('#outils-fleche');
+  const outilsOuverts = () => (store.get(LS_OUTILS) || {})[store.raw('olda_poste')] === true;
+  function poserOutils(ouverts){
+    actes.classList.toggle('ouverts', ouverts);
+    tiroir.inert = !ouverts;
+    const t = ouverts ? 'Masquer les outils' : 'Afficher les outils';
+    fleche.setAttribute('aria-expanded', String(ouverts)); fleche.setAttribute('aria-label', t); fleche.title = t;
+    majNeufOutils();
+  }
+  fleche.onclick = () => {
+    const ouverts = !actes.classList.contains('ouverts'), m = store.get(LS_OUTILS) || {};
+    m[store.raw('olda_poste')] = ouverts; store.set(LS_OUTILS, m);
+    poserOutils(ouverts);
+  };
+  // Du neuf dans la discussion ou la To Do List (leurs pastilles, dans l'ombre de bulle.js) : un point sur la flèche fermée.
+  function majNeufOutils(){
+    const sr = tiroir.querySelector('olda-bulle-barre')?.shadowRoot;
+    const neuf = !!sr?.querySelector('.n:not([hidden]), .neuf');
+    fleche.querySelector('.outils-neuf').hidden = !neuf || actes.classList.contains('ouverts');
+    fleche.setAttribute('aria-description', neuf ? 'Du nouveau dans la discussion ou la To Do List' : '');
+  }
+  {
+    let suivie = null;
+    const suivre = () => {
+      const sr = tiroir.querySelector('olda-bulle-barre')?.shadowRoot;
+      if (sr && sr !== suivie) { suivie = sr; new MutationObserver(majNeufOutils).observe(sr, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'], childList: true, characterData: true }); }
+      majNeufOutils();
+    };
+    new MutationObserver(suivre).observe(tiroir, { childList: true, subtree: true });
+    suivre();
+  }
+  poserOutils(outilsOuverts());
   $('#onglet-double').onclick = () => dupliquerOnglet(actif);
   wide.addEventListener('change', majOnglets);
 
@@ -2023,6 +2080,7 @@
   // Changement de profil : BAT Studio, déjà ouvert dans un onglet d'ici, repartent avec la nouvelle personne.
   function posteAuxCadres(){
     for (const o of onglets) if (o.frame && BAT_HOTES.test(hoteDe(o.url))) { o.frame.classList.remove('on'); o.frame.src = avecPoste(o.src || o.url); }
+    poserOutils(outilsOuverts());   // chacun retrouve son tiroir ouvert ou fermé
     majOnglets();
   }
   // Premier passage : on choisit avant tout, impossible de fermer sans choisir.
