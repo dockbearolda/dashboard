@@ -92,6 +92,8 @@
       case 'prt-imprimer': return c.carte ? [{ label: c.rate ? 'Renvoyer' : 'Lancer la production', fn: () => envoyerPrt(c) }] : [fait('Vu')];
       case 'mix-valide': return [{ label: 'Créer le PRT', garde: true, fn: () => { ouvrirBat(c.lien); } }, fait()];
       case 'mix-note': return [{ label: 'Refaire la commande', garde: true, fn: () => { ouvrirBat(c.lien); } }, fait()];
+      // Les couleurs choisies par le client (BAT Studio, Stock textile : server/choixlien.mjs) : sa réponse en grand.
+      case 'choix-reponse': return [...prendre, { label: 'Voir son choix', garde: true, fn: () => { ouvrirBat(c.lien); } }, fait()];
       case 'presse-fini': return [...wa, { label: 'Client prévenu', fn: async () => {
         if (c.carte?.id) await api(`/api/suivi/${encodeURIComponent(c.carte.id)}/prevenu`);
         await lu(c); return 'Parfait : la commande part aux archives.';
@@ -150,6 +152,7 @@
     'bat-pret': 'BAT prêt : l’envoyer au client', 'bat-demande': 'Faire le BAT', 'bat-relance': 'Pas de réponse : relancer le client',
     'prt-imprimer': 'Cotes prises : lancer la production', 'presse-fini': 'Terminé : prévenir le client',
     'mix-valide': 'Mix validé : créer le PRT', 'mix-note': 'Refaire la commande mix',
+    'choix-reponse': 'Couleurs choisies : préparer la suite',
     'laser-valide': 'BAT laser validé : lancer la gravure', 'laser-note': 'Modifier le BAT laser',
     'devis-valide': 'Devis validé : faire le BAT', 'devis-refuse': 'Devis refusé',
   };
