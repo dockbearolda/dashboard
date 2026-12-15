@@ -3,7 +3,7 @@
  *   <script src="https://olda.myolda.com/bulle.js" defer></script>
  *
  * Deux bulles : la discussion et la To Do List (l'orange, à soi seul). La bulle Tâches est partie le
- * 06/12/2026 : les notifications sont devenues des consignes (consignes.js, la page Suivi).
+ * 06/12/2026 : les notifications sont devenues des consignes (consignes.js, la page Suivi), retirées le 15/12/2026.
  * Si la page a une barre (.ob-barre, ou [data-bulle-barre] dans le Dashboard), elles y sont deux icônes, avant les
  * réglages, et leur panneau tombe dessous ; sinon elles flottent au-dessus de l'appli. Toujours dans leur propre Shadow DOM (ni ses styles ni ses raccourcis
  * clavier ne fuient dans l'appli, et inversement). Les messages passent par BAT Studio (/api/chat,
@@ -1409,7 +1409,6 @@
     try {
       const c = store.get(LS_TODO);
       if (c?.aEnvoyer && c.qui === p.id) await envoyerT();
-      // Les notifications ne vivent plus ici (06/12/2026) : la page Suivi et consignes.js les portent.
       const rt = await fetch(`${BAT_API}/api/todo?qui=${encodeURIComponent(p.id)}`, { cache: 'no-store' }).catch(() => null);
       if (me() !== p) return;
       const d = store.get(LS_TODO);
@@ -1434,8 +1433,8 @@
 
   // ---------- Les tâches que Loïc donne (24/11/2026) : BAT Studio, /api/taches (server/taches.mjs) ----------
   // Loïc les envoie depuis la discussion (bouton Tâche). Depuis le 06/12/2026, la bulle Tâches est partie :
-  // chacun les reçoit dans sa page Suivi (consignes.js), avec les autres consignes de la journée, et Loïc y
-  // voit qui a fini.
+  // chacun les recevait dans sa page Suivi (consignes.js). Suivi est retirée depuis le 15/12/2026 : ces tâches ne
+  // s'affichent plus nulle part tant qu'elles n'ont pas d'autre place.
   const CHEFS = ['loic'];
   const chef = () => CHEFS.includes(me()?.id);
   const misNom = id => profilDe(id)?.name || '?';

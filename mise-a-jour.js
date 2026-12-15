@@ -28,7 +28,7 @@
   const sousChemin = HOTES_DASHBOARD.test(location.hostname) && location.pathname.match(/^\/(devis|catalogue)\//)?.[0];
   const cadre = window.top !== window.self;
   const origineDuHaut = cadre ? location.ancestorOrigins?.[0] : location.origin;
-  if (cadre && origineDuHaut === location.origin && !sousChemin) return;   // clients/, suivi.html dans le Dashboard
+  if (cadre && origineDuHaut === location.origin && !sousChemin) return;   // clients/ dans le Dashboard
   const sources = [{ url: (sousChemin || '/') + 'version', toast: true }];
   if (!cadre && !HOTES_DASHBOARD.test(location.hostname)) sources.push({ url: DASHBOARD + '/version', toast: false });
   sources.forEach(s => { s.ouverte = null; s.nouvelle = false; });
