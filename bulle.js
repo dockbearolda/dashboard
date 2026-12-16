@@ -230,6 +230,12 @@
   .chat-tache[aria-pressed="true"]{ background:#f59e0b; color:#fff; box-shadow:0 4px 12px rgba(217,119,6,.3); }
   .chat.tache .chat-form textarea{ border-color:rgba(217,119,6,.6) !important; box-shadow:0 0 0 3px rgba(245,158,11,.16) !important; }
   .chat.urgent .chat-form textarea{ border-color:rgba(217,48,37,.6) !important; box-shadow:0 0 0 3px rgba(217,48,37,.14) !important; }
+  /* Le test à imprimer (BAT Studio) : le bouton qui ouvre Fast White sur sa fiche */
+  .chat-planche{ display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; margin-top:8px; padding:0 14px; border:0; border-radius:var(--radius-champ, 12px);
+    background:rgba(var(--duck-rgb),.1); box-shadow:inset 0 0 0 1px rgba(var(--duck-rgb),.18); color:var(--duck); font-size:var(--fs-note, 14px); font-weight:700; text-decoration:none; white-space:normal; transition:transform .15s; }
+  .chat-planche:active{ transform:scale(.97); }
+  .chat-planche:focus-visible{ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
+  @media (hover:hover){ .chat-planche:hover{ filter:brightness(.95); } }
   .chat-tag{ display:inline-block; margin:0 6px 2px 0; padding:1px 7px; border-radius:var(--pilule, 999px); background:var(--danger); color:#fff; font-size:var(--fs-mini, 12px); font-weight:700; vertical-align:1px; }
   .chat-m.moi .chat-tag{ background:#fff; color:var(--danger); }
   /* Ne pas déranger */
@@ -755,6 +761,16 @@
   // Comme WhatsApp : la conversation d'équipe, puis une conversation par personne.
   // Un message appartient au fil « tous », ou au fil de l'autre personne (qu'il vienne d'elle ou de moi).
   const filDe = m => { const p = me(); return !m.pour || m.pour === 'tous' ? 'tous' : m.de === p?.id ? m.pour : m.de; };
+  // LE TEST À IMPRIMER (16/12/2026, BAT Studio : « un test, ça ne laisse aucune trace dans le planning ») : pris sur la
+  // tablette, qui n'a pas Fast White, il arrive ici chez Charlie avec sa fiche (`bat-<projet>-essai`). Le bouton ouvre
+  // Fast White du poste sur elle ; l'auteur ne l'a pas (sa tablette n'imprime pas), sauf dans la conversation d'équipe.
+  function boutonPlanche(m, moi){
+    if (!/^bat-[\w-]{1,60}$/.test(m.planche || '') || (moi && m.pour !== 'tous')) return [];
+    const a = el('a', 'chat-planche');
+    a.href = `http://127.0.0.1:47831/bat?id=${encodeURIComponent(m.planche)}&zone=test&auto=1`;
+    a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Imprimer le test dans Fast White';
+    return [a];
+  }
   function renderChat(){
     const p = me(); if (!p) return;
     const enBas = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 80;
@@ -776,7 +792,7 @@
       if (moi && prive && !m.wait && !m.rate) { const v = el('span', m.lu ? 'vu' : ''); v.textContent = m.lu ? ` · ✓✓ Lu ${heure(m.lu)}` : ' · ✓ Pas encore lu'; t.append(v); }
       if (m.urgent) { const u = el('span', 'chat-tag'); u.textContent = 'Urgent'; b.append(u); }
       if (m.vocal) b.append(lecteurVocal(m), t);
-      else b.append(document.createTextNode(m.texte), t);
+      else b.append(document.createTextNode(m.texte), ...boutonPlanche(m, moi), t);
       if (moi && !m.wait && !m.rate) {
         if (m.id === chatChoix) row.classList.add('choix');
         b.onclick = e => { if (e.target.closest('button,audio,input')) return; chatChoix = chatChoix === m.id ? null : m.id; renderChat(); };
