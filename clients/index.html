@@ -11,7 +11,12 @@
      « Prospection » (08/12/2026, Charlie : « je voudrais qu'on puisse le faire directement depuis la base client », par Brevo) :
      au centre les métiers des entreprises de Saint-Martin (l'annuaire de la base, jamais mêlé aux clients) et les envois faits ;
      à droite le détail, et l'action finale « Écrire aux N entreprises » (objet et message dans la fenêtre), ou « Continuer ».
-     Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier. -->
+     Charte Montagne : à gauche les clients, au centre leurs projets (recherche + secteurs), à droite la fiche et Modifier.
+     LE BAT TOUT DE SUITE (17/12/2026, Charlie : « une base de données qu'on prend plaisir à utiliser, simple et efficace :
+     si on a besoin de voir le BAT d'un client, ça doit être ultra rapide ») : l'écran se dessine avec ce que le poste a
+     gardé, sans attendre le réseau ; la recherche trouve un client dans n'importe quelle liste ; choisir un client ouvre son
+     dernier projet, et son BAT s'affiche en haut de la fiche. Un clic, Entrée ou Espace : le BAT en grand, dans l'appli
+     (← → : le projet d'à côté, Échap : fermer). Taper n'importe où écrit dans la recherche ; ↑ ↓ passent d'un projet à l'autre. -->
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -25,6 +30,7 @@
   <link rel="stylesheet" href="base.css">
   <script src="/messages.js" defer></script>
   <script src="/barre.js" defer></script>
+  <script src="logique.js" defer></script>
 </head>
 <body class="olda-coque montagne">
   <header class="ob-barre"><div class="ob-fil"><span class="ob-marque"><a class="ob-olda" href="https://olda.myolda.com/"><b>OLDA</b></a><span>Base Clients &amp; Projets</span></span></div></header>
@@ -74,13 +80,49 @@
         <h2 class="olda-cote__titre" id="bc-t-fiche">Fiche</h2>
         <p class="olda-cote__note" id="bc-n-fiche"></p>
       </div>
-      <div class="olda-cote__corps bc-fiche" id="bc-fiche"></div>
+      <div class="olda-cote__corps bc-fiche">
+        <!-- LE BAT DU PROJET CHOISI, EN HAUT (17/12/2026) : le PDF lui-même (le lecteur de Chrome), sa première page entière.
+             Un seul cadre pour toute la page : il change d'adresse, il n'est jamais recréé (rien ne clignote). Tout l'aperçu est
+             un bouton (le cadre ne reçoit pas les clics), « Voir en grand » écrit dans son coin. -->
+        <figure class="bc-apercu" id="bc-apercu" hidden>
+          <span class="olda-squelette bc-apercu__attente" aria-hidden="true"></span>
+          <iframe class="bc-apercu__cadre" id="bc-apercu-cadre" title="Le BAT du projet choisi" tabindex="-1" src="about:blank"></iframe>
+          <button type="button" class="bc-apercu__agrandir" id="bc-apercu-agrandir" title="Voir le BAT en grand (Espace)"><span class="bc-apercu__voir">Voir en grand</span></button>
+        </figure>
+        <div class="bc-blocs" id="bc-fiche"></div>
+      </div>
       <div class="olda-cote__pied">
         <div class="m-resultat" id="bc-resultat" role="status" hidden></div>
         <button type="button" class="olda-btn olda-btn--primaire olda-btn--large" id="bc-modifier" disabled>Modifier</button>
       </div>
     </aside>
   </div>
+  <!-- LE BAT EN GRAND (17/12/2026) : dans l'appli, par-dessus, presque tout l'écran. ← → (ou ↑ ↓) : le projet d'à côté ;
+       Échap ou Espace : fermer. Un nouvel onglet et l'appli du projet restent à un clic. -->
+  <dialog class="bc-grand" id="bc-grand" aria-labelledby="bc-grand-titre" tabindex="-1">
+    <div class="bc-grand__tete">
+      <div class="bc-grand__titres">
+        <h2 class="bc-grand__titre" id="bc-grand-titre"></h2>
+        <p class="bc-grand__note" id="bc-grand-note"></p>
+      </div>
+      <div class="bc-grand__actions">
+        <button type="button" class="olda-rond" id="bc-grand-prec" aria-label="Projet précédent" title="Projet précédent (←)"><span class="olda-i olda-i--retour" aria-hidden="true"></span></button>
+        <button type="button" class="olda-rond bc-grand__suiv" id="bc-grand-suiv" aria-label="Projet suivant" title="Projet suivant (→)"><span class="olda-i olda-i--retour" aria-hidden="true"></span></button>
+        <a class="olda-btn olda-btn--secondaire olda-btn--compact" id="bc-grand-onglet" target="_blank" rel="noopener">Nouvel onglet</a>
+        <a class="olda-btn olda-btn--secondaire olda-btn--compact" id="bc-grand-app" target="_blank" rel="noopener">Ouvrir dans BAT Studio</a>
+        <button type="button" class="olda-rond" id="bc-grand-fermer" aria-label="Fermer" title="Fermer (Échap)"><span class="olda-i olda-i--fermer" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <div class="bc-grand__page">
+      <span class="olda-squelette bc-apercu__attente" aria-hidden="true"></span>
+      <iframe class="bc-grand__cadre" id="bc-grand-cadre" title="Le BAT en grand" src="about:blank"></iframe>
+      <div class="olda-vide bc-grand__rien" id="bc-grand-rien" hidden>
+        <span class="olda-i olda-i--bat" aria-hidden="true"></span>
+        <p class="olda-vide__titre">Pas encore de BAT</p>
+        <p class="olda-vide__texte">Ce projet n’a pas de BAT en PDF. Les flèches passent au projet d’à côté.</p>
+      </div>
+    </div>
+  </dialog>
   <script src="base.js" defer></script>
 </body>
 </html>

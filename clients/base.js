@@ -11,10 +11,21 @@
      POST  /base/prospection/groupes/<g>/suite  le même message aux suivantes
    À l'ouverture, POST /base/sync : la base relit les apps, puis la page se remontre.
    Les bulles d'un projet BAT Studio (le BAT, son devis, leurs liens client, les logos) : lues dans BAT Studio par le
-   relais /olda-bat/ du Dashboard — voir « LES BULLES DU PROJET » plus bas. */
+   relais /olda-bat/ du Dashboard — voir « LES BULLES DU PROJET » plus bas.
+   LE BAT TOUT DE SUITE (17/12/2026, Charlie : « une base de données qu'on prend plaisir à utiliser, simple et efficace : si on
+   a besoin de voir le BAT d'un client, ça doit être ultra rapide ») :
+     · l'écran se dessine avec l'index gardé sur le poste, sans attendre ; GET /base/index?v= dit ensuite s'il a changé ;
+     · la recherche trouve un client dans n'importe quelle liste (Pro, One Shot, À classer) ;
+     · choisir un client ouvre son dernier projet ; son BAT s'affiche en haut de la fiche (l'adresse du BAT de chaque projet
+       est gardée sur le poste : la fois suivante, il est là avant que BAT Studio ait répondu) ;
+     · un clic, Entrée ou Espace : le BAT en grand dans l'appli ; ← → le projet d'à côté ; ↑ ↓ dans la liste ;
+       taper n'importe où écrit dans la recherche.
+   Ce qui se décide sans la page (chercher, ranger, garder) : logique.js, testé. */
 (() => {
+  const L = window.oldaBaseLogique;
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, texte) => { const n = document.createElement(tag); if (cls) n.className = cls; if (texte != null) n.textContent = texte; return n; };
+  const nb = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
 
   const SECTEURS = [{ id: 'dtf', nom: 'DTF' }, { id: 'trotec', nom: 'Trotec' }, { id: 'sous-traitance', nom: 'Sous-traitance' }, { id: 'autre', nom: 'Autre' }];
   // LA BASE EN DEUX (07/12/2026, Charlie : « la base client doit être séparée en 2 : client pro / client one shot ») : un client
@@ -35,7 +46,7 @@
   // LA CASSE NORMALISÉE (Charlie) : les clients en MAJUSCULES, les projets en minuscules, partout dans l'appli.
   const nomClient = (c) => (c?.nom || 'Sans nom').toLocaleUpperCase('fr-FR');
   const nomProjet = (e) => (e.titre || e.numero || TYPES[e.type] || 'projet').toLocaleLowerCase('fr-FR');
-  const plat = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const plat = L.plat;
   const cle = (e) => e.source + '|' + e.ref;
   const date = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : JOUR.format(d); };
   const euros = (n) => (typeof n === 'number' ? EUROS.format(n) : '');
@@ -50,12 +61,16 @@
     ordre: [],         // les clients visibles à gauche, dans l'ordre affiché
     tri: lireTri(),    // l'ordre des clients : 'az' (A → Z) ou 'recent' (dernière modification d'abord), gardé sur ce poste
     cat: 'pro',        // la liste affichée : 'pro', 'oneshot', ou '' (à classer)
+    limite: false,     // pendant une recherche : restreinte à la liste choisie (sinon elle cherche dans toutes)
     client: '',        // l'id du client choisi à gauche, '' = tous
     secteur: '',       // '' = tous
     q: '',
     choisi: null,      // la clé du projet choisi au centre
+    ordreProjets: [],  // les clés des projets du centre, dans l'ordre affiché (les flèches)
     fiches: new Map(), // id → fiche entière (notes), lue à l'ouverture
     supprimes: new Set(), // les ids supprimés depuis cette page : une synchro partie avant ne les fait pas revenir à l'écran
+    version: '',       // la version de l'index affiché (GET /index?v= : la base dit seulement s'il a changé)
+    premier: true,     // le premier dessin lit l'adresse (?client=…) ; les suivants gardent l'écran tel qu'il est
   };
 
   // ------------------------------------------------------------ LA BASE
@@ -66,45 +81,57 @@
     return d;
   }
 
+  // L'index → l'écran. Le premier dessin lit l'adresse ; les suivants (la base a changé) gardent l'écran tel qu'il est :
+  // le client et le projet choisis, la recherche en cours, la ligne qui a le focus.
+  function poser(d) {
+    etat.version = String(d.version || '');
+    etat.clients = (d.clients || []).filter((c) => !etat.supprimes.has(c.id)).sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
+    etat.parId = new Map(etat.clients.map((c) => [c.id, c]));
+    etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
+    for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
+    for (const c of etat.clients) { c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' ')); c.maj_ = String(c.cree || ''); }
+    // « Récents » = la dernière activité d'un client : le plus récent de ses projets, sinon sa création. Pas la date de sa
+    // fiche : un classement Pro / One Shot (même automatique, souvent des dizaines d'un coup) la change pour tous et les
+    // remettait à égalité, donc dans l'ordre alphabétique (Charlie, 07/12/2026).
+    for (const e of etat.elements) { const c = etat.parId.get(e.c); if (String(e.maj || '') > c.maj_) c.maj_ = String(e.maj); }
+    if (etat.selection) for (const id of [...etat.selection]) if (!etat.parId.has(id)) etat.selection.delete(id);
+    if (etat.premier) { etat.premier = false; lireAdresse(); }
+    else {
+      if (etat.client && !etat.parId.has(etat.client)) etat.client = '';
+      if (etat.choisi && !projetChoisi()) etat.choisi = null;
+    }
+    const a = document.activeElement;
+    const cleFocus = a?.closest?.('#bc-projets') ? a.dataset.cle : null, idFocus = a?.closest?.('#bc-clients') ? a.dataset.id : null;
+    tout();
+    if (cleFocus) ligneDe(cleFocus)?.focus({ preventScroll: true });
+    else if (idFocus != null) document.querySelector(`#bc-clients [data-id="${CSS.escape(idFocus)}"]`)?.focus({ preventScroll: true });
+  }
+  // La base : seulement si elle a changé depuis l'index affiché (sinon elle répond { inchange } en quelques octets).
   async function charger() {
     try {
-      const d = await api('/index');
-      etat.clients = (d.clients || []).filter((c) => !etat.supprimes.has(c.id)).sort((a, b) => nomClient(a).localeCompare(nomClient(b), 'fr'));
-      etat.parId = new Map(etat.clients.map((c) => [c.id, c]));
-      etat.elements = (d.elements || []).filter((e) => etat.parId.has(e.c));
-      for (const e of etat.elements) e.mots_ = plat([nomProjet(e), e.numero, e.reference, e.mots, TYPES[e.type], APPS[e.source], nomSecteur(e.secteur), ETATS[e.etat]?.[0]].join(' '));
-      for (const c of etat.clients) { c.mots_ = plat([c.nom, c.code, c.societe, c.tel].join(' ')); c.maj_ = String(c.cree || ''); }
-      // « Récents » = la dernière activité d'un client : le plus récent de ses projets, sinon sa création. Pas la date de sa
-      // fiche : un classement Pro / One Shot (même automatique, souvent des dizaines d'un coup) la change pour tous et les
-      // remettait à égalité, donc dans l'ordre alphabétique (Charlie, 07/12/2026).
-      for (const e of etat.elements) { const c = etat.parId.get(e.c); if (String(e.maj || '') > c.maj_) c.maj_ = String(e.maj); }
-      if (etat.selection) for (const id of [...etat.selection]) if (!etat.parId.has(id)) etat.selection.delete(id);
-      lireAdresse();
-      tout();
+      const d = await api('/index' + (etat.version ? '?v=' + encodeURIComponent(etat.version) : ''));
+      if (d.inchange) return;
+      L.garderCache(localStorage, d);   // avant poser : le poste garde l'index tel que la base l'a rendu (sans l'annuaire)
+      poser(d);
     } catch (err) {
-      $('#bc-n-clients').textContent = 'Base indisponible';
-      $('#bc-projets').replaceChildren(vide('La base commune ne répond pas. Rechargez la page dans un instant.'));
+      // Déjà un écran (l'index gardé sur le poste) : on le laisse, la base le complétera à la prochaine ouverture.
+      if (!etat.version) {
+        $('#bc-n-clients').textContent = 'Base indisponible';
+        $('#bc-projets').replaceChildren(vide('La base commune ne répond pas. Rechargez la page dans un instant.'));
+      }
       oldaMessages?.toast(err.message, { erreur: true });
     }
   }
 
-  // ------------------------------------------------------------ LES FILTRES
-  // Chaque mot tapé doit se trouver dans le projet ou dans son client (« acme polo 2026 » marche).
-  const mots = () => plat(etat.q).split(/\s+/).filter(Boolean);
-  function trouve(e, m) {
-    if (!m.length) return true;
-    const c = etat.parId.get(e.c);
-    return m.every((x) => e.mots_.includes(x) || c?.mots_.includes(x));
-  }
-  const clientTrouve = (c, m) => m.length > 0 && m.every((x) => c.mots_.includes(x));
+  // ------------------------------------------------------------ LES FILTRES (logique.js)
+  // La recherche cherche dans toutes les listes ; sans recherche, en mode Sélectionner (on range ce qu'on voit), ou quand
+  // on a choisi une liste pendant la recherche (`limite`), seulement dans la liste affichée.
+  const enRecherche = () => L.mots(etat.q).length > 0;
+  const parListe = () => !enRecherche() || etat.limite || !!etat.selection;
+  const filtres = () => ({ q: etat.q, cat: etat.cat, limite: parListe(), client: etat.client, secteur: etat.secteur });
   // Les projets, tous filtres appliqués sauf ceux qu'on demande d'ignorer (pour compter les secteurs et les clients).
-  function projets({ sansSecteur = false, sansClient = false, sansCat = false } = {}) {
-    const m = mots();
-    return etat.elements.filter((e) => (sansCat || catDe(e.c) === etat.cat)
-      && (sansClient || !etat.client || e.c === etat.client)
-      && (sansSecteur || !etat.secteur || e.secteur === etat.secteur)
-      && trouve(e, m));
-  }
+  const projets = ({ sansSecteur = false, sansClient = false, sansCat = false } = {}) =>
+    L.projets(etat.elements, etat.parId, filtres(), { secteur: sansSecteur, client: sansClient, cat: sansCat });
 
   // ------------------------------------------------------------ À GAUCHE : LES CLIENTS
   // L'ORDRE (07/12/2026, Charlie : « les clients, on doit pouvoir les afficher de façon discrète par date de dernière modif,
@@ -124,10 +151,7 @@
   };
   rendreTri();
   // Les clients d'une catégorie qui répondent : un projet qui répond, ou son nom (et qu'aucun secteur n'est imposé).
-  function clientsVisibles(cat) {
-    const m = mots(), avec = new Set(projets({ sansClient: true, sansCat: true }).map((e) => e.c));
-    return etat.clients.filter((c) => (c.cat || '') === cat && (avec.has(c.id) || (!etat.secteur && (!m.length || clientTrouve(c, m)))));
-  }
+  const clientsVisibles = (cat) => L.clientsVisibles(cat, etat.clients, etat.elements, etat.parId, filtres());
   function rendreCategories() {
     const reste = etat.clients.some((c) => !c.cat);
     // « À classer » n'apparaît que s'il y en a (ou si on y est encore : le dernier vient d'être classé).
@@ -136,30 +160,51 @@
     for (const c of cats) {
       const b = el('button');
       b.type = 'button';
-      b.setAttribute('aria-pressed', String(etat.cat === c.id));
+      // Pendant une recherche dans toutes les listes, aucune n'est enfoncée : chacune dit combien de clients y répondent.
+      b.setAttribute('aria-pressed', String(parListe() && etat.cat === c.id));
       b.append(el('span', '', c.nom), el('span', 'bc-compte', String(clientsVisibles(c.id).length)));
-      b.onclick = () => { if (etat.cat === c.id && !etat.prospection) return; etat.prospection = null; etat.cat = c.id; etat.client = ''; etat.choisi = null; etat.selection?.clear(); garderAdresse(); tout(); };
+      b.onclick = () => choisirListe(c.id);
       frag.append(b);
     }
     $('#bc-cats').replaceChildren(frag);
   }
+  // Une liste choisie. Pendant une recherche, elle restreint la recherche à cette liste ; un second appui la rend à toutes.
+  function choisirListe(id) {
+    if (enRecherche() && !etat.selection && !etat.prospection) {
+      etat.limite = !(etat.limite && etat.cat === id);
+      etat.cat = id;
+    } else {
+      if (etat.cat === id && !etat.prospection) return;
+      etat.cat = id; etat.limite = false;
+    }
+    etat.prospection = null; etat.client = ''; etat.choisi = null; etat.selection?.clear();
+    garderAdresse(); tout();
+  }
   function rendreClients() {
-    const m = mots(), liste = projets({ sansClient: true });
+    const liste = projets({ sansClient: true });
     const n = new Map();
     for (const e of liste) n.set(e.c, (n.get(e.c) || 0) + 1);
-    const visibles = clientsVisibles(etat.cat).sort(ordreClients);
+    // La liste choisie ; pendant une recherche dans toutes, chacune sous son nom (Pro, One Shot, À classer), vides omises.
+    const groupes = (parListe() ? [etat.cat] : CATS.map((c) => c.id))
+      .map((cat) => ({ cat, clients: clientsVisibles(cat).sort(ordreClients) }))
+      .filter((g, _, tous) => tous.length === 1 || g.clients.length);
+    const visibles = groupes.flatMap((g) => g.clients);
     etat.ordre = visibles.map((c) => c.id);
     const frag = document.createDocumentFragment();
     if (etat.selection) {
       frag.append(ligneCase('', 'Tout sélectionner', visibles.length));
       for (const c of visibles) frag.append(ligneCase(c.id, nomClient(c), n.get(c.id) || 0));
     } else {
-      frag.append(lienClient('', nomCat(etat.cat).tous, liste.length));
-      for (const c of visibles) frag.append(lienClient(c.id, nomClient(c), n.get(c.id) || 0));
+      frag.append(lienClient('', parListe() ? nomCat(etat.cat).tous : 'Tous les résultats', liste.length));
+      for (const g of groupes) {
+        if (!parListe()) frag.append(el('p', 'olda-nav__groupe bc-groupe-liste', nomCat(g.cat).nom));
+        for (const c of g.clients) frag.append(lienClient(c.id, nomClient(c), n.get(c.id) || 0));
+      }
     }
-    if (!visibles.length) frag.append(el('p', 'olda-cote__note bc-rien', m.length || etat.secteur ? 'Aucun client ne répond.' : 'Aucun client ' + (etat.cat === 'pro' ? 'Pro' : etat.cat === 'oneshot' ? 'One Shot' : 'à classer') + '.'));
+    const cherche = enRecherche() || !!etat.secteur;
+    if (!visibles.length) frag.append(el('p', 'olda-cote__note bc-rien', cherche ? 'Aucun client ne répond.' : 'Aucun client ' + (etat.cat === 'pro' ? 'Pro' : etat.cat === 'oneshot' ? 'One Shot' : 'à classer') + '.'));
     $('#bc-clients').replaceChildren(frag);
-    $('#bc-n-clients').textContent = visibles.length + (visibles.length > 1 ? ' clients' : ' client') + (m.length || etat.secteur ? ' trouvés' : '');
+    $('#bc-n-clients').textContent = nb(visibles.length, 'client', 'clients') + (cherche ? (visibles.length > 1 ? ' trouvés' : ' trouvé') : '');
   }
   function lienClient(id, nom, nombre) {
     const b = el('button', 'olda-nav__lien');
@@ -259,7 +304,6 @@
   // (lien de désinscription automatique) ; ni les clients ni les désinscrits ne reçoivent rien, et personne deux fois le même message.
   // 280 au plus d'un coup (la limite gratuite du jour) : « Continuer » envoie le même message aux suivantes.
   const TOUTES = 'Toutes les entreprises';
-  const nb = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
   async function ouvrirProspection() {
     etat.selection = null; etat.ancre = ''; etat.client = ''; etat.choisi = null;
     etat.prospection = { vue: null, activite: null, groupe: null, envoi: false };
@@ -430,10 +474,13 @@
     }
   }
 
+  // Un client choisi : la liste suit le client (la recherche le trouve dans n'importe laquelle), et SON DERNIER PROJET
+  // S'OUVRE (17/12/2026) : son BAT est en haut de la fiche sans un clic de plus.
   function choisirClient(id) {
     etat.prospection = null;
     etat.client = id;
-    etat.choisi = null;
+    if (id) etat.cat = catDe(id);
+    etat.choisi = id ? premierProjet() : null;
     garderAdresse();
     tout();
     if (id) {
@@ -441,6 +488,11 @@
       lireDossiersDe(id);
     }
   }
+  // Le premier projet du centre, tous filtres appliqués (la recherche, le secteur) : le plus récent du client choisi.
+  const premierProjet = () => { const [e] = L.ordreProjets(projets(), { client: etat.client, ordreClients: ordreIds }); return e ? cle(e) : null; };
+  // L'ordre de la colonne de gauche : la liste d'abord (Pro, One Shot, À classer : une recherche les montre toutes), puis le tri.
+  const rangListe = (c) => CATS.findIndex((k) => k.id === (c?.cat || ''));
+  const ordreIds = (a, b) => { const ca = etat.parId.get(a), cb = etat.parId.get(b); return rangListe(ca) - rangListe(cb) || ordreClients(ca, cb); };
 
   // ------------------------------------------------------------ AU CENTRE : SECTEURS ET PROJETS
   function rendreSecteurs() {
@@ -460,10 +512,12 @@
 
   function rendreProjets() {
     $('.bc-filtres').hidden = !!etat.prospection;
-    if (etat.prospection) { rendreProspection(); return; }
-    const liste = projets().sort((a, b) => String(b.maj || '').localeCompare(String(a.maj || '')));
+    if (etat.prospection) { etat.ordreProjets = []; rendreProspection(); return; }
+    // L'ordre affiché, celui des flèches : groupés par client dans l'ordre de gauche, le plus récent d'abord (logique.js).
+    const liste = L.ordreProjets(projets(), { client: etat.client, ordreClients: ordreIds });
+    etat.ordreProjets = liste.map(cle);
     const c = etat.parId.get(etat.client);
-    $('#bc-t-projets').textContent = c ? nomClient(c) : nomCat(etat.cat).titre;
+    $('#bc-t-projets').textContent = c ? nomClient(c) : parListe() ? nomCat(etat.cat).titre : 'Tous les clients';
     const resume = [liste.length + (liste.length > 1 ? ' projets' : ' projet')];
     if (etat.secteur) resume.push(nomSecteur(etat.secteur));
     if (avecPrix(liste)) resume.push(euros(somme(liste)));
@@ -476,12 +530,11 @@
       for (const e of liste) ul.append(ligne(e));
       frag.append(ul);
     } else {
-      // Tous les clients : groupés par client (dans l'ordre de la liste à gauche), le plus récent d'abord dans chacun.
+      // Tous les clients : groupés par client (dans l'ordre de la liste à gauche), le plus récent d'abord dans chacun —
+      // l'ordre de `liste` (logique.js) : les projets d'un même client se suivent.
       const groupes = new Map();
       for (const e of liste) { if (!groupes.has(e.c)) groupes.set(e.c, []); groupes.get(e.c).push(e); }
-      const ordre = [...groupes.keys()].sort((a, b) => ordreClients(etat.parId.get(a), etat.parId.get(b)));
-      for (const id of ordre) {
-        const g = groupes.get(id);
+      for (const [id, g] of groupes) {
         const t = el('h2', 'olda-intertitre bc-groupe');
         const b = el('button', 'bc-groupe__nom', nomClient(etat.parId.get(id)));
         b.type = 'button'; b.title = 'Voir seulement ce client';
@@ -498,7 +551,7 @@
 
   function ligne(e) {
     const b = el('button', 'olda-ligne bc-ligne');
-    b.type = 'button';
+    b.type = 'button'; b.dataset.cle = cle(e);
     if (etat.choisi === cle(e)) b.setAttribute('aria-current', 'true');
     const texte = el('span', 'bc-ligne__texte');
     texte.append(el('span', 'olda-ligne__nom', nomProjet(e)));
@@ -511,9 +564,37 @@
     b.append(texte, fin);
     // Le dossier se lit dès que le pointeur (ou le clavier) arrive sur la ligne : au clic, les bulles sont déjà là.
     b.onpointerenter = b.onfocus = () => lireDossier(e);
-    b.onclick = () => { etat.choisi = cle(e); lireDossier(e); rendreProjets(); rendreFiche(); lireFiche(e.c); };
+    b.onclick = () => choisirProjet(cle(e));
     b.ondblclick = () => { if (e.url) window.open(e.url, '_blank', 'noopener'); };
+    // Le projet déjà choisi : Espace ou Entrée montre son BAT en grand (comme le coup d'œil du Finder).
+    b.onkeydown = (ev) => {
+      if ((ev.key === ' ' || ev.key === 'Enter') && etat.choisi === cle(e) && !ev.repeat) { ev.preventDefault(); ouvrirGrand(); }
+    };
     return b;
+  }
+  const ligneDe = (k) => (k ? document.querySelector(`#bc-projets .bc-ligne[data-cle="${CSS.escape(k)}"]`) : null);
+
+  // UN PROJET CHOISI (17/12/2026) : la ligne s'allume sur place (la liste n'est pas redessinée : le focus et le défilement
+  // restent), la fiche à droite le suit, avec son BAT en haut.
+  function choisirProjet(k, { defiler = false, focus = false } = {}) {
+    const p = etat.elements.find((e) => cle(e) === k);
+    if (!p) return;
+    etat.choisi = k;
+    lireDossier(p);
+    for (const b of document.querySelectorAll('#bc-projets .bc-ligne')) {
+      if (b.dataset.cle === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    }
+    const b = ligneDe(k);
+    if (b && defiler) b.scrollIntoView({ block: 'nearest' });
+    if (b && focus) b.focus({ preventScroll: true });
+    rendreFiche();
+    lireFiche(p.c);
+  }
+  // ↑ ↓ (dans la recherche, sur une ligne ou nulle part) et ← → dans le BAT en grand : le projet d'à côté, dans l'ordre affiché.
+  function bouger(sens, { focus = false } = {}) {
+    if (etat.selection || etat.prospection) return;
+    const k = L.voisin(etat.ordreProjets, etat.choisi, sens);
+    if (k && k !== etat.choisi) choisirProjet(k, { defiler: true, focus });
   }
   function pastilleEtat(id) {
     const [nom, ton] = ETATS[id];
@@ -549,11 +630,12 @@
     $('#bc-modifier').textContent = etat.selection ? 'Terminer' : 'Modifier';
     $('#bc-prospection').textContent = etat.prospection ? 'Fermer' : 'Prospection';
     $('#bc-prospection').setAttribute('aria-pressed', String(!!etat.prospection));
-    if (etat.selection) { $('#bc-modifier').disabled = false; rendreSelection(); return; }
-    if (etat.prospection) { ficheProspection(); return; }
+    if (etat.selection) { montrerApercu(null); $('#bc-modifier').disabled = false; rendreSelection(); return; }
+    if (etat.prospection) { montrerApercu(null); ficheProspection(); return; }
     const c = clientFiche(), p = projetChoisi(), boite = $('#bc-fiche');
     $('#bc-modifier').disabled = !c;
     if (!c) {
+      montrerApercu(null);
       $('#bc-t-fiche').textContent = 'Fiche';
       $('#bc-n-fiche').textContent = '';
       boite.replaceChildren(vide('Choisissez un client à gauche, ou un projet au centre.'));
@@ -565,6 +647,33 @@
     const f = etat.fiches.get(c.id) || {};
     const tel = f.telephone || c.tel || '';
     const frag = document.createDocumentFragment();
+
+    // LE PROJET CHOISI, SOUS SON BAT (17/12/2026) : son nom, son statut et son secteur, le détail sur une ligne (type, numéro,
+    // appli, prix, date), puis son récap (BAT · Devis · Lien…) et ses liens. Le BAT lui-même est au-dessus (montrerApercu).
+    montrerApercu(p);
+    const bloc = el('section', 'bc-bloc');
+    if (p) {
+      const tete = el('div', 'bc-projet-tete');
+      const pastilles = el('span', 'bc-projet-tete__pastilles');
+      if (ETATS[p.etat]) pastilles.append(pastilleEtat(p.etat));
+      pastilles.append(el('span', 'olda-pastille bc-secteur', nomSecteur(p.secteur)));
+      tete.append(el('p', 'bc-projet', nomProjet(p)), pastilles);
+      bloc.append(tete);
+      bloc.append(el('p', 'bc-texte', [TYPES[p.type] || 'Projet', p.numero && 'n° ' + p.numero, APPS[p.source] || p.source,
+        typeof p.prix === 'number' ? euros(p.prix) : 'pas encore de prix', date(p.maj)].filter(Boolean).join(' · ')));
+      if (p.reference && p.source !== 'bat') bloc.append(rangee('Référence', p.reference));
+      bloc.append(p.source === 'bat' ? bulles(p) : recapBase(p));
+      const liens = el('div', 'bc-liens');
+      if (p.url) liens.append(lien(p, 'Ouvrir dans ' + (APPS[p.source] || 'son app')));
+      const titre = plat(p.titre), numero = p.numero;
+      const pieces = tous.filter((e) => e !== p && e.url && ((titre && plat(e.titre) === titre) || (numero && e.numero === numero))).slice(0, 3);
+      for (const e of pieces) liens.append(lien(e, (TYPES[e.type] || 'Pièce') + ' · ' + (APPS[e.source] || e.source)));
+      if (liens.childElementCount) bloc.append(liens);
+    } else {
+      bloc.append(el('h3', 'olda-intertitre', 'Projet'));
+      bloc.append(el('p', 'bc-muet', tous.length ? 'Choisissez un projet au centre : son BAT s’affiche ici.' : 'Ce client n’a pas encore de projet.'));
+    }
+    frag.append(bloc);
 
     // Le contact : téléphone (0690123456) et WhatsApp en direct, puis les notes.
     const contact = el('section', 'bc-bloc');
@@ -580,45 +689,17 @@
     contact.append(lt);
     if (c.societe && plat(c.societe) !== plat(c.nom)) contact.append(rangee('Société', c.societe));
     if (c.code) contact.append(rangee('Code', c.code));
-    const notes = el('p', 'bc-notes' + (f.notes ? '' : ' bc-muet'), f.notes || (etat.fiches.has(c.id) ? 'Aucune note.' : 'Chargement des notes'));
-    contact.append(notes);
+    // Les notes : seulement s'il y en a (une ligne « Aucune note » prenait la place du BAT).
+    if (f.notes) contact.append(el('p', 'bc-notes', f.notes));
     frag.append(contact);
     frag.append(remarques(c, p, f));
-
-    // Le projet choisi : prix, secteur, statut, l'app, puis ses liens (le projet lui-même et les pièces du même nom).
-    const bloc = el('section', 'bc-bloc');
-    if (p) {
-      bloc.append(el('h3', 'olda-intertitre', 'Projet'));
-      bloc.append(el('p', 'bc-projet', nomProjet(p)));
-      bloc.append(rangee('Prix', typeof p.prix === 'number' ? euros(p.prix) : 'Pas encore de prix'));
-      bloc.append(rangee('Secteur', nomSecteur(p.secteur)));
-      const st = rangee('Statut', '');
-      st.lastChild.replaceChildren(ETATS[p.etat] ? pastilleEtat(p.etat) : document.createTextNode('Inconnu'));
-      bloc.append(st);
-      // Un projet BAT Studio : son numéro et sa version sont dans ses bulles, qui prennent la place de ces deux rangées.
-      if (p.source === 'bat') bloc.append(bulles(p));
-      else {
-        bloc.append(rangee(TYPES[p.type] || 'Projet', [APPS[p.source] || p.source, p.numero && 'n° ' + p.numero].filter(Boolean).join(' · ')));
-        if (p.reference) bloc.append(rangee('Référence', p.reference));
-        bloc.append(recapBase(p));
-      }
-      const liens = el('div', 'bc-liens');
-      if (p.url) liens.append(lien(p, 'Ouvrir dans ' + (APPS[p.source] || 'son app')));
-      const titre = plat(p.titre), numero = p.numero;
-      const pieces = tous.filter((e) => e !== p && e.url && ((titre && plat(e.titre) === titre) || (numero && e.numero === numero))).slice(0, 3);
-      for (const e of pieces) liens.append(lien(e, (TYPES[e.type] || 'Pièce') + ' · ' + (APPS[e.source] || e.source)));
-      if (liens.childElementCount) bloc.append(liens);
-    } else {
-      bloc.append(el('h3', 'olda-intertitre', 'Projet'));
-      bloc.append(el('p', 'bc-muet', 'Choisissez un projet au centre pour voir son prix, son secteur et ses liens.'));
-    }
-    frag.append(bloc);
     // Supprimer, isolé en bas de la fiche (un lien rouge, pas un bouton plein : l'action de l'écran reste Modifier).
     const suppr = el('button', 'olda-btn olda-btn--texte olda-btn--danger bc-supprimer', 'Supprimer ce client');
     suppr.type = 'button';
     suppr.onclick = () => supprimerClient(c);
     frag.append(suppr);
     boite.replaceChildren(frag);
+    if (grand.dlg.open) majGrand();
   }
 
   // ------------------------------------------------------------ SUPPRIMER UN CLIENT (07/12/2026)
@@ -690,8 +771,15 @@
   // toutes les bulles — devis, BAT, liens… ». Le dossier d'un projet BAT Studio se lit par le relais /olda-bat/ (la même
   // session que le Dashboard) : le projet (versions, logos), le lien client du BAT (/api/liens), le devis du BAT et son lien
   // (bat/<id>/devis/…). Lu au survol de la ligne, gardé en mémoire : rouvrir un projet ne recharge rien.
+  // GARDÉ SUR LE POSTE (17/12/2026) : le dossier lu une fois (l'adresse du BAT, du devis, les liens, les logos) est gardé
+  // (localStorage, logique.js) : la fois suivante, le BAT s'affiche tout de suite, et le dossier se relit une fois derrière
+  // (un lien envoyé, une version de plus) sans rien faire clignoter.
   const BAT = '/olda-bat/api';
-  const dossiers = new Map();   // ref → { charge } | { erreur } | { absent } | le dossier
+  const gardes = L.lireDossiers(localStorage);   // ref → { d: le dossier, le: quand il a été lu }
+  const dossiers = new Map([...gardes].map(([ref, v]) => [ref, v.d]));   // ref → { charge } | { erreur } | { absent } | le dossier
+  const relus = new Set();   // les dossiers relus depuis l'ouverture de la page (une fois chacun suffit)
+  let aGarder = 0;
+  const garderDossiers = () => { clearTimeout(aGarder); aGarder = setTimeout(() => L.garderDossiers(localStorage, gardes), 800); };
   const donnee = (rel) => BAT + '/data/' + rel.split('/').map(encodeURIComponent).join('/');
   const IMAGE = /^(png|jpe?g|webp|gif)$/i;
   async function lireJson(url) {
@@ -705,10 +793,20 @@
       .sort((a, b) => String(b.maj || '').localeCompare(String(a.maj || ''))).slice(0, 6).forEach(lireDossier);
   }
   function lireDossier(e) {
-    if (e?.source !== 'bat' || !/^[\w-]{1,100}$/.test(e.ref) || (dossiers.has(e.ref) && !dossiers.get(e.ref).erreur)) return;
-    dossiers.set(e.ref, { charge: true });
-    const fin = (d) => { dossiers.set(e.ref, d); if (projetChoisi()?.ref === e.ref && projetChoisi()?.source === 'bat') rendreFiche(); };
-    chargerDossier(e.ref).then(fin, () => fin({ erreur: true }));
+    if (e?.source !== 'bat' || !/^[\w-]{1,100}$/.test(e.ref) || relus.has(e.ref)) return;
+    relus.add(e.ref);
+    if (!dossiers.has(e.ref)) dossiers.set(e.ref, { charge: true });
+    const choisi = () => projetChoisi()?.ref === e.ref && projetChoisi()?.source === 'bat';
+    const fin = (d) => {
+      dossiers.set(e.ref, d); gardes.set(e.ref, { d, le: Date.now() }); garderDossiers();
+      if (choisi()) rendreFiche();
+    };
+    // BAT Studio ne répond pas : le dossier gardé sur le poste reste à l'écran ; sans lui, on le dit. Un prochain survol réessaie.
+    const rate = () => {
+      relus.delete(e.ref);
+      if (!dossiers.get(e.ref) || dossiers.get(e.ref).charge) { dossiers.set(e.ref, { erreur: true }); if (choisi()) rendreFiche(); }
+    };
+    chargerDossier(e.ref).then(fin, rate);
   }
   async function chargerDossier(id) {
     const [p, liens, lienDevis] = await Promise.all([
@@ -755,7 +853,8 @@
     const att = d.charge ? '…' : 'pas encore';
     const valide = p.etat === 'valide', modif = p.etat === 'modif';
     grille.append(
-      tuile('bat', 'BAT', d.bat ? 'v' + d.bat.version : att, { ouvrir: d.bat?.url, ton: d.bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: 'Voir le PDF du BAT' + (valide ? ' (validé)' : modif ? ' (à modifier)' : '') }),
+      // Le BAT : en grand, dans l'appli (17/12/2026) ; un nouvel onglet reste dans sa fenêtre.
+      tuile('bat', 'BAT', d.bat ? 'v' + d.bat.version : att, { agir: d.bat && ouvrirGrand, ton: d.bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: 'Voir le BAT en grand' + (valide ? ' (validé)' : modif ? ' (à modifier)' : '') }),
       tuile('devis', 'Devis', d.devis ? (typeof d.devis.total === 'number' ? EUROS_RONDS.format(d.devis.total) : 'PDF') : att, { ouvrir: d.devis?.url, titre: 'Voir le devis' + (d.devis?.numero ? ' n° ' + d.devis.numero : '') + (typeof d.devis?.total === 'number' ? ' · ' + euros(d.devis.total) : '') + ' (PDF)' }),
       tuile('lien', 'Lien', d.lienBat ? (valide ? 'validé' : modif ? 'remarque' : 'envoyé') : d.charge ? att : 'à envoyer', { copier: d.lienBat?.url, ton: d.lienBat && (valide ? 'ok' : 'attente'), titre: 'Copier le lien de validation du BAT' }),
       tuile('lien', 'Lien devis', d.lienDevis ? 'copier' : d.charge ? att : 'à envoyer', { copier: d.lienDevis?.url, titre: 'Copier le lien du devis' }),
@@ -813,7 +912,7 @@
     const grille = el('div', 'm-recap');
     grille.setAttribute('role', 'group'); grille.setAttribute('aria-label', 'Récap : BAT, découpe, devis, lien client');
     grille.append(
-      tuile('bat', 'BAT', bat ? 'PDF' : att, { ouvrir: bat && urlFichier(bat), ton: bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: bat ? 'Voir le BAT : ' + bat.nom : 'Pas encore de BAT en PDF' }),
+      tuile('bat', 'BAT', bat ? 'PDF' : att, { agir: bat && ouvrirGrand, ton: bat && (valide ? 'ok' : modif ? 'attente' : ''), titre: bat ? 'Voir le BAT en grand : ' + bat.nom : 'Pas encore de BAT en PDF' }),
       tuile('telecharger', 'Découpe', dec.length ? dec.length + (dec.length > 1 ? ' fichiers' : ' fichier') : att, { ouvrir: dec[0] && urlFichier(dec[0]), titre: dec.length ? 'Ouvrir ' + dec[0].nom + (dec.length > 1 ? ' (tous sont listés dessous)' : '') : 'Pas encore de fichier de découpe' }),
       tuile('devis', 'Devis', dv ? 'PDF' : att, { ouvrir: dv && urlFichier(dv), titre: dv ? 'Voir le devis : ' + dv.nom : 'Pas encore de devis' }),
       tuile('lien', 'Lien', p.lien ? (valide ? 'validé' : modif ? 'remarque' : 'copier') : 'à envoyer', { copier: p.lien, ton: p.lien && (valide ? 'ok' : 'attente'), titre: p.lien ? 'Copier le lien client : ' + p.lien : 'Pas encore de lien client' }),
@@ -852,8 +951,9 @@
   }
   const taille = (o) => (o >= 1e6 ? (o / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : Math.max(1, Math.round(o / 1e3)) + ' Ko');
 
-  // Une tuile du récap : <a> qui montre (ouvrir), <button> qui copie (copier), ou <button disabled> (pointillée).
-  function tuile(icone, nom, mot, { ouvrir, copier, ton, titre }) {
+  // Une tuile du récap : <a> qui montre (ouvrir), <button> qui montre ici (agir : le BAT en grand) ou qui copie (copier),
+  // ou <button disabled> (pointillée).
+  function tuile(icone, nom, mot, { ouvrir, agir, copier, ton, titre }) {
     const t = el(ouvrir ? 'a' : 'button', 'm-recap__piece' + (ton ? ' m-recap__piece--' + ton : ''));
     const ic = el('span', 'olda-i olda-i--' + icone);
     ic.setAttribute('aria-hidden', 'true');
@@ -861,6 +961,7 @@
     t.title = titre;
     if (ouvrir) { t.href = ouvrir; t.target = '_blank'; t.rel = 'noopener'; return t; }
     t.type = 'button';
+    if (agir) { t.onclick = () => agir(); return t; }
     if (!copier) { t.disabled = true; return t; }
     t.onclick = async () => {
       try { await navigator.clipboard.writeText(copier); oldaMessages?.toast(nom + ' copié.'); }
@@ -881,6 +982,97 @@
     a.firstChild.setAttribute('aria-hidden', 'true');
     return a;
   }
+
+  // ------------------------------------------------------------ LE BAT : EN HAUT DE LA FICHE, ET EN GRAND (17/12/2026)
+  // Charlie : « si on a besoin de voir le BAT d'un client, ça doit être ultra rapide ». Le BAT du projet choisi : pour BAT
+  // Studio, la dernière version de son dossier ; pour les autres applis (Trotec Maker…), le PDF « BAT » de ses fichiers dans
+  // la base commune. → { url, version } | { charge: true } (il arrive) | null (pas de BAT).
+  // Les fichiers d'une autre appli en route : l'aperçu attend de savoir (la plupart n'ont pas de BAT : pas de squelette pour
+  // rien) ; le grand, ouvert exprès, attend avec son squelette (`attendre`).
+  function batDe(p, { attendre = false } = {}) {
+    if (!p) return null;
+    if (p.source === 'bat') {
+      const d = dossiers.get(p.ref);
+      if (!d || d.charge) return p.etat === 'brouillon' && !attendre ? null : { charge: true };
+      return d.bat ? { url: d.bat.url, version: d.bat.version } : null;
+    }
+    const v = fichiersDe.get(cle(p));
+    if (!Array.isArray(v)) return attendre && (!v || v.charge) ? { charge: true } : null;
+    const f = v.find((x) => x.genre === 'bat');
+    return f ? { url: urlFichier(f), version: null } : null;
+  }
+  const motBat = (p, b) => ['BAT' + (b?.version ? ' v' + b.version : ''), ETATS[p.etat]?.[0].toLocaleLowerCase('fr-FR')].filter(Boolean).join(' · ');
+
+  // Un cadre (l'aperçu, le grand) : il change d'adresse seulement quand le BAT change. L'aperçu attend que les flèches se
+  // posent (on ne charge pas dix PDF en passant). Tant que le nouveau n'est pas là, le squelette — jamais l'ancien BAT.
+  function cadre(boite, iframe, enGrand) {
+    const o = { boite, iframe, grand: enGrand, url: '', pret: '', minuterie: 0 };
+    iframe.addEventListener('load', () => {
+      const u = iframe.getAttribute('src');
+      if (!u || u === 'about:blank') return;
+      o.pret = u;
+      if (u === o.url) boite.removeAttribute('data-charge');
+    });
+    return o;
+  }
+  function poserCadre(o, b) {
+    const url = b?.url ? L.apercu(b.url, o.grand) : '';
+    if (url && url === o.pret && o.iframe.getAttribute('src') === url) { o.url = url; clearTimeout(o.minuterie); o.boite.removeAttribute('data-charge'); return; }
+    o.boite.setAttribute('data-charge', '');
+    if (url === o.url) return;   // déjà en route (ou le dossier arrive : le squelette en attendant)
+    o.url = url;
+    clearTimeout(o.minuterie);
+    if (url) o.minuterie = setTimeout(() => { o.iframe.src = url; }, o.grand ? 0 : 120);
+  }
+  const apercu = cadre($('#bc-apercu'), $('#bc-apercu-cadre'), false);
+  const grand = cadre($('#bc-grand'), $('#bc-grand-cadre'), true);
+  grand.dlg = $('#bc-grand');
+
+  // EN HAUT DE LA FICHE : le BAT du projet choisi, sa première page entière ; caché s'il n'en a pas.
+  function montrerApercu(p) {
+    const b = batDe(p);
+    apercu.boite.hidden = !b;
+    if (!b) return;
+    poserCadre(apercu, b);
+  }
+  $('#bc-apercu-agrandir').onclick = () => ouvrirGrand();
+
+  // EN GRAND : dans l'appli, par-dessus. ← → (↑ ↓) : le projet d'à côté ; Échap, Espace ou un clic à côté : fermer.
+  function ouvrirGrand() {
+    const p = projetChoisi();
+    if (!p || etat.selection || etat.prospection) return;
+    if (p.source === 'bat') lireDossier(p); else lireFichiers(p);
+    if (!batDe(p, { attendre: true })) { oldaMessages?.toast('Ce projet n’a pas encore de BAT en PDF.'); return; }
+    majGrand();
+    if (!grand.dlg.open) { grand.dlg.showModal(); grand.dlg.focus(); }
+  }
+  function majGrand() {
+    const p = projetChoisi(), c = clientFiche();
+    if (!p || !c) { grand.dlg.close(); return; }
+    const b = batDe(p, { attendre: true }), i = etat.ordreProjets.indexOf(cle(p)), n = etat.ordreProjets.length;
+    $('#bc-grand-titre').textContent = nomClient(c) + ' · ' + nomProjet(p);
+    $('#bc-grand-note').textContent = [b ? motBat(p, b) : 'Pas encore de BAT', APPS[p.source] || p.source, i >= 0 && n > 1 && (i + 1) + ' sur ' + n].filter(Boolean).join(' · ');
+    const onglet = $('#bc-grand-onglet'), app = $('#bc-grand-app');
+    onglet.hidden = !b?.url; if (b?.url) onglet.href = b.url;
+    app.hidden = !p.url; if (p.url) { app.href = p.url; app.textContent = 'Ouvrir dans ' + (APPS[p.source] || 'son appli'); }
+    $('#bc-grand-prec').disabled = i <= 0;
+    $('#bc-grand-suiv').disabled = i < 0 || i >= n - 1;
+    $('#bc-grand-rien').hidden = !!b;
+    if (b) poserCadre(grand, b);
+    else { grand.url = ''; clearTimeout(grand.minuterie); grand.boite.removeAttribute('data-charge'); grand.iframe.src = 'about:blank'; }
+    // Les voisins se lisent d'avance : la flèche suivante montre leur BAT sans attendre.
+    for (const k of [etat.ordreProjets[i - 1], etat.ordreProjets[i + 1]]) { const e = k && etat.elements.find((x) => cle(x) === k); if (e) { if (e.source === 'bat') lireDossier(e); else lireFichiers(e); } }
+  }
+  grand.dlg.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); bouger(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); bouger(-1); }
+    else if (e.key === ' ' && !e.target.closest?.('a, button')) { e.preventDefault(); grand.dlg.close(); }
+  });
+  grand.dlg.addEventListener('click', (e) => { if (e.target === grand.dlg) grand.dlg.close(); });   // un clic à côté
+  $('#bc-grand-fermer').onclick = () => grand.dlg.close();
+  $('#bc-grand-prec').onclick = () => bouger(-1);
+  $('#bc-grand-suiv').onclick = () => bouger(1);
 
   // ------------------------------------------------------------ MODIFIER (l'action finale, en bas à droite)
   // La fenêtre commune, remplie de ce qui est connu : le secteur (un choix) d'abord, le téléphone, puis le facultatif.
@@ -970,7 +1162,8 @@
     etat.secteur = SECTEURS.some((s) => s.id === u.get('secteur')) ? u.get('secteur') : '';
     etat.q = u.get('q') || '';
     $('#bc-q').value = etat.q;
-    if (etat.client) { lireFiche(etat.client); lireDossiersDe(etat.client); }
+    // Un client dans l'adresse : son dernier projet s'ouvre, avec son BAT (comme un clic sur lui).
+    if (etat.client) { etat.choisi = premierProjet(); lireFiche(etat.client); lireDossiersDe(etat.client); }
     if (u.get('vue') === 'prospection' && !etat.client && !etat.prospection) ouvrirProspection();
   }
   function garderAdresse() {
@@ -984,29 +1177,61 @@
   }
 
   // ------------------------------------------------------------ LA RECHERCHE
+  // Chaque frappe répond tout de suite (80 ms : on laisse finir le mot). ↓ ↑ passent d'un projet à l'autre sans quitter le
+  // champ ; Entrée montre en grand le BAT du projet choisi (sinon du premier) ; Échap efface.
   let minuterie = 0;
-  $('#bc-q').addEventListener('input', (e) => {
+  const q = $('#bc-q');
+  function appliquerRecherche() {
     clearTimeout(minuterie);
-    minuterie = setTimeout(() => { etat.q = e.target.value; etat.prospection = null; garderAdresse(); tout(); }, 80);
-  });
-  $('#bc-q').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; etat.q = ''; garderAdresse(); tout(); }
+    if (q.value === etat.q) return;
+    etat.q = q.value; etat.prospection = null;
+    if (!enRecherche()) etat.limite = false;
+    garderAdresse(); tout();
+    if (!enRecherche() || etat.selection) return;
+    // UN SEUL CLIENT RÉPOND : son dernier projet s'ouvre, son BAT à droite — taper le nom d'un client suffit (17/12/2026).
+    // Plusieurs : le BAT du premier se prépare (Entrée le montre sans attendre).
+    const [premier] = etat.ordreProjets;
+    if (etat.ordre.length === 1 && premier && !etat.ordreProjets.includes(etat.choisi)) choisirProjet(premier);
+    else if (premier) lireDossier(etat.elements.find((x) => cle(x) === premier));
+  }
+  q.addEventListener('input', () => { clearTimeout(minuterie); minuterie = setTimeout(appliquerRecherche, 80); });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && q.value) { e.preventDefault(); q.value = ''; appliquerRecherche(); return; }
+    if (etat.selection || etat.prospection || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); appliquerRecherche(); bouger(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Enter') {
+      e.preventDefault(); appliquerRecherche();
+      if (!etat.ordreProjets.includes(etat.choisi) && etat.ordreProjets.length) choisirProjet(etat.ordreProjets[0], { defiler: true });
+      ouvrirGrand();
+    }
   });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && etat.prospection && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !window.oldaMessages?.ouverte()) { fermerProspection(); return; }
     if (e.key === 'Escape' && etat.selection && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !window.oldaMessages?.ouverte()) fermerSelection();
   });
-  // « / » met dans la recherche, d'où qu'on soit (sauf en train d'écrire).
+  // AU CLAVIER, D'OÙ QU'ON SOIT (sauf en train d'écrire, ou une fenêtre ouverte) :
+  //   « / » ou n'importe quelle lettre → la recherche (la lettre tapée remplace l'ancienne recherche : on cherche quelqu'un
+  //   d'autre) ; ↓ ↑ → le projet d'à côté ; Espace → le BAT du projet choisi en grand.
   addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || window.oldaMessages?.ouverte()) return;
-    e.preventDefault(); $('#bc-q').focus();
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || grand.dlg.open || window.oldaMessages?.ouverte()) return;
+    const a = document.activeElement;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) || a?.isContentEditable) return;
+    if (e.key === '/') { e.preventDefault(); q.focus(); return; }
+    if (etat.selection || etat.prospection) return;
+    const surLigne = !!a?.closest?.('#bc-projets .bc-ligne'), libre = !a || a === document.body;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (surLigne || libre)) { e.preventDefault(); bouger(e.key === 'ArrowDown' ? 1 : -1, { focus: surLigne }); return; }
+    if (e.key === ' ' && libre && projetChoisi()) { e.preventDefault(); ouvrirGrand(); return; }
+    if (e.key.length === 1 && e.key !== ' ') { q.focus(); q.select(); }   // la lettre suit le focus : elle s'écrit dans le champ
   });
 
   function tout() { rendreCategories(); rendreSecteurs(); rendreClients(); rendreProjets(); rendreFiche(); }
 
   rendreFiche();
-  // LA BASE À JOUR TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : on montre ce qu'elle a,
-  // on lui fait relire les apps (BAT Studio, Trotec Maker, Tarif Laser), puis on remontre. Sans réponse : la synchro de
-  // chaque heure reste.
+  // L'OUVERTURE (17/12/2026) : l'écran se dessine tout de suite avec l'index gardé sur le poste, sans attendre le réseau.
+  // LA BASE À JOUR TOUT DE SUITE (07/12/2026, Charlie : « ça doit se mettre à jour direct ») : la base dit si quelque chose a
+  // changé, relit les apps (BAT Studio, Trotec Maker, Tarif Laser), puis redit. Sans réponse : la synchro de chaque heure reste.
+  const garde = L.lireCache(localStorage);
+  if (garde) poser(garde);
+  if (document.hasFocus()) q.focus({ preventScroll: true });   // jamais volé au Dashboard quand il prépare l'appli cachée
   charger().then(() => api('/sync', { method: 'POST' })).then(() => charger()).catch(() => {});
 })();
