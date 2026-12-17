@@ -147,6 +147,21 @@ ses pièces (BAT, devis du même nom). Recherche transversale, filtre par secteu
 - **Le récap d'un projet des autres applis (Trotec Maker…)** (07/12/2026) : BAT · Découpe · Devis · Lien, puis tous ses
   fichiers (nom entier, taille), lus dans la base commune (`GET /base/elements/<source>/<ref>/fichiers`, `GET /base/fichiers/<id>`,
   lecture seule). Chaque appli y envoie les fichiers qu'elle fait pour un client ; le lien client est le champ `lien` de l'élément.
+- **Le BAT tout de suite (17/12/2026)** — Charlie : « si on a besoin de voir le BAT d'un client, ça doit être ultra rapide ».
+  - L'écran se dessine avec ce que le poste a gardé (`bc_index_v2` : l'index, sans l'annuaire ; `bc_dossiers_v1` : le dossier
+    des 400 derniers projets BAT Studio lus), sans attendre le réseau. Ensuite `GET /base/index?v=<version>` : la base répond
+    `{ inchange }` en quelques octets, ou le nouvel index, posé sans perdre le client choisi, la recherche ni le focus.
+  - La recherche cherche dans toutes les listes (Pro, One Shot, À classer), chacune sous son nom à gauche ; choisir une liste
+    pendant la recherche la restreint. Un seul client répond : son dernier projet s'ouvre. Taper n'importe où écrit dans la
+    recherche ; ↑ ↓ passent d'un projet à l'autre.
+  - Le BAT du projet choisi est en haut de la fiche : le PDF dans le lecteur de Chrome, la première page entière, un squelette à
+    sa taille pendant qu'il arrive (rien ne bouge). Un clic, Entrée ou Espace : **le BAT en grand** dans l'appli (`<dialog>`),
+    ← → pour le projet d'à côté (ses voisins sont lus d'avance), Échap pour fermer ; « Nouvel onglet » et « Ouvrir dans BAT
+    Studio » restent à un clic. Pour les autres applis, le PDF « BAT » de ses fichiers dans la base commune.
+  - La logique sans la page (recherche, ordre du centre, flèches, ce que le poste garde) est dans `clients/logique.js`
+    (`window.oldaBaseLogique`), testée par `tests/base-clients.test.mjs`.
+  - Limite connue : sur un écran 1440×900, avec une fiche longue, l'aperçu ne fait que ~135 px de haut ; la vue en grand est à
+    une touche.
 
 **Planning v2 dans la barre (09/12/2026)** : le planning qui envoie son état (`planning-etat`) reçoit `planning-barre {on}` et efface sa synchro, sa recherche et son « Nouveau » ; la barre du Dashboard montre alors « Synchronisé il y a N min » (icône seule sous 1180 px) et « + Nouveau » (touche N), qui lui renvoient `planning-synchro` / `planning-nouveau`. Un planning plus ancien ne change rien. Les familles de la colonne (Textile, Laser, Atelier, Sites) se plient d'un appui ; pliée, une famille dit combien d'apps elle garde ; Textile et Laser ouvertes au départ, retenu par poste (`olda_familles_repliees`) ; l'appli ouverte reste visible et le rail d'icônes montre tout.
 

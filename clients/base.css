@@ -73,13 +73,69 @@
 
 /* À droite : la fiche, sans défilement. Le résultat de Modifier n'occupe rien tant qu'il n'y a rien à dire. */
 .m-resultat[hidden] { display: none; }
-.bc-fiche { gap: var(--pas-4); overflow: hidden; }
+.bc-fiche { gap: var(--pas-3); overflow: hidden; }
+/* Les blocs prennent leur place entière, jamais moins ; s'il en manque (petit écran), c'est l'aperçu du BAT qui rétrécit. */
+.bc-blocs { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--pas-4); min-width: 0; }
+
+/* LE BAT EN HAUT DE LA FICHE (17/12/2026) : la page A4 couchée, de la largeur de la colonne ; un squelette à sa taille
+   pendant qu'il arrive (rien ne bouge quand il est là). Un clic dessus : en grand. */
+.bc-apercu {
+  position: relative; flex: 0 1 auto; min-height: 120px; aspect-ratio: 297 / 210; margin: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius-ligne); background: var(--surface-doux);
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+}
+.bc-apercu[hidden] { display: none; }
+.bc-apercu__cadre, .bc-grand__cadre { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--surface-doux); }
+.bc-apercu__attente { position: absolute; inset: 0; min-height: 0; border-radius: 0; }
+:is(.bc-apercu, .bc-grand)[data-charge] :is(.bc-apercu__cadre, .bc-grand__cadre) { visibility: hidden; }
+:is(.bc-apercu, .bc-grand):not([data-charge]) .bc-apercu__attente { display: none; }
+.bc-apercu__agrandir {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; padding: var(--pas-2);
+  border: 0; border-radius: inherit; background: transparent; cursor: zoom-in;
+}
+.bc-apercu__agrandir:focus-visible { outline: none; box-shadow: var(--ring); }
+.bc-apercu__voir {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--pilule);
+  background: var(--surface); color: var(--ink); font: var(--graisse-note) var(--fs-mini)/1 var(--font); white-space: nowrap; box-shadow: var(--shadow-pouce);
+}
+@media (hover: hover) { .bc-apercu:hover { border-color: var(--line-strong); box-shadow: var(--shadow-hover); } }
+
+/* LE BAT EN GRAND (17/12/2026) : une fenêtre de presque tout l'écran, le PDF entier dedans ; elle se déplie comme un menu. */
+.bc-grand {
+  box-sizing: border-box; width: min(1600px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none;
+  margin: auto; padding: 0; border: 0; border-radius: var(--radius-feuille); overflow: hidden;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop);
+}
+.bc-grand[open] { display: flex; flex-direction: column; }
+.bc-grand::backdrop { background: var(--voile); }
+.bc-grand:focus-visible { outline: none; }
+@media (prefers-reduced-motion: no-preference) { .bc-grand[open] { animation: olda-deplie var(--dur-2) var(--ease) both; } }
+.bc-grand__tete {
+  flex: none; display: flex; align-items: center; gap: var(--pas-3); min-height: 72px;
+  padding: var(--pas-2) var(--pas-2) var(--pas-2) var(--pas-4); border-bottom: 1px solid var(--line-soft);
+}
+.bc-grand__titres { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bc-grand__titre { margin: 0; font-size: var(--fs-texte); font-weight: var(--graisse-note); line-height: var(--ligne-titre); overflow-wrap: anywhere; }
+.bc-grand__note { margin: 0; font-size: var(--fs-note); color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bc-grand__actions { flex: none; display: flex; align-items: center; gap: var(--pas-1); }
+.bc-grand__actions a[hidden] { display: none; }
+.bc-grand__suiv .olda-i { transform: scaleX(-1); }
+.bc-grand__page { position: relative; flex: 1; min-height: 0; background: var(--surface-doux); }
+.bc-grand__rien { position: absolute; inset: 0; background: var(--surface); }
+.bc-grand__rien[hidden] { display: none; }
+
+/* La recherche cherche dans toutes les listes : à gauche, chacune sous son nom. */
+.bc-groupe-liste { margin: 0; }
 .bc-bloc { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; }
 .bc-bloc .olda-intertitre { margin: 0; }
 .bc-tel { display: flex; align-items: center; gap: var(--pas-2); min-height: var(--cible); }
 .bc-tel__num { flex: 1; font-size: var(--fs-titre); font-weight: var(--graisse-note); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .bc-notes { margin: 0; font-size: var(--fs-note); line-height: var(--ligne-texte); white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
 .bc-projet { margin: 0; font-size: var(--fs-titre); font-weight: var(--graisse-note); overflow-wrap: anywhere; }
+/* Le projet choisi, sous son BAT : son nom, son statut et son secteur sur une ligne, le détail dessous. */
+.bc-projet-tete { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-2); }
+.bc-projet-tete .bc-projet { flex: 1 1 auto; min-width: 0; }
+.bc-projet-tete__pastilles { flex: none; display: flex; align-items: center; gap: var(--pas-1); }
 .bc-rangee { display: flex; align-items: baseline; gap: var(--pas-3); font-size: var(--fs-note); }
 .bc-rangee__nom { flex: none; width: 88px; color: var(--muted); }
 .bc-rangee__val { flex: 1; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
