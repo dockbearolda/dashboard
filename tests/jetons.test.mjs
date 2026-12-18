@@ -124,6 +124,14 @@ test('aucune animation en boucle dans les feuilles partagées, sauf le squelette
   assert.doesNotMatch(jetons, /animation[^;]*\binfinite\b/, 'olda.css ne pose aucune animation en boucle');
 });
 
+// LE LIEN DU CLIENT (18/12/2026, Charlie : « uniquement le lien ») : le bouton d'un BAT prêt copie le champ `copie`, rien autour.
+test('bulle.js : « Copier le lien » ne copie que le lien du client', () => {
+  const bulle = readFileSync(new URL('../bulle.js', import.meta.url), 'utf8');
+  assert.match(bulle, /b\.textContent = 'Copier le lien'/);
+  assert.match(bulle, /copierTexte\(m\.copie\)/);
+  assert.match(bulle, /\.\.\.boutonLien\(m\)/);
+});
+
 // La bulle (bulle.js) tourne dans le Dashboard et dans chaque appli : un halo « du neuf » qui respirait sans fin sur un
 // message non lu gardait la carte graphique au travail des heures. Seul le point rouge d'un enregistrement en cours boucle.
 test('bulle.js : rien ne boucle sans fin, sauf le point d’enregistrement', () => {

@@ -230,9 +230,10 @@
   .chat-tache[aria-pressed="true"]{ background:#f59e0b; color:#fff; box-shadow:0 4px 12px rgba(217,119,6,.3); }
   .chat.tache .chat-form textarea{ border-color:rgba(217,119,6,.6) !important; box-shadow:0 0 0 3px rgba(245,158,11,.16) !important; }
   .chat.urgent .chat-form textarea{ border-color:rgba(217,48,37,.6) !important; box-shadow:0 0 0 3px rgba(217,48,37,.14) !important; }
-  /* Le test à imprimer (BAT Studio) : le bouton qui ouvre Fast White sur sa fiche */
+  /* Le bouton d'un message : le test à imprimer (ouvre Fast White), le lien du client à copier (BAT prêt) */
   .chat-planche{ display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; margin-top:8px; padding:0 14px; border:0; border-radius:var(--radius-champ, 12px);
     background:rgba(var(--duck-rgb),.1); box-shadow:inset 0 0 0 1px rgba(var(--duck-rgb),.18); color:var(--duck); font-size:var(--fs-note, 14px); font-weight:700; text-decoration:none; white-space:normal; transition:transform .15s; }
+  button.chat-planche{ width:100%; }
   .chat-planche:active{ transform:scale(.97); }
   .chat-planche:focus-visible{ outline:3px solid rgba(var(--duck-rgb),.4); outline-offset:2px; }
   @media (hover:hover){ .chat-planche:hover{ filter:brightness(.95); } }
@@ -771,6 +772,26 @@
     a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Imprimer le test dans Fast White';
     return [a];
   }
+  // LE LIEN DU CLIENT (18/12/2026, Charlie : « elle doit pouvoir copier le lien du client à coller dans WhatsApp, et uniquement le
+  // lien ») : un BAT prêt arrive chez Mélina avec son lien (`copie`, BAT Studio messageBatPret). Le bouton ne copie que lui.
+  function boutonLien(m){
+    if (!/^https:\/\/[^\s"'<>]+$/.test(m.copie || '')) return [];
+    const b = el('button', 'chat-planche'); b.type = 'button'; b.textContent = 'Copier le lien';
+    b.onclick = async () => {
+      const ok = await copierTexte(m.copie);
+      b.textContent = ok ? 'Lien copié' : 'Copie refusée : réessaie';
+      clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Copier le lien'; }, 3000);
+    };
+    return [b];
+  }
+  // Le presse-papiers peut être refusé (dans un cadre) : la vieille méthode prend le relais.
+  async function copierTexte(t){
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) {}
+    const z = el('textarea'); z.value = t; z.style.cssText = 'position:fixed;opacity:0';
+    root.append(z); z.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    z.remove(); return ok;
+  }
   function renderChat(){
     const p = me(); if (!p) return;
     const enBas = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 80;
@@ -792,7 +813,7 @@
       if (moi && prive && !m.wait && !m.rate) { const v = el('span', m.lu ? 'vu' : ''); v.textContent = m.lu ? ` · ✓✓ Lu ${heure(m.lu)}` : ' · ✓ Pas encore lu'; t.append(v); }
       if (m.urgent) { const u = el('span', 'chat-tag'); u.textContent = 'Urgent'; b.append(u); }
       if (m.vocal) b.append(lecteurVocal(m), t);
-      else b.append(document.createTextNode(m.texte), ...boutonPlanche(m, moi), t);
+      else b.append(document.createTextNode(m.texte), ...boutonPlanche(m, moi), ...boutonLien(m), t);
       if (moi && !m.wait && !m.rate) {
         if (m.id === chatChoix) row.classList.add('choix');
         b.onclick = e => { if (e.target.closest('button,audio,input')) return; chatChoix = chatChoix === m.id ? null : m.id; renderChat(); };
