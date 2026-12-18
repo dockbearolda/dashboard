@@ -129,6 +129,13 @@ export default {
     if (url.pathname.startsWith('/catalogue/')) {
       return env.CATALOGUE.fetch(new Request('https://catalogue.interne' + url.pathname.slice('/catalogue'.length) + url.search, request));
     }
+    // TASSES (18/12/2026) : les BAT des tasses gravées à la Trotec (dépôt tasses, Worker tasses-olda), servie ici sous /tasses/
+    // par la liaison de service TASSES (hôte interne tasses.interne), comme Devis textile et Collections.
+    if ((url.pathname === '/tasses' || url.pathname.startsWith('/tasses/')) && url.hostname !== 'olda.myolda.com') return new Response('Introuvable', { status: 404 });
+    if (url.pathname === '/tasses') return Response.redirect(url.origin + '/tasses/' + url.search, 301);
+    if (url.pathname.startsWith('/tasses/')) {
+      return env.TASSES.fetch(new Request('https://tasses.interne' + url.pathname.slice('/tasses'.length) + url.search, request));
+    }
     // LES ERREURS DES APPLIS (12/12/2026) : erreurs.js les envoie ici, erreurs.html les lit (voir erreurs() plus bas).
     if (url.pathname === '/api/erreurs') return erreurs(request, env, url);
     // LA VERSION PUBLIÉE (07/12/2026) : mise-a-jour.js la compare à celle de la page ouverte et recharge le Dashboard

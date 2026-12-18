@@ -1,5 +1,5 @@
 {
-  "rev": 1797022483277,
+  "rev": 1797607756718,
   "shortcuts": [
     {
       "name": "BAT Studio",
@@ -87,6 +87,13 @@
       "icon": "bolt",
       "color": "orange",
       "since": 1796397066000
+    },
+    {
+      "name": "Tasses",
+      "url": "https://olda.myolda.com/tasses/",
+      "icon": "mug",
+      "color": "bleu",
+      "since": 1797607756718
     },
     {
       "name": "Consommables",

@@ -15,5 +15,5 @@
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": true },
   // Les erreurs des applis (12/12/2026, erreurs.js → POST /erreurs) : 14 jours chacune, lues sur erreurs.html.
   "kv_namespaces": [{ "binding": "ERREURS", "id": "34dc047af3b34c2facd7bd3aca97346f" }],
-  "services": [{ "binding": "BAT", "service": "bat-studio" }, { "binding": "CATALOGUE", "service": "catalogue-olda" }, { "binding": "DEVIS", "service": "devis-olda" }, { "binding": "BASE", "service": "olda-base" }]
+  "services": [{ "binding": "BAT", "service": "bat-studio" }, { "binding": "CATALOGUE", "service": "catalogue-olda" }, { "binding": "DEVIS", "service": "devis-olda" }, { "binding": "TASSES", "service": "tasses-olda" }, { "binding": "BASE", "service": "olda-base" }]
 }

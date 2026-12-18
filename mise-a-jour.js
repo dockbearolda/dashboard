@@ -23,9 +23,9 @@
   const VERIFIER_MS = 2 * 60 * 1000;   // fenêtre visible : une vérification toutes les 2 min
   const ABSENT_MS = 5 * 60 * 1000;     // cachée depuis 5 min : personne n'est devant
 
-  // Devis textile et Collections sont servis par le Dashboard sous /devis/ et /catalogue/ : leur version est
-  // /devis/version et /catalogue/version (relayées à leur Worker).
-  const sousChemin = HOTES_DASHBOARD.test(location.hostname) && location.pathname.match(/^\/(devis|catalogue)\//)?.[0];
+  // Devis textile, Collections et Tasses sont servis par le Dashboard sous /devis/, /catalogue/ et /tasses/ : leur version
+  // est /devis/version, /catalogue/version et /tasses/version (relayées à leur Worker).
+  const sousChemin = HOTES_DASHBOARD.test(location.hostname) && location.pathname.match(/^\/(devis|catalogue|tasses)\//)?.[0];
   const cadre = window.top !== window.self;
   const origineDuHaut = cadre ? location.ancestorOrigins?.[0] : location.origin;
   if (cadre && origineDuHaut === location.origin && !sousChemin) return;   // clients/ dans le Dashboard
