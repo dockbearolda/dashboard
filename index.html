@@ -288,7 +288,7 @@
   /* Une seule barre : quand le planning sait se présenter, il porte lui-même nouvel onglet + Agrandir */
   .tile--hub.merged .hub-head{ display:none; }
   .tile--hub.merged .hub-frame{ border-top:0; background:var(--surface); }
-  .hub-wait{ position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:14px; font-size:var(--fs-note); color:var(--muted); }
+  .hub-wait{ position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:14px; padding:0 24px; text-align:center; font-size:var(--fs-note); color:var(--muted); }
   .hub-wait::before{ content:""; width:26px; height:26px; border-radius:50%; border:2.5px solid rgba(var(--lueur-rgb),.18); border-top-color:rgba(var(--lueur-rgb),1); animation:turn .8s linear infinite; }
   @keyframes turn{ to{ transform:rotate(360deg); } }
   @media (min-width:700px) and (max-width:899px){ .hub-frame{ flex:none; height:clamp(440px,62dvh,780px); } }
@@ -1265,10 +1265,36 @@
     if (!o.frame) {
       const f = document.createElement('iframe');
       f.title = nomDe(o.url); f.allow = 'clipboard-read; clipboard-write; fullscreen; microphone; local-network; loopback-network';
-      f.addEventListener('load', () => { f.classList.add('on'); majOnglets(); });
+      f.addEventListener('load', () => { if (estLocale(o.url) && !f.classList.contains('on')) return veillerLocale(o); f.classList.add('on'); majOnglets(); });
       f.src = avecPoste(o.src || o.url); hubFrameBox.append(f); o.frame = f;
     }
     return o.frame;
+  }
+  // L'APPLI DU POSTE ARRÊTÉE (21/12/2026, Charlie : « ça s'est relancé mais pas dans mon Dashboard ») : Fast White tourne sur le
+  // PC lui-même. Fermée, son cadre gardait pour toujours la page « 127.0.0.1 n'autorise pas la connexion ». Un cadre chargé sans
+  // « hub-ready » : on demande au poste si elle répond ; sinon on le dit, on redemande toutes les 3 s, et il se recharge dès qu'elle
+  // revient. Une appli vivante n'est jamais rechargée.
+  function estLocale(url){ try { return LOCAL.test(new URL(url).hostname); } catch (_) { return false; } }
+  const localeRepond = url => fetch(new URL('/api/version', url), { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
+  async function veillerLocale(o){
+    if (o.veille) return;
+    o.veille = true;
+    const f = o.frame, la = () => o.frame === f && f.isConnected && !f.classList.contains('on');   // « on » : « hub-ready » est arrivé
+    while (la()) {
+      const repond = await localeRepond(o.url);
+      if (!la()) break;
+      if (repond) {
+        if (o.arretee) f.src = f.src; else f.classList.add('on');
+        break;
+      }
+      // Chrome refuse au Dashboard les applis du poste (autorisation « réseau local ») : ce n'est pas elle qui est arrêtée.
+      const bloquee = await navigator.permissions?.query({ name: 'loopback-network' }).then(p => p.state === 'denied', () => false);
+      const mot = bloquee ? 'bloquee' : 'arretee';
+      if (o.arretee !== mot) { o.arretee = mot; majOnglets(); }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+    o.veille = false; o.arretee = null;
+    majOnglets();
   }
   // UN SEUL ONGLET PAR APPLI (25/11/2026, Charlie : « ce que j'ouvre dans le Dashboard s'ouvre dans un onglet,
   // j'ai encore trop de fenêtres partout »). Tout ce qui s'ouvre depuis le Dashboard passe par ouvrir() :
@@ -1369,7 +1395,8 @@
     hubBox.classList.toggle('app-on', !!vue);
     frame.classList.toggle('vue', !vue);
     onglets.forEach(o => { if (o === ov) cadreDe(o); o.frame?.classList.toggle('vue', o === ov); });
-    $('.hub-wait').textContent = vue ? 'Chargement de ' + nomDe(vue) + '…' : 'Chargement du planning…';
+    $('.hub-wait').textContent = ov?.arretee === 'bloquee' ? 'Chrome bloque ' + nomDe(vue) + ' dans le Dashboard. Clique sur l’icône à gauche de l’adresse, puis autorise l’accès aux applis de cet appareil.'
+      : ov?.arretee ? nomDe(vue) + ' est arrêtée sur ce poste. Double-clique sur son icône, sur le Bureau : elle s’affichera ici toute seule.' : vue ? 'Chargement de ' + nomDe(vue) + '…' : 'Chargement du planning…';
     if (on) {
       // Le planning n'est plus un onglet : il vit en tête de la barre des apps. Ici, les seules applis ouvertes.
       ongletsListe.replaceChildren(...onglets.map(o => ongletEl(raccourci(o.url), o)));
