@@ -30,6 +30,7 @@ window.oldaIconesApps = {
     truck:'<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
     printer:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     mug:'<path d="M4 4h12v13a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 8h1.5a3.5 3.5 0 0 1 0 7H16"/><path d="M8 10h4"/>',
+    melange:'<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
     press:'<path d="M3 21h18"/><path d="M19 21V6"/><path d="M5 3l14 3-.6 2.6-14-3z"/><path d="M5 3L3 1.8"/><rect x="4" y="14" width="13" height="3" rx="1"/><path d="M10.5 17v4"/><path d="M8 9.5c-.7.8.7 1.7 0 2.5M12 10.3c-.7.8.7 1.7 0 2.5"/>',
     image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
     euro:'<path d="M18 7a7 7 0 1 0 0 10"/><line x1="4" y1="10" x2="14" y2="10"/><line x1="4" y1="14" x2="14" y2="14"/>',

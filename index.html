@@ -871,7 +871,7 @@
   // LES NOMS DES FAMILLES (12/12/2026, Charlie : « Production textile · Laser et UV · Atelier ») : les mêmes mots que l'atelier.
   const FAMILLES = [{ id: 'textile', nom: 'Production textile' }, { id: 'laser', nom: 'Laser et UV' }, { id: 'atelier', nom: 'Atelier' }, { id: 'sites', nom: 'Sites clients' }];
   const FAMILLE_PAR_ADRESSE = {
-    'https://bat.myolda.com/': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
+    'https://bat.myolda.com/': 'textile', 'https://bat.myolda.com/?mix': 'textile', 'https://olda.myolda.com/devis/': 'textile', 'https://olda.myolda.com/catalogue/': 'textile',
     'https://bat.myolda.com/stock': 'textile', 'https://cotes.myolda.com/': 'textile', 'http://127.0.0.1:47831/': 'textile', 'https://pressage.myolda.com/': 'textile',
     'https://laser.myolda.com/': 'laser', 'https://olda-laser.myolda.com/': 'laser', 'https://tarif-laser.myolda.com/': 'laser', 'https://chiffrage.myolda.com/': 'laser', 'https://olda.myolda.com/tasses/': 'laser',
     'https://nuancier.myolda.com/': 'textile', 'https://logo.myolda.com/': 'textile', 'https://consommables.myolda.com/': 'atelier',
@@ -1325,6 +1325,7 @@
   }
   // L'appli d'une adresse : le raccourci lui-même, ou celui du même site dont le chemin la contient
   // (bat-studio…/?projet=12 → BAT Studio, pas Stock textile ; 127.0.0.1:47831/bat → Fast White).
+  // Un raccourci à paramètre (…/?mix → Commande mix) ne prend que les adresses qui portent ce paramètre, pas un mot du nom d'un client.
   function appDe(url){
     if (raccourci(url)) return url;
     let u; try { u = new URL(url); } catch (_) { return null; }
@@ -1332,7 +1333,8 @@
     for (const s of state?.shortcuts || []) {
       let v; try { v = new URL(s.url); } catch (_) { continue; }
       if (v.origin !== u.origin || !u.pathname.startsWith(v.pathname)) continue;
-      const p = v.pathname.length * 2 + (v.search ? (u.search.includes(v.search.slice(1)) ? 1 : -1) : 0);
+      const cle = [...v.searchParams.keys()][0];
+      const p = v.pathname.length * 2 + (cle ? (u.searchParams.has(cle) ? 1 : -1) : 0);
       if (p > best) { best = p; app = s.url; }
     }
     return app;
