@@ -770,6 +770,12 @@
     const a = el('a', 'chat-planche');
     a.href = `http://127.0.0.1:47831/bat?id=${encodeURIComponent(m.planche)}&zone=test&auto=1`;
     a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Imprimer le test dans Fast White';
+    // Ce bouton est sur la page du Dashboard, que barre.js ne suit pas : son onglet Fast White, jamais un onglet du navigateur
+    // de plus (22/12/2026, Charlie : « quand je l'ouvre ça m'ouvre une nouvelle page […] ça s'ouvre pas comme les autres APP »).
+    a.onclick = e => {
+      if (!window.oldaOuvrir || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); window.oldaOuvrir(a.href);
+    };
     return [a];
   }
   // LE LIEN DU CLIENT (18/12/2026, Charlie : « elle doit pouvoir copier le lien du client à coller dans WhatsApp, et uniquement le
