@@ -1,11 +1,18 @@
 {
-  "rev": 1797607756718,
+  "rev": 1797944001110,
   "shortcuts": [
     {
       "name": "BAT Studio",
       "url": "https://bat.myolda.com/",
       "icon": "check",
       "color": "vert"
+    },
+    {
+      "name": "Commande mix",
+      "url": "https://bat.myolda.com/?mix",
+      "icon": "melange",
+      "color": "turquoise",
+      "since": 1797944001110
     },
     {
       "name": "Devis textile",
