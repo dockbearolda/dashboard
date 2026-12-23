@@ -1,4 +1,4 @@
-/* LA FENÊTRE « ENREGISTRER », la même dans toutes les applis OLDA (09/12/2026, Charlie : « lors de l'enregistrement du gabarit ou de son
+/* LA FENÊTRE « TÉLÉCHARGER » ET SON REÇU, les mêmes dans toutes les applis OLDA (09/12/2026, Charlie : « lors de l'enregistrement du gabarit ou de son
  * téléchargement, ce soit sur TOUTES les apps la même chose […] parfaitement normalisé […] un enregistrement haut de gamme, que tout soit
  * parfaitement clair et bien pensé » ; « on choisit le dossier où on veut l'enregistrer »). Une ligne suffit pour la poser :
  *
@@ -6,8 +6,12 @@
  *
  * Source unique : ce fichier, dans le dépôt du Dashboard (comme messages.js). Tout vit dans un Shadow DOM.
  *
- *   oldaEnregistrer({ titre, quoi, fichiers, sousDossier, appli, depot }) → Promise<{ ou, dossier, chemin, fichiers } | null>
- *     titre        en tête de la fenêtre (« Enregistrer le gabarit ») ; par défaut « Enregistrer »
+ * 23/12/2026 (Charlie : « à la fin le téléchargement n'est pas clair, c'est pas uniforme ») : UN SEUL MOT, « Télécharger », sur le bouton de
+ * l'appli, dans la fenêtre et à la fin (« Enregistrer » = garder son travail dans l'appli) ; et LE REÇU (.m-recu, olda-composants.css), qui
+ * reste au-dessus du bouton. Un titre d'appli qui commence encore par « Enregistrer » ou « Exporter » se lit « Télécharger ».
+ *
+ *   oldaEnregistrer({ titre, quoi, fichiers, sousDossier, appli, depot, recu }) → Promise<{ ou, dossier, chemin, fichiers } | null>
+ *     titre        en tête de la fenêtre (« Télécharger le gabarit ») ; par défaut « Télécharger »
  *     quoi         la ligne sous le titre (« GAB-19 MO240 Porte-clés »)
  *     fichiers     [{ nom, octets, note }] : nom = le nom du fichier (rendu sûr pour Windows), octets = Uint8Array | ArrayBuffer | Blob,
  *                  note = une précision courte (« Roland · en premier »)
@@ -21,10 +25,14 @@
  *     { ou: 'depot', dossier: 'Dropbox', chemin: 'Dropbox / DASHBOARD / …', fichiers } une fois déposés ;
  *     { ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers } dans un navigateur sans accès aux dossiers ;
  *     null : Annuler (rien ne part).
+ *     recu         facultatif, l'élément (ou son sélecteur) où écrire le reçu : téléchargé (à quelle heure, quoi, où, Ouvrir, Copier le nom)
+ *                  ou annulé. L'appli le cache (hidden) dès que le travail change : le fichier n'est plus à jour
+ *   oldaEnregistrer.recu(cible, { etat: 'ok' | 'annule' | 'erreur', fichiers, chemin, texte, encore }) → le même reçu, à la main : surtout
+ *     'erreur' quand le fichier n'a pas pu être préparé (texte = la raison, encore = ce que fait « Réessayer »)
  *   oldaEnregistrer.nom(t) → le nom de fichier rendu sûr (caractères interdits par Windows retirés, espaces resserrés)
  *
  * Toujours la même fenêtre : les fichiers qui partent (leur nom entier, jamais coupé, leur poids), le dossier où ils vont (la Dropbox si
- * l'appli a un « depot », sinon le dernier choisi pour cette appli, « Choisir un autre dossier » le change ; il se garde sur le poste), et ce qui sera remplacé. Enregistrer écrit
+ * l'appli a un « depot », sinon le dernier choisi pour cette appli, « Changer » le change ; il se garde sur le poste), et ce qui sera remplacé. Télécharger écrit
  * les fichiers un par un, coche chacun, puis ferme. Chrome / Edge sur ordinateur écrivent dans le dossier (File System Access) ;
  * ailleurs, les fichiers se téléchargent et la fenêtre le dit avant.
  */
@@ -35,7 +43,7 @@
   :host{ all:initial; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
   .racine{
-    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --discret:var(--faint,#63717d); --filet:var(--line,#d6dde3); --fond:var(--surface,#fff); --survol:var(--hover,#f1f4f6); --fond-doux:var(--surface-doux,#f8fafb);
+    --encre:var(--ink,#202930); --encre-2:var(--muted,#4e5d69); --filet:var(--line,#d6dde3); --fond:var(--surface,#fff); --survol:var(--hover,#f1f4f6); --fond-doux:var(--surface-doux,#f8fafb);
     --ardoise:var(--duck,#4a6274); --ardoise-survol:var(--duck-hover,#42596a); --focus:rgba(var(--duck-focus-rgb,107,129,145),.45); --rouge:var(--danger,#c5221f); --vert:var(--ok,#137333);   /* Montagne V2 : les jetons d'olda.css */
     --ressort:cubic-bezier(.34,1.56,.64,1);
     font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
@@ -43,7 +51,7 @@
   }
   button{ font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   dialog{ border:0; padding:0; margin:auto; background:var(--fond); color:var(--encre);
-    width:min(560px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
+    width:min(480px, calc(100% - 32px)); max-height:calc(100dvh - 32px);
     border-radius:var(--radius-feuille, 24px); box-shadow:0 24px 60px rgba(32,41,48,.28); overflow:hidden; }
   dialog[open]{ display:flex; flex-direction:column; animation:entre .35s var(--ressort); }
   dialog::backdrop{ background:rgba(32,41,48,.36); }
@@ -52,19 +60,14 @@
     dialog{ width:100%; max-width:100%; margin:auto 0 0; border-radius:var(--radius-feuille, 24px) var(--radius-feuille, 24px) 0 0; max-height:92dvh; }
     @keyframes entre{ from{ transform:translateY(100%); } }
   }
-  .tete{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px 8px 4px 20px; }
+  .tete{ padding:20px 20px 16px; }
   .tete h2{ font-size:var(--fs-titre, 20px); font-weight:700; line-height:1.3; }
   .tete p{ margin-top:2px; font-size:var(--fs-texte, 16px); line-height:1.4; color:var(--encre-2); overflow-wrap:anywhere; }
-  .fermer{ flex:none; width:44px; height:44px; border:0; border-radius:50%; background:none; color:var(--encre-2); display:grid; place-items:center; }
-  .fermer:hover{ background:var(--survol); }
-  .fermer svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
-  .corps{ overflow-y:auto; overscroll-behavior:contain; padding:12px 20px 20px; display:grid; gap:20px; }
+  .corps{ overflow-y:auto; overscroll-behavior:contain; padding:0 20px 20px; display:grid; gap:8px; }
   .bloc{ display:grid; gap:8px; }
-  .bloc > b{ font-size:var(--fs-note, 14px); font-weight:600; color:var(--discret); }
-  .fichiers{ display:grid; gap:2px; border:1px solid var(--filet); border-radius:var(--radius-champ, 12px); overflow:hidden; }
-  .fichier{ display:grid; grid-template-columns:40px 1fr 24px; align-items:center; gap:12px; padding:10px 12px; background:var(--fond); }
-  .fichier + .fichier{ border-top:1px solid var(--filet); }
-  .type{ width:40px; height:40px; border-radius:var(--radius-petit, 8px); background:var(--fond-doux); color:var(--ardoise);
+  .fichiers{ display:grid; }
+  .fichier{ display:grid; grid-template-columns:44px 1fr 24px; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--filet); }
+  .type{ width:44px; height:44px; border-radius:var(--radius-petit, 8px); background:var(--fond-doux); color:var(--ardoise);
     display:grid; place-items:center; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.02em; }
   .fichier span{ display:grid; gap:2px; min-width:0; }
   .fichier strong{ font-size:var(--fs-note, 14px); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
@@ -72,11 +75,11 @@
   .fichier small .remplace{ color:#b06000; font-weight:600; }
   .etat{ width:24px; height:24px; display:grid; place-items:center; }
   .etat svg{ width:20px; height:20px; fill:none; stroke:var(--vert); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
-  .dossier{ display:grid; grid-template-columns:40px 1fr; align-items:center; gap:12px; padding:12px; border-radius:var(--radius-champ, 12px); background:var(--fond-doux); }
-  .dossier .type svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+  .dossier{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px 8px 8px 16px; border:1px solid var(--filet); border-radius:var(--radius-champ, 12px); background:var(--fond-doux); }
+  .dossier span{ flex:1 1 200px; min-width:0; }
+  .dossier small[hidden]{ display:none; }
   .dossier strong{ display:block; font-size:var(--fs-texte, 16px); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
-  .dossier small{ display:block; font-size:var(--fs-note, 14px); color:var(--encre-2); line-height:1.4; }
-  .choix{ display:flex; flex-wrap:wrap; gap:8px; }
+  .dossier small{ display:block; font-size:var(--fs-mini, 12px); color:var(--encre-2); line-height:1.4; }
   .erreur{ font-size:var(--fs-note, 14px); line-height:1.4; color:var(--rouge); }
   .pied{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--filet); }
   .btn[hidden]{ display:none; }
@@ -84,17 +87,19 @@
     display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:var(--fs-texte, 16px); font-weight:600; white-space:nowrap;
     transition:background-color .2s, transform .2s var(--ressort), opacity .2s; }
   .btn:active{ transform:scale(.96); }
-  .btn:focus-visible,.fermer:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+  .btn:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
   .btn[disabled]{ opacity:.55; cursor:default; transform:none; }
   .btn.principal{ background:var(--ardoise); color:#fff; }
   .btn.principal:hover:not([disabled]){ background:var(--ardoise-survol); }
   .btn.second{ background:transparent; color:var(--ardoise); border-color:var(--filet); }
   .btn.second:hover:not([disabled]){ background:var(--survol); }
+  .btn.texte{ background:transparent; color:var(--ardoise); padding:0 12px; }
+  .btn.texte:hover:not([disabled]){ background:var(--survol); }
+  .btn svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   @media (prefers-reduced-motion:reduce){ dialog[open]{ animation:none; } }
   `;
-  const CROIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
   const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  const DOSSIER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
+  const FLECHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
 
   const peutEcrire = () => 'showDirectoryPicker' in window && window.self === window.top;
   // un nom que Windows accepte : sans \ / : * ? " < > |, ni espaces doublés, ni point ou espace à la fin
@@ -151,7 +156,47 @@
     }
   }
 
-  function oldaEnregistrer({ titre = 'Enregistrer', quoi = '', fichiers = [], sousDossier = '', appli = location.host, depot = null } = {}) {
+  // ---------- LE REÇU : il reste au-dessus du bouton, dans la page de l'appli (.m-recu, olda-composants.css) ----------
+  // ce que Chrome montre lui-même dans un onglet ; un SVG (il peut porter du script) ou un CSV, non
+  const MONTRABLES = ['PDF', 'PNG', 'JPG', 'JPEG'];
+  function recu(cible, { etat = 'ok', fichiers = [], chemin = '', texte = '', encore = null } = {}) {
+    const r = typeof cible === 'string' ? document.querySelector(cible) : cible;
+    if (!r) return;
+    const n = fichiers.length, heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    r.className = 'm-recu' + (etat === 'annule' ? '' : ` m-recu--${etat}`);
+    r.setAttribute('role', etat === 'erreur' ? 'alert' : 'status');
+    const signe = el('span', 'm-recu__signe'), ic = el('span', `olda-i olda-i--${{ ok: 'valider', erreur: 'fermer' }[etat] || 'annuler'}`);
+    signe.setAttribute('aria-hidden', 'true'); signe.append(ic);
+    const t = el('p', 'm-recu__texte');
+    if (etat === 'ok') {
+      for (const f of fichiers.slice(0, 3)) t.append(el('strong', null, f.nom));
+      if (n > 3) t.append(el('strong', null, `et ${n - 3} ${n > 4 ? 'autres fichiers' : 'autre fichier'}`));
+      t.append(`Dans le dossier ${chemin}`);
+    } else t.append(texte || (etat === 'annule' ? 'Aucun fichier n’est parti.' : 'Ton travail est intact.'));
+    const gestes = el('div', 'm-recu__gestes');
+    const geste = (mot, fn, icone) => {
+      const b = el('button', 'olda-btn olda-btn--texte', icone ? null : mot); b.type = 'button'; b.onclick = () => fn(b);
+      if (icone) { b.classList.add('m-recu__icone'); b.title = mot; b.setAttribute('aria-label', mot); b.append(el('span', `olda-i olda-i--${icone}`)); }
+      gestes.append(b);
+    };
+    if (etat === 'ok' && n === 1 && fichiers[0].blob && MONTRABLES.includes(ext(fichiers[0].nom))) geste('Ouvrir', () => {
+      const url = URL.createObjectURL(new Blob([fichiers[0].blob], { type: typeMime(fichiers[0].nom) }));
+      window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    });
+    if (etat === 'ok' && n) {
+      const mot = n > 1 ? 'Copier les noms' : 'Copier le nom';
+      geste(mot, async (b) => {
+        const ok = await Promise.resolve(navigator.clipboard?.writeText(fichiers.map((f) => f.nom).join('\n')) ?? Promise.reject()).then(() => true, () => false);
+        const dire = (m, i) => { b.title = m; b.setAttribute('aria-label', m); b.firstChild.className = `olda-i olda-i--${i}`; };
+        dire(ok ? 'Copié' : 'Copie refusée', ok ? 'valider' : 'fermer'); setTimeout(() => dire(mot, 'copier'), 2000);
+      }, 'copier');
+    }
+    if (etat === 'erreur' && encore) geste('Réessayer', encore);
+    r.replaceChildren(signe, el('span', 'm-recu__titre', { ok: n > 1 ? `${n} fichiers téléchargés à ${heure}` : `Téléchargé à ${heure}`, annule: 'Téléchargement annulé', erreur: 'Pas téléchargé' }[etat]), gestes, t);
+    r.hidden = false;
+  }
+
+  function oldaEnregistrer({ titre = 'Télécharger', quoi = '', fichiers = [], sousDossier = '', appli = location.host, depot = null, recu: ouRecu = null } = {}) {
     const liste = (fichiers || []).filter((f) => f && f.octets != null).map((f) => ({ nom: nom(f.nom), note: f.note || '', blob: octetsDe(f.octets) }));
     if (!liste.length) return Promise.resolve(null);
     const sous = sousDossier ? nom(sousDossier) : '', cle = 'appli:' + appli, ecrire = peutEcrire();
@@ -160,15 +205,13 @@
       let h = null, auDepot = !!depot, occupe = false, fini = false;
       const d = el('dialog'); d.setAttribute('aria-labelledby', 'oe-titre');
       const tete = el('div', 'tete'), tt = el('div');
-      const h2 = el('h2', null, titre); h2.id = 'oe-titre'; tt.append(h2);
+      const h2 = el('h2', null, titre.replace(/^(Enregistrer|Exporter)(?=\s|$)/, 'Télécharger')); h2.id = 'oe-titre'; tt.append(h2);
       if (quoi) tt.append(el('p', null, quoi));
-      const x = el('button', 'fermer'); x.type = 'button'; x.setAttribute('aria-label', 'Fermer sans enregistrer'); x.innerHTML = CROIX;
-      tete.append(tt, x);
+      tete.append(tt);
 
       // les fichiers qui partent
       const corps = el('div', 'corps');
       const bf = el('section', 'bloc'); bf.setAttribute('aria-label', 'Les fichiers');
-      bf.append(el('b', null, liste.length > 1 ? `${liste.length} fichiers` : '1 fichier'));
       const lf = el('div', 'fichiers');
       const lignes = liste.map((f) => {
         const r = el('div', 'fichier'), t = el('span', 'type', ext(f.nom)), s = el('span'), e = el('span', 'etat');
@@ -180,14 +223,13 @@
 
       // le dossier où ils vont
       const bd = el('section', 'bloc'); bd.setAttribute('aria-label', 'Le dossier');
-      bd.append(el('b', null, 'Dossier'));
-      const cadre = el('div', 'dossier'), ico = el('span', 'type'); ico.innerHTML = DOSSIER;
+      const cadre = el('div', 'dossier');
       const txt = el('span'), dNom = el('strong'), dAide = el('small');
-      txt.append(dNom, dAide); cadre.append(ico, txt);
-      const choix = el('div', 'choix'), choisir = el('button', 'btn second'), revenir = el('button', 'btn second', depot ? `Revenir à ${depot.ou}` : '');
-      choisir.type = revenir.type = 'button'; choix.append(choisir, revenir);
+      txt.append(el('small', null, 'Dans le dossier'), dNom, dAide); cadre.append(txt);
+      const choisir = el('button', 'btn texte'), revenir = el('button', 'btn texte', depot ? `Revenir à ${depot.ou}` : '');
+      choisir.type = revenir.type = 'button'; if (ecrire || depot) cadre.append(revenir, choisir);
       const err = el('p', 'erreur'); err.hidden = true; err.setAttribute('role', 'alert');
-      bd.append(cadre); if (ecrire || depot) bd.append(choix); bd.append(err);
+      bd.append(cadre, err);
       corps.append(bf, bd);
 
       const pied = el('div', 'pied');
@@ -197,24 +239,24 @@
       d.append(tete, corps, pied);
       racine.append(d);
 
+      const pret = () => { ok.innerHTML = FLECHE + '<span>Télécharger</span>'; };
       const dire = (t) => { err.textContent = t; err.hidden = !t; };
       const cheminDepot = () => [depot.ou, ...(depot.chemin || [])].join(' / ');
       async function montrer() {
         revenir.hidden = !depot || auDepot; choisir.hidden = !ecrire && !auDepot;
-        ok.textContent = auDepot || ecrire ? 'Enregistrer' : 'Télécharger';
+        pret(); dAide.hidden = false;
         if (auDepot) {
           dNom.textContent = cheminDepot();
-          dAide.textContent = depot.aide || 'Le dossier est créé s’il n’existe pas.';
-          choisir.textContent = ecrire ? 'Choisir un autre dossier' : 'Télécharger sur ce poste';
+          dAide.textContent = depot.aide || ''; dAide.hidden = !depot.aide;
+          choisir.textContent = ecrire ? 'Changer' : 'Sur ce poste';
         } else if (!ecrire) {
           dNom.textContent = 'Téléchargements';
-          dAide.textContent = 'Ce navigateur ne sait pas écrire dans un dossier : les fichiers vont dans Téléchargements. Chrome sur ordinateur permet de choisir le dossier.';
+          dAide.textContent = 'Chrome sur ordinateur permet de choisir un autre dossier.';
           return;
         } else {
           dNom.textContent = h ? (sous ? `${h.name} / ${sous}` : h.name) : 'Aucun dossier choisi';
-          dAide.textContent = h ? (sous ? `Le dossier « ${sous} » est créé dans « ${h.name} » s’il n’existe pas.` : 'Les fichiers vont directement dans ce dossier.')
-            : 'Choisis où ranger ces fichiers. Le dossier est retenu pour la prochaine fois.';
-          choisir.textContent = h ? 'Choisir un autre dossier' : 'Choisir le dossier';
+          dAide.textContent = 'Il est retenu pour la prochaine fois.'; dAide.hidden = !!h;
+          choisir.textContent = h ? 'Changer' : 'Choisir';
         }
         // ce qui sera remplacé : seulement si le poste a déjà le droit de lire ce dossier (sans rien demander)
         let deja = 0;
@@ -239,31 +281,37 @@
           return false;
         }
       }
-      const fermer = (r) => { if (fini) return; fini = true; d.close(); d.remove(); fin(r); };
+      const fermer = (r) => {
+        if (fini) return;
+        fini = true; d.close(); d.remove();
+        if (ouRecu) recu(ouRecu, r ? { fichiers: liste, chemin: r.chemin } : { etat: 'annule' });
+        fin(r);
+      };
 
       async function enregistrer() {
         if (occupe) return;
         if (!auDepot && !ecrire) { telecharger(liste); fermer({ ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers: liste.map((f) => f.nom) }); return; }
         if (!auDepot && !h && !await choisirDossier()) return;
-        if (!auDepot && !await permis(h, true)) { dire('Chrome n’a pas donné l’accès à ce dossier : clique « Enregistrer » et choisis « Autoriser », ou choisis un autre dossier.'); return; }
-        occupe = true; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = true; ok.textContent = 'Enregistrement…'; dire('');
+        if (!auDepot && !await permis(h, true)) { dire('Chrome n’a pas donné l’accès à ce dossier : clique « Télécharger » et choisis « Autoriser », ou choisis un autre dossier.'); return; }
+        occupe = true; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = true; ok.textContent = 'Téléchargement…'; dire('');
         try {
           const dd = auDepot ? null : await sousDe(h, sous, true);
           if (!auDepot && !dd) throw new Error(`Le dossier « ${sous} » ne peut pas être créé dans « ${h.name} ».`);
-          for (const l of lignes) {
+          for (const [i, l] of lignes.entries()) {
+            if (lignes.length > 1) ok.textContent = `Téléchargement ${i + 1} sur ${lignes.length}…`;
             if (auDepot) await depot.envoyer(l.f.nom, l.f.blob);
             else { const w = await (await dd.getFileHandle(l.f.nom, { create: true })).createWritable(); await w.write(l.f.blob); await w.close(); }
-            l.e.innerHTML = COCHE; l.e.setAttribute('aria-label', 'Enregistré');
+            l.e.innerHTML = COCHE; l.e.setAttribute('aria-label', 'Téléchargé');
           }
           const chemin = auDepot ? cheminDepot() : sous ? `${h.name} / ${sous}` : h.name;
           setTimeout(() => fermer({ ou: auDepot ? 'depot' : 'dossier', dossier: auDepot ? depot.ou : h.name, chemin, fichiers: liste.map((f) => f.nom) }), 450);   // le temps de voir les coches
         } catch (e) {
           occupe = false; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = false; ok.textContent = 'Réessayer';
-          dire(`Pas enregistré : ${e?.message || 'le dossier ne répond pas'}. Rien n’a été perdu, réessaie ou choisis un autre dossier.`);
+          dire(`Pas téléchargé : ${e?.message || 'le dossier ne répond pas'}. Rien n’a été perdu, réessaie ou choisis un autre dossier.`);
         }
       }
 
-      x.onclick = annuler.onclick = () => { if (!occupe) fermer(null); };
+      annuler.onclick = () => { if (!occupe) fermer(null); };
       d.addEventListener('cancel', (e) => { e.preventDefault(); if (!occupe) fermer(null); });
       choisir.onclick = () => { if (occupe) return; if (ecrire) choisirDossier(); else { auDepot = false; dire(''); montrer(); } };
       revenir.onclick = () => { if (!occupe) { auDepot = true; dire(''); montrer(); } };
@@ -276,6 +324,7 @@
     });
   }
   oldaEnregistrer.nom = nom;
+  oldaEnregistrer.recu = recu;
   oldaEnregistrer.ouverte = () => !!racine?.querySelector('dialog[open]');
   window.oldaEnregistrer = oldaEnregistrer;
 })();
