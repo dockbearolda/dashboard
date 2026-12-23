@@ -84,7 +84,8 @@ dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-das
   en bas à droite. « Enregistrer » ne sert qu'à garder son travail dans l'appli ; jamais « Exporter », « Générer » ni un nom sans verbe.
 - **Le reçu** : `recu: '#mon-recu'` (un `<div id="mon-recu" hidden></div>` au-dessus du bouton) → « Téléchargé à 14:24 », le fichier, le dossier, « Ouvrir »,
   « Copier le nom » ; gris si on annule. Fichier impossible à préparer : `oldaEnregistrer.recu(cible, { etat: 'erreur', texte, encore })`. L'appli le
-  cache dès que le travail change. Ne jamais confirmer par `oldaMessages.toast` : il n'affiche rien. Branché : Devis textile.
+  cache dès que le travail change. Ne jamais confirmer par `oldaMessages.toast` : il n'affiche rien. Branché : Devis textile, Tarif Laser,
+  Consommables, BAT Studio.
 - `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli, depot, recu })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
 - `depot` (10/12/2026, Charlie : « on doit choisir où, mais par défaut dans le Dashboard à la racine de la Dropbox, parfaitement classé ») :
   `{ ou: 'Dropbox', chemin: ['DASHBOARD', 'GABARIT OLDA', 'GAB-19 …'], aide, envoyer: async (nom, blob) => … }`. La fenêtre s'ouvre toujours
