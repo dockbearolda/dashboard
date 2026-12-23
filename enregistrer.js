@@ -10,6 +10,11 @@
  * l'appli, dans la fenêtre et à la fin (« Enregistrer » = garder son travail dans l'appli) ; et LE REÇU (.m-recu, olda-composants.css), qui
  * reste au-dessus du bouton. Un titre d'appli qui commence encore par « Enregistrer » ou « Exporter » se lit « Télécharger ».
  *
+ * RENOMMER (23/12/2026, Charlie : « qu'on puisse renommer l'intégralité de ce qu'on télécharge ultra rapidement ») : la fenêtre s'ouvre sur le
+ * nom, déjà sélectionné : on tape, Entrée, c'est parti. L'extension ne bouge pas ; un nom vidé reprend celui de l'appli. Plusieurs fichiers :
+ * « Nom commun » change d'un coup le début qu'ils partagent (et le sous-dossier qui le porte), chacun se corrige aussi à part. Les noms
+ * choisis reviennent dans `fichiers`, dans l'ordre reçu : l'appli qui redit un nom ensuite prend celui-là.
+ *
  *   oldaEnregistrer({ titre, quoi, fichiers, sousDossier, appli, depot, recu }) → Promise<{ ou, dossier, chemin, fichiers } | null>
  *     titre        en tête de la fenêtre (« Télécharger le gabarit ») ; par défaut « Télécharger »
  *     quoi         la ligne sous le titre (« GAB-19 MO240 Porte-clés »)
@@ -31,7 +36,7 @@
  *     'erreur' quand le fichier n'a pas pu être préparé (texte = la raison, encore = ce que fait « Réessayer »)
  *   oldaEnregistrer.nom(t) → le nom de fichier rendu sûr (caractères interdits par Windows retirés, espaces resserrés)
  *
- * Toujours la même fenêtre : les fichiers qui partent (leur nom entier, jamais coupé, leur poids), le dossier où ils vont (la Dropbox si
+ * Toujours la même fenêtre : les fichiers qui partent (leur nom entier, jamais coupé, qui se change ; leur poids), le dossier où ils vont (la Dropbox si
  * l'appli a un « depot », sinon le dernier choisi pour cette appli, « Changer » le change ; il se garde sur le poste), et ce qui sera remplacé. Télécharger écrit
  * les fichiers un par un, coche chacun, puis ferme. Chrome / Edge sur ordinateur écrivent dans le dossier (File System Access) ;
  * ailleurs, les fichiers se téléchargent et la fenêtre le dit avant.
@@ -70,7 +75,14 @@
   .type{ width:44px; height:44px; border-radius:var(--radius-petit, 8px); background:var(--fond-doux); color:var(--ardoise);
     display:grid; place-items:center; font-size:var(--fs-mini, 12px); font-weight:700; letter-spacing:.02em; }
   .fichier span{ display:grid; gap:2px; min-width:0; }
-  .fichier strong{ font-size:var(--fs-note, 14px); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .champ{ display:flex; align-items:center; gap:2px; min-height:44px; padding:0 12px; border:1px solid var(--filet); border-radius:var(--radius-petit, 8px); background:var(--fond); cursor:text;
+    font-size:var(--fs-note, 14px); font-weight:600; line-height:1.35; }
+  .champ:hover{ background:var(--fond-doux); }
+  .champ:focus-within{ border-color:var(--ardoise); box-shadow:0 0 0 3px var(--focus); background:var(--fond); }
+  .champ textarea{ flex:1; min-width:0; field-sizing:content; resize:none; border:0; outline:0; padding:10px 0; background:transparent; color:inherit; font:inherit; overflow-wrap:anywhere; }
+  .champ i{ flex:none; font-style:normal; font-weight:400; color:var(--encre-2); }
+  .commun{ display:grid; gap:4px; padding-bottom:12px; font-size:var(--fs-mini, 12px); color:var(--encre-2); }
+  .commun .champ{ color:var(--encre); }
   .fichier small{ font-size:var(--fs-mini, 12px); color:var(--encre-2); line-height:1.35; }
   .fichier small .remplace{ color:#b06000; font-weight:600; }
   .etat{ width:24px; height:24px; display:grid; place-items:center; }
@@ -136,6 +148,17 @@
     try { return await h.getDirectoryHandle(sous, { create: creer }); } catch { return null; }
   }
 
+  // le début que tous les noms partagent, arrêté à une séparation (« GAB-19 MO240 Porte-clés ») ; '' s'il est trop court pour servir
+  function communDe(noms) {
+    if (noms.length < 2) return '';
+    let n = 0; const [a] = noms;
+    while (n < a.length && noms.every((x) => x[n] === a[n])) n++;
+    const net = (t) => t.replace(/[\s\-_·.,(]+$/, '');
+    const bord = noms.every((x) => x.length === n || /[\s\-_·.,(]/.test(x[n]));   // un mot entier finit là
+    const c = net(bord ? a.slice(0, n) : a.slice(0, n).replace(/[^\s\-_·.,(]+$/, ''));
+    return c.length >= 3 ? c : '';
+  }
+
   let racine = null;
   function monter() {
     if (racine) return;
@@ -199,7 +222,7 @@
   function oldaEnregistrer({ titre = 'Télécharger', quoi = '', fichiers = [], sousDossier = '', appli = location.host, depot = null, recu: ouRecu = null } = {}) {
     const liste = (fichiers || []).filter((f) => f && f.octets != null).map((f) => ({ nom: nom(f.nom), note: f.note || '', blob: octetsDe(f.octets) }));
     if (!liste.length) return Promise.resolve(null);
-    const sous = sousDossier ? nom(sousDossier) : '', cle = 'appli:' + appli, ecrire = peutEcrire();
+    let sous = sousDossier ? nom(sousDossier) : ''; const cle = 'appli:' + appli, ecrire = peutEcrire();
     monter();
     return new Promise((fin) => {
       let h = null, auDepot = !!depot, occupe = false, fini = false;
@@ -213,12 +236,43 @@
       const corps = el('div', 'corps');
       const bf = el('section', 'bloc'); bf.setAttribute('aria-label', 'Les fichiers');
       const lf = el('div', 'fichiers');
+      // un nom qui se change : tout le nom se lit (la zone grandit), Entrée télécharge
+      function champ(valeur, mot, suite = '') {
+        const boite = el('label', 'champ'), zone = el('textarea');
+        zone.rows = 1; zone.maxLength = 180; zone.value = zone.placeholder = valeur; zone.spellcheck = false; zone.setAttribute('aria-label', mot);
+        zone.addEventListener('focus', () => zone.select());
+        zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); enregistrer(); } });
+        zone.addEventListener('input', () => { if (/[\r\n]/.test(zone.value)) zone.value = zone.value.replace(/[\r\n]+/g, ' '); });
+        boite.append(zone); if (suite) boite.append(el('i', null, suite));
+        return { boite, zone };
+      }
       const lignes = liste.map((f) => {
         const r = el('div', 'fichier'), t = el('span', 'type', ext(f.nom)), s = el('span'), e = el('span', 'etat');
         const info = el('small', null, [f.note, poids(f.blob.size)].filter(Boolean).join(' · '));
-        s.append(el('strong', null, f.nom), info); r.append(t, s, e); lf.append(r);
-        return { info, e, f };
+        const suite = /\.[a-z0-9]{1,5}$/i.exec(f.nom)?.[0] || '', origine = suite ? f.nom.slice(0, -suite.length) : f.nom;
+        const c = champ(origine, `Nom du fichier ${f.nom}`, suite);
+        s.append(c.boite, info); r.append(t, s, e); lf.append(r);
+        return { info, e, f, c, suite, origine };
       });
+      // le nom tapé, rendu sûr ; vidé : celui de l'appli ; l'extension retapée ne se double pas
+      const base = (l) => { const t = l.c.zone.value.trim(), s = l.suite.toLowerCase(); return nom((s && t.toLowerCase().endsWith(s) ? t.slice(0, -s.length) : t).trim() || l.origine); };
+      const relire = () => { for (const l of lignes) l.f.nom = base(l) + l.suite; };
+      // plusieurs fichiers : le début qu'ils partagent, changé d'un coup
+      const communOrigine = communDe(lignes.map((l) => l.origine)), sousOrigine = sous;
+      let commun = communOrigine, tout = null;
+      if (commun) {
+        const b = el('div', 'commun'); tout = champ(commun, 'Nom commun à tous les fichiers');
+        b.append(el('span', null, `Nom commun aux ${lignes.length} fichiers`), tout.boite); bf.append(b);
+        tout.zone.addEventListener('input', () => {
+          const neuf = tout.zone.value.trim() || communOrigine;
+          for (const l of lignes) if (l.c.zone.value.startsWith(commun)) l.c.zone.value = neuf + l.c.zone.value.slice(commun.length);
+          if (sousOrigine.startsWith(communOrigine)) sous = nom(neuf + sousOrigine.slice(communOrigine.length));
+          commun = neuf;
+        });
+      }
+      const champs = [tout, ...lignes.map((l) => l.c)].filter(Boolean);
+      let attente = 0;
+      bf.addEventListener('input', () => { relire(); dire(''); clearTimeout(attente); attente = setTimeout(() => { if (!fini && !occupe) montrer(); }, 150); });
       bf.append(lf);
 
       // le dossier où ils vont
@@ -290,10 +344,13 @@
 
       async function enregistrer() {
         if (occupe) return;
+        clearTimeout(attente); relire();
+        const vus = new Set(), double = lignes.find((l) => vus.size === vus.add(l.f.nom.toLowerCase()).size);
+        if (double) { dire(`Deux fichiers s’appellent « ${double.f.nom} » : change l’un des deux.`); double.c.zone.focus(); return; }
         if (!auDepot && !ecrire) { telecharger(liste); fermer({ ou: 'telechargement', dossier: 'Téléchargements', chemin: 'Téléchargements', fichiers: liste.map((f) => f.nom) }); return; }
         if (!auDepot && !h && !await choisirDossier()) return;
         if (!auDepot && !await permis(h, true)) { dire('Chrome n’a pas donné l’accès à ce dossier : clique « Télécharger » et choisis « Autoriser », ou choisis un autre dossier.'); return; }
-        occupe = true; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = true; ok.textContent = 'Téléchargement…'; dire('');
+        occupe = true; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = true; for (const c of champs) c.zone.disabled = true; ok.textContent = 'Téléchargement…'; dire('');
         try {
           const dd = auDepot ? null : await sousDe(h, sous, true);
           if (!auDepot && !dd) throw new Error(`Le dossier « ${sous} » ne peut pas être créé dans « ${h.name} ».`);
@@ -306,11 +363,13 @@
           const chemin = auDepot ? cheminDepot() : sous ? `${h.name} / ${sous}` : h.name;
           setTimeout(() => fermer({ ou: auDepot ? 'depot' : 'dossier', dossier: auDepot ? depot.ou : h.name, chemin, fichiers: liste.map((f) => f.nom) }), 450);   // le temps de voir les coches
         } catch (e) {
-          occupe = false; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = false; ok.textContent = 'Réessayer';
+          occupe = false; ok.disabled = choisir.disabled = revenir.disabled = annuler.disabled = false; for (const c of champs) c.zone.disabled = false; ok.textContent = 'Réessayer';
           dire(`Pas téléchargé : ${e?.message || 'le dossier ne répond pas'}. Rien n’a été perdu, réessaie ou choisis un autre dossier.`);
         }
       }
 
+      // ce qu'on tape ici reste ici : pas de raccourci de l'appli (F, Suppr…), pas d'image collée derrière la fenêtre
+      for (const t of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut']) d.addEventListener(t, (e) => e.stopPropagation());
       annuler.onclick = () => { if (!occupe) fermer(null); };
       d.addEventListener('cancel', (e) => { e.preventDefault(); if (!occupe) fermer(null); });
       choisir.onclick = () => { if (occupe) return; if (ecrire) choisirDossier(); else { auDepot = false; dire(''); montrer(); } };
@@ -319,7 +378,7 @@
       (async () => {
         if (ecrire) { h = await lire(cle); }
         await montrer();
-        d.showModal(); ok.focus();
+        d.showModal(); champs[0].zone.focus(); champs[0].zone.select();   // le nom, déjà sélectionné : taper le remplace, Entrée télécharge
       })();
     });
   }
