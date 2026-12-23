@@ -75,18 +75,23 @@ Le nom se pose dans le champ tant qu'il est vide ; on le garde ou on le corrige.
 - Le numéro d'un client déjà connu revient pré-rempli ; à la validation il part dans sa fiche de la base commune (`olda-base`, `POST /contacts`) et remplace l'ancien.
 - `window.oldaTelephone` (messages.js) : `normaliser`, `whatsapp(numéro, texte)`, `message`, `enregistrer` — pour les applis qui ont leur propre fenêtre (BAT Studio, Planning) et leurs boutons WhatsApp. Même règle que `olda-base/src/telephone.js`.
 
-## Enregistrer un fichier : la même fenêtre partout (09/12/2026)
+## Télécharger un fichier : la même fenêtre et le même reçu partout (09/12 et 23/12/2026)
 
 Charlie : « lors de l'enregistrement ou du téléchargement, sur TOUTES les apps la même chose, parfaitement normalisé ; on choisit le
 dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-dashboard.dockbear.workers.dev/enregistrer.js" defer></script>`.
 
-- `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli, depot })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
+- **Un seul mot (23/12/2026)** : « Télécharger le devis », « Télécharger le logo »… sur le bouton, dans la fenêtre et à la fin, avec `olda-i--telecharger`,
+  en bas à droite. « Enregistrer » ne sert qu'à garder son travail dans l'appli ; jamais « Exporter », « Générer » ni un nom sans verbe.
+- **Le reçu** : `recu: '#mon-recu'` (un `<div id="mon-recu" hidden></div>` au-dessus du bouton) → « Téléchargé à 14:24 », le fichier, le dossier, « Ouvrir »,
+  « Copier le nom » ; gris si on annule. Fichier impossible à préparer : `oldaEnregistrer.recu(cible, { etat: 'erreur', texte, encore })`. L'appli le
+  cache dès que le travail change. Ne jamais confirmer par `oldaMessages.toast` : il n'affiche rien. Branché : Devis textile.
+- `oldaEnregistrer({ titre, quoi, fichiers: [{ nom, octets, note }], sousDossier, appli, depot, recu })` → `{ ou, dossier, chemin, fichiers }` ou `null` (Annuler : rien ne part).
 - `depot` (10/12/2026, Charlie : « on doit choisir où, mais par défaut dans le Dashboard à la racine de la Dropbox, parfaitement classé ») :
   `{ ou: 'Dropbox', chemin: ['DASHBOARD', 'GABARIT OLDA', 'GAB-19 …'], aide, envoyer: async (nom, blob) => … }`. La fenêtre s'ouvre toujours
-  sur la Dropbox ; « Choisir un autre dossier » ne vaut que pour cette fois. Sans `depot`, rien ne change. Branché : Gabarit OLDA.
+  sur la Dropbox ; « Changer » ne vaut que pour cette fois. Sans `depot`, rien ne change. Branché : Gabarit OLDA.
 - Un dossier refusé par Chrome (Téléchargements, Bureau, Documents) ou un choix fermé : la fenêtre le dit, jamais de clic sans réponse.
 - La fenêtre montre **les fichiers** (nom entier, poids, ce qui sera remplacé), **le dossier** (le dernier choisi pour cette appli, retenu sur le poste ;
-  « Choisir un autre dossier »), puis **Enregistrer** écrit chaque fichier et le coche. Chrome / Edge sur ordinateur ; ailleurs, « Télécharger ».
+  « Changer »), puis **Télécharger** écrit chaque fichier et le coche. Chrome / Edge sur ordinateur ; ailleurs, dans Téléchargements.
 - **Plus jamais de `a.download` ni de dossier caché dans une appli** : tout fichier qui part sur le poste passe par cette fenêtre. Le dépôt
   automatique d'un projet client dans sa Dropbox (BAT Studio, `-02_PRODUCTION`) reste à part : c'est le classement du projet, pas un enregistrement.
 - Branchées : Gabarit OLDA et Trotec Maker (gabarits-laser). À suivre, une par une : BAT Studio, Logo Maker, Consommables, Tarif laser.
