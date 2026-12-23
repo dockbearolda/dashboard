@@ -90,6 +90,8 @@ dossier où on veut l'enregistrer ». Une ligne : `<script src="https://olda-das
 - `depot` (10/12/2026, Charlie : « on doit choisir où, mais par défaut dans le Dashboard à la racine de la Dropbox, parfaitement classé ») :
   `{ ou: 'Dropbox', chemin: ['DASHBOARD', 'GABARIT OLDA', 'GAB-19 …'], aide, envoyer: async (nom, blob) => … }`. La fenêtre s'ouvre toujours
   sur la Dropbox ; « Changer » ne vaut que pour cette fois. Sans `depot`, rien ne change. Branché : Gabarit OLDA.
+- **Renommer (23/12/2026)** : la fenêtre s'ouvre sur le nom déjà sélectionné : on tape, Entrée, c'est parti. L'extension ne bouge pas. Plusieurs
+  fichiers : « Nom commun » change leur début d'un coup. L'appli n'a rien à faire, sauf si elle redit un nom après : prendre `res.fichiers[i]`.
 - Un dossier refusé par Chrome (Téléchargements, Bureau, Documents) ou un choix fermé : la fenêtre le dit, jamais de clic sans réponse.
 - La fenêtre montre **les fichiers** (nom entier, poids, ce qui sera remplacé), **le dossier** (le dernier choisi pour cette appli, retenu sur le poste ;
   « Changer »), puis **Télécharger** écrit chaque fichier et le coche. Chrome / Edge sur ordinateur ; ailleurs, dans Téléchargements.
