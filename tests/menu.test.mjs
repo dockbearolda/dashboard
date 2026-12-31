@@ -78,3 +78,16 @@ test('une ligne choisie : le menu se ferme, l’appli est prévenue, puis le ges
   assert.deepEqual(a.faits, ['fermé', 'ouvrir']);
   assert.equal(a.p.document.activeElement, a.carte, 'le focus revient à la carte');
 });
+
+test('chaque ligne du clic droit du planning a son icône, la même pour le même geste', () => {
+  const p = page(); p.charger('selection.js');
+  const icone = (label) => { p.window.oldaSelection.menu([{ label, fn() {} }], { x: 10, y: 10 }); return p.actif.closest('.menu').querySelector('.ic').innerHTML; };
+  const mots = ['Ouvrir', 'Valider le BAT', 'Valider le test', 'Prendre les cotes', 'Reprendre les cotes', 'Ajouter un fichier', 'Voir le mockup', 'Envoyer le lien à Mélina', 'Renvoyer le lien à Mélina',
+    'Lancer la livraison 2/3', 'Livrer en plusieurs fois', 'Ne plus livrer en plusieurs fois', 'Relancer un logo', 'Modifier les infos', 'Terminé', 'Mettre en reliquat', 'Annuler le reliquat', 'Archiver', 'Supprimer',
+    'Supprimer les 3', 'Régler la zone', 'Replier', 'Déplier'];
+  assert.deepEqual(mots.filter((m) => !icone(m)), []);
+  assert.equal(icone('Prendre les cotes'), icone('Reprendre les cotes'));
+  assert.equal(icone('Envoyer le lien à Mélina'), icone('Renvoyer le lien à Mélina'));
+  assert.notEqual(icone('Prendre les cotes'), icone('Ouvrir'));
+  assert.equal(icone('Acme Sàrl'), '');   // un nom n'a pas d'icône inventée
+});

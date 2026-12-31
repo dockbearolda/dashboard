@@ -161,6 +161,13 @@
     dissocier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
     couleur: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
     ajouter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    // 31/12/2026 : les lignes du planning restées sans icône (cotes, valider, relancer…), le dessin des boutons de ses bulles.
+    valider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    cotes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0z"/><path d="M14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>',
+    relancer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>',
+    livrer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 17H3V6h11v11H9.5M14 10h4l3 3.5V17h-1.5M15.5 17H14"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>',
+    regler: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>',
+    deplier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
   };
   let ombre = null;
   function monter() {
@@ -190,8 +197,10 @@
     [/^copier (le )?lien/, 'lien'], [/^copier/, 'copier'], [/^couper/, 'couper'], [/^coller/, 'coller'], [/^dupliquer/, 'dupliquer'],
     [/^(renommer|modifier|editer)/, 'renommer'], [/^tout deselectionner/, 'croix'], [/^(tout )?selectionner/, 'selection'],
     [/^(deplacer|ranger)/, 'deplacer'], [/^(telecharger|enregistrer)/, 'telecharger'], [/^imprimer/, 'imprimer'],
-    [/^(envoyer|partager)/, 'envoyer'], [/^dissocier/, 'dissocier'], [/^(associer|grouper)/, 'associer'],
+    [/^(envoyer|renvoyer|partager)/, 'envoyer'], [/^dissocier/, 'dissocier'], [/^(associer|grouper)/, 'associer'],
     [/^couleur/, 'couleur'], [/^(ajouter|nouveau|nouvelle|mettre)/, 'ajouter'], [/^(ouvrir|voir|afficher)/, 'ouvrir'],
+    [/^(valider|termine)/, 'valider'], [/^(re)?prendre les cotes/, 'cotes'], [/^relancer/, 'relancer'], [/^(livrer|lancer la livraison)/, 'livrer'],
+    [/^ne plus/, 'croix'], [/^regler/, 'regler'], [/^(replier|deplier)/, 'deplier'],
   ];
   const iconeDe = (it) => {
     if (it.icone === false) return '';

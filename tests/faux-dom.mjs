@@ -35,8 +35,9 @@ class Noeud {
   removeAttribute(k) { delete this.attributs[k]; }
   get textContent() { return this.childNodes.map((n) => n.textContent ?? '').join('') + (this.texte || ''); }
   set textContent(t) { this.replaceChildren(); this.texte = String(t); }
-  // Le seul HTML à lire : la racine posée dans le Shadow DOM ; une icône reste une icône.
-  set innerHTML(h) { this.replaceChildren(); if (/<div class="racine">/.test(h)) { const r = this.page.document.createElement('div'); r.className = 'racine'; this.append(r); } }
+  // Le seul HTML à lire : la racine posée dans le Shadow DOM ; une icône se garde telle quelle.
+  get innerHTML() { return this.html || ''; }
+  set innerHTML(h) { this.replaceChildren(); this.html = h; if (/<div class="racine">/.test(h)) { const r = this.page.document.createElement('div'); r.className = 'racine'; this.append(r); } }
   append(...l) { for (const x of l) { const n = typeof x === 'object' ? x : { nodeType: 3, textContent: String(x), remove() {} }; n.remove(); this.childNodes.push(n); n.parentNode = this; } }
   appendChild(n) { this.append(n); return n; }
   replaceChildren(...l) { for (const n of [...this.childNodes]) n.remove(); this.texte = ''; this.append(...l); }
