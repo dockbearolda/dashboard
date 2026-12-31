@@ -43,7 +43,8 @@
  *                                               pour tous les gestes ou seulement ceux nommés (archiver, remettre, supprimer)
  *   })
  *   s.vider()  s.ids()  s.ouvrirMenu(noeud, { x, y, droite, source })  s.archiver(ids)  s.supprimer(ids)  s.remettre(ids)
- *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste
+ *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste ; `source` : le bouton qui l'ouvre
+ *                 (le focus y revient, et un deuxième clic dessus referme le menu)
  *   oldaSelection.clicDroit(conteneur, { items, actions, champs, actif })   LE CLIC DROIT SEUL (12/12/2026, charte Montagne V3) :
  *                 pour ce qui ne se coche pas (un projet, un lien, une ligne de grille, la carte d'un logo). Les mêmes gestes
  *                 (clic droit, appui long, touche Menu / Maj+F10), le même menu, sans case ni barre de sélection.
@@ -160,6 +161,13 @@
     dissocier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
     couleur: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
     ajouter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    // 31/12/2026 : les lignes du planning restées sans icône (cotes, valider, relancer…), le dessin des boutons de ses bulles.
+    valider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    cotes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0z"/><path d="M14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>',
+    relancer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>',
+    livrer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 17H3V6h11v11H9.5M14 10h4l3 3.5V17h-1.5M15.5 17H14"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>',
+    regler: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>',
+    deplier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
   };
   let ombre = null;
   function monter() {
@@ -168,6 +176,7 @@
     const sh = hote.attachShadow({ mode: 'open' });
     sh.innerHTML = `<style>${CSS}</style><div class="racine"></div>`;
     ombre = sh.querySelector('.racine');
+    hote.addEventListener('contextmenu', (e) => e.preventDefault());   // un clic droit sur notre menu : pas celui du navigateur par-dessus
     (document.body || document.documentElement).appendChild(hote);
   }
 
@@ -188,8 +197,10 @@
     [/^copier (le )?lien/, 'lien'], [/^copier/, 'copier'], [/^couper/, 'couper'], [/^coller/, 'coller'], [/^dupliquer/, 'dupliquer'],
     [/^(renommer|modifier|editer)/, 'renommer'], [/^tout deselectionner/, 'croix'], [/^(tout )?selectionner/, 'selection'],
     [/^(deplacer|ranger)/, 'deplacer'], [/^(telecharger|enregistrer)/, 'telecharger'], [/^imprimer/, 'imprimer'],
-    [/^(envoyer|partager)/, 'envoyer'], [/^dissocier/, 'dissocier'], [/^(associer|grouper)/, 'associer'],
+    [/^(envoyer|renvoyer|partager)/, 'envoyer'], [/^dissocier/, 'dissocier'], [/^(associer|grouper)/, 'associer'],
     [/^couleur/, 'couleur'], [/^(ajouter|nouveau|nouvelle|mettre)/, 'ajouter'], [/^(ouvrir|voir|afficher)/, 'ouvrir'],
+    [/^(valider|termine)/, 'valider'], [/^(re)?prendre les cotes/, 'cotes'], [/^relancer/, 'relancer'], [/^(livrer|lancer la livraison)/, 'livrer'],
+    [/^ne plus/, 'croix'], [/^regler/, 'regler'], [/^(replier|deplier)/, 'deplier'],
   ];
   const iconeDe = (it) => {
     if (it.icone === false) return '';
@@ -209,7 +220,7 @@
     const s = menuSource, fin = menuFin;
     clearTimeout(survol);
     for (const p of pile) p.remove();
-    pile = []; menu = null; menuSource = null; menuFin = null;
+    pile = []; menu = null; menuSource = null; menuFin = null; bouton = null; cible = null;
     const actif = document.activeElement;
     if (s?.isConnected && (!actif || actif === document.body || actif.tagName === 'OLDA-SELECTION')) s.focus({ preventScroll: true });
     fin?.();
@@ -318,15 +329,41 @@
     monter();
     menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
     menu._ou = { x: ou.x ?? innerWidth / 2, y: ou.y ?? innerHeight / 2, droite: !!ou.droite };
-    menuSource = ou.source || null; menuFin = fin;
+    menuSource = ou.source || null; menuFin = fin; cible = ou.cible || menuSource;
+    elan = performance.now() - defile < SUITE;
     ombre.append(menu); pile = [menu];
     remplirMenu(menu, items); placer(menu); lignes(menu)[0]?.focus({ preventScroll: true });
   }
   const dansMenu = (e) => { const ch = e.composedPath(); return pile.some((p) => ch.includes(p)); };
-  document.addEventListener('pointerdown', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
+  // Recliquer le bouton qui a ouvert le menu le referme : l'appui le ferme ici, et le clic qui suit ne le rouvre pas (`menuDuBouton`).
+  let bouton = null, reclic = null;
+  document.addEventListener('pointerdown', (e) => {
+    reclic = null;
+    if (!pile.length || dansMenu(e)) return;
+    if (e.button === 0 && bouton?.contains(e.target)) reclic = bouton;
+    fermerMenu();
+  }, true);
+  document.addEventListener('click', () => { if (reclic) setTimeout(() => { reclic = null; }); }, true);
+  function menuDuBouton(items, ou) {
+    if (reclic && reclic === ou?.source) return;
+    ouvrirMenu(items, ou);
+    if (pile.length) bouton = menuSource;
+  }
   addEventListener('resize', fermerMenu);
   addEventListener('blur', fermerMenu);
-  document.addEventListener('scroll', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
+  // Un défilement ferme le menu quand il emporte l'élément visé : pas celui d'une autre colonne, ni l'élan déjà lancé quand le menu
+  // s'est ouvert (au pavé tactile, il dure une seconde après le geste).
+  const SUITE = 150;   // ms entre deux « scroll » d'un même geste
+  let defile = -Infinity, elan = false, cible = null;
+  document.addEventListener('scroll', (e) => {
+    const t = performance.now(), suite = t - defile < SUITE;
+    defile = t;
+    if (!pile.length || dansMenu(e)) return;
+    if (elan && suite) return;
+    elan = false;
+    const ailleurs = e.target !== document && cible?.getRootNode() === document && !e.target.contains(cible);
+    if (!ailleurs) fermerMenu();
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (!pile.length) return;
     const actif = actifDans(), p = panneauDe(actif) || pile[pile.length - 1], k = pile.indexOf(p);
@@ -442,7 +479,7 @@
     function ouvrir(n, ou = {}) {
       n.classList.add('olda-cible');
       const source = ou.source || (n.matches(FOCUS) ? n : n.querySelector(FOCUS));
-      ouvrirMenu(opt.actions(n) || [], { ...ou, source }, () => n.classList.remove('olda-cible'));
+      ouvrirMenu(opt.actions(n) || [], { ...ou, source, cible: n }, () => n.classList.remove('olda-cible'));
     }
     gestes(conteneur, { itemDe, actif, ouvrir, champs: !!opt.champs });
     return {
@@ -562,7 +599,7 @@
       else { vider(); ids = [id]; }
       const cibles = choisis.size ? [] : [n];
       for (const c of cibles) c.classList.add('olda-cible');
-      ouvrirMenu(itemsPour(ids), { ...ou, source: ou.source || n.querySelector('button, a, [tabindex]') || null },
+      ouvrirMenu(itemsPour(ids), { ...ou, source: ou.source || n.querySelector('button, a, [tabindex]') || null, cible: n },
         () => { for (const c of cibles) c.classList.remove('olda-cible'); });
     }
 
@@ -630,7 +667,7 @@
 
   window.oldaSelection = {
     liste,
-    menu: (items, ou) => ouvrirMenu(items, ou),
+    menu: menuDuBouton,
     clicDroit,
     fermer: fermerMenu,
     ouvert: () => !!menu,

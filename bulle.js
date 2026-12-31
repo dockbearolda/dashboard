@@ -530,9 +530,14 @@
   // Sans WebSocket (BAT Studio local, relevé), ou avec un BAT Studio qui ne le dit pas : chaque onglet est chef.
   let ongletChef = true;
   const onglet = Math.random().toString(36).slice(2, 12);
-  // Le son ne part qu'après un premier geste sur la page (règle des navigateurs).
-  let audio = null;
-  const debloquer = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch (_) {} };
+  // Le son ne part qu'après un premier geste sur la page (règle des navigateurs). L'ouvrir fige Chrome 200 ms tant que la carte son
+  // dort (mesuré le 31/12/2026 : le premier clic droit attendait) : on la réveille d'abord sans bloquer, on l'ouvre ensuite (1 ms).
+  let audio = null, reveil = null;
+  const ouvrirSon = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch (_) {} };
+  const debloquer = () => {
+    if (audio) return ouvrirSon();
+    reveil ||= Promise.race([navigator.mediaDevices?.enumerateDevices?.(), new Promise(ok => setTimeout(ok, 3000))]).then(ouvrirSon, ouvrirSon);
+  };
   addEventListener('pointerdown', debloquer, { passive: true, capture: true });
   addEventListener('keydown', debloquer, { capture: true });
   function sonner(){
