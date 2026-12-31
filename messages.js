@@ -320,7 +320,13 @@
       const rien = champs.length || choix ? null : false;
       x.onclick = non.onclick = () => finir(rien);
       d.addEventListener('cancel', e => { e.preventDefault(); finir(rien); });
-      d.addEventListener('click', e => { if (e.target === d) finir(rien); });
+      // À côté de la fenêtre : l'appui aussi doit y commencer (un texte sélectionné puis lâché dehors ne la ferme pas).
+      let fond = false;
+      d.addEventListener('pointerdown', e => { fond = e.target === d; });
+      d.addEventListener('click', e => { if (e.target === d && fond) finir(rien); });
+      // Le deuxième clic du double-clic qui l'a ouverte ne ferme rien et ne répond pas à la place de celui qui n'a pas encore lu.
+      const ouverteA = performance.now();
+      d.addEventListener('click', e => { if (e.detail > 1 && performance.now() - ouverteA < 600) { e.preventDefault(); e.stopPropagation(); } }, true);
       f.onsubmit = e => {
         e.preventDefault();
         if (!champs.length) return finir(true);

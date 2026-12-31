@@ -43,7 +43,8 @@
  *                                               pour tous les gestes ou seulement ceux nommés (archiver, remettre, supprimer)
  *   })
  *   s.vider()  s.ids()  s.ouvrirMenu(noeud, { x, y, droite, source })  s.archiver(ids)  s.supprimer(ids)  s.remettre(ids)
- *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste
+ *   oldaSelection.menu(items, { x, y, droite, source })   le même menu, pour un élément hors liste ; `source` : le bouton qui l'ouvre
+ *                 (le focus y revient, et un deuxième clic dessus referme le menu)
  *   oldaSelection.clicDroit(conteneur, { items, actions, champs, actif })   LE CLIC DROIT SEUL (12/12/2026, charte Montagne V3) :
  *                 pour ce qui ne se coche pas (un projet, un lien, une ligne de grille, la carte d'un logo). Les mêmes gestes
  *                 (clic droit, appui long, touche Menu / Maj+F10), le même menu, sans case ni barre de sélection.
@@ -168,6 +169,7 @@
     const sh = hote.attachShadow({ mode: 'open' });
     sh.innerHTML = `<style>${CSS}</style><div class="racine"></div>`;
     ombre = sh.querySelector('.racine');
+    hote.addEventListener('contextmenu', (e) => e.preventDefault());   // un clic droit sur notre menu : pas celui du navigateur par-dessus
     (document.body || document.documentElement).appendChild(hote);
   }
 
@@ -209,7 +211,7 @@
     const s = menuSource, fin = menuFin;
     clearTimeout(survol);
     for (const p of pile) p.remove();
-    pile = []; menu = null; menuSource = null; menuFin = null;
+    pile = []; menu = null; menuSource = null; menuFin = null; bouton = null; cible = null;
     const actif = document.activeElement;
     if (s?.isConnected && (!actif || actif === document.body || actif.tagName === 'OLDA-SELECTION')) s.focus({ preventScroll: true });
     fin?.();
@@ -318,15 +320,41 @@
     monter();
     menu = el('div', 'menu'); menu.setAttribute('role', 'menu');
     menu._ou = { x: ou.x ?? innerWidth / 2, y: ou.y ?? innerHeight / 2, droite: !!ou.droite };
-    menuSource = ou.source || null; menuFin = fin;
+    menuSource = ou.source || null; menuFin = fin; cible = ou.cible || menuSource;
+    elan = performance.now() - defile < SUITE;
     ombre.append(menu); pile = [menu];
     remplirMenu(menu, items); placer(menu); lignes(menu)[0]?.focus({ preventScroll: true });
   }
   const dansMenu = (e) => { const ch = e.composedPath(); return pile.some((p) => ch.includes(p)); };
-  document.addEventListener('pointerdown', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
+  // Recliquer le bouton qui a ouvert le menu le referme : l'appui le ferme ici, et le clic qui suit ne le rouvre pas (`menuDuBouton`).
+  let bouton = null, reclic = null;
+  document.addEventListener('pointerdown', (e) => {
+    reclic = null;
+    if (!pile.length || dansMenu(e)) return;
+    if (e.button === 0 && bouton?.contains(e.target)) reclic = bouton;
+    fermerMenu();
+  }, true);
+  document.addEventListener('click', () => { if (reclic) setTimeout(() => { reclic = null; }); }, true);
+  function menuDuBouton(items, ou) {
+    if (reclic && reclic === ou?.source) return;
+    ouvrirMenu(items, ou);
+    if (pile.length) bouton = menuSource;
+  }
   addEventListener('resize', fermerMenu);
   addEventListener('blur', fermerMenu);
-  document.addEventListener('scroll', (e) => { if (pile.length && !dansMenu(e)) fermerMenu(); }, true);
+  // Un défilement ferme le menu quand il emporte l'élément visé : pas celui d'une autre colonne, ni l'élan déjà lancé quand le menu
+  // s'est ouvert (au pavé tactile, il dure une seconde après le geste).
+  const SUITE = 150;   // ms entre deux « scroll » d'un même geste
+  let defile = -Infinity, elan = false, cible = null;
+  document.addEventListener('scroll', (e) => {
+    const t = performance.now(), suite = t - defile < SUITE;
+    defile = t;
+    if (!pile.length || dansMenu(e)) return;
+    if (elan && suite) return;
+    elan = false;
+    const ailleurs = e.target !== document && cible?.getRootNode() === document && !e.target.contains(cible);
+    if (!ailleurs) fermerMenu();
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (!pile.length) return;
     const actif = actifDans(), p = panneauDe(actif) || pile[pile.length - 1], k = pile.indexOf(p);
@@ -442,7 +470,7 @@
     function ouvrir(n, ou = {}) {
       n.classList.add('olda-cible');
       const source = ou.source || (n.matches(FOCUS) ? n : n.querySelector(FOCUS));
-      ouvrirMenu(opt.actions(n) || [], { ...ou, source }, () => n.classList.remove('olda-cible'));
+      ouvrirMenu(opt.actions(n) || [], { ...ou, source, cible: n }, () => n.classList.remove('olda-cible'));
     }
     gestes(conteneur, { itemDe, actif, ouvrir, champs: !!opt.champs });
     return {
@@ -562,7 +590,7 @@
       else { vider(); ids = [id]; }
       const cibles = choisis.size ? [] : [n];
       for (const c of cibles) c.classList.add('olda-cible');
-      ouvrirMenu(itemsPour(ids), { ...ou, source: ou.source || n.querySelector('button, a, [tabindex]') || null },
+      ouvrirMenu(itemsPour(ids), { ...ou, source: ou.source || n.querySelector('button, a, [tabindex]') || null, cible: n },
         () => { for (const c of cibles) c.classList.remove('olda-cible'); });
     }
 
@@ -630,7 +658,7 @@
 
   window.oldaSelection = {
     liste,
-    menu: (items, ou) => ouvrirMenu(items, ou),
+    menu: menuDuBouton,
     clicDroit,
     fermer: fermerMenu,
     ouvert: () => !!menu,
